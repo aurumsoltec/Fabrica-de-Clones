@@ -26,23 +26,70 @@ afterEach(() => {
   process.env = { ...originalEnv };
 });
 
-/** Count only the listeners this process added, ignoring the runner's own. */
+type Signal = 'SIGTERM' | 'SIGINT';
+const SIGNALS: Signal[] = ['SIGTERM', 'SIGINT'];
+
+type ListenerFn = NodeJS.SignalsListener;
+
+/**
+ * A snapshot of the signal listeners present before the subject runs.
+ *
+ * The test runner installs its own SIGTERM/SIGINT listeners, and Vitest relies
+ * on them to shut workers down. `process.removeAllListeners()` would tear those
+ * out along with ours, so the baseline is captured by identity and only the
+ * listeners `startApi` added are detached afterwards.
+ */
 interface SignalBaseline {
-  SIGTERM: number;
-  SIGINT: number;
+  listeners: Record<Signal, ListenerFn[]>;
+  counts: Record<Signal, number>;
 }
 
-async function withHandlers<T>(fn: (before: SignalBaseline) => Promise<T>): Promise<T> {
-  const before: SignalBaseline = {
-    SIGTERM: process.listenerCount('SIGTERM'),
-    SIGINT: process.listenerCount('SIGINT'),
-  };
-  return fn(before);
+function captureBaseline(): SignalBaseline {
+  const listeners = {} as Record<Signal, ListenerFn[]>;
+  const counts = {} as Record<Signal, number>;
+  for (const signal of SIGNALS) {
+    listeners[signal] = [...(process.listeners(signal) as ListenerFn[])];
+    counts[signal] = listeners[signal].length;
+  }
+  return { listeners, counts };
+}
+
+/** Listeners present now that were not present at baseline. */
+function addedSince(baseline: SignalBaseline, signal: Signal): ListenerFn[] {
+  return (process.listeners(signal) as ListenerFn[]).filter(
+    (listener) => !baseline.listeners[signal].includes(listener),
+  );
+}
+
+/** Detach only what the subject added; never touch a pre-existing listener. */
+function detachAdded(baseline: SignalBaseline): void {
+  for (const signal of SIGNALS) {
+    for (const listener of addedSince(baseline, signal)) {
+      process.off(signal, listener);
+    }
+  }
+}
+
+/**
+ * Assert the process was left exactly as it was found: same count, and the very
+ * same listener functions, in the same order.
+ */
+function expectBaselineRestored(baseline: SignalBaseline): void {
+  for (const signal of SIGNALS) {
+    const now = process.listeners(signal) as ListenerFn[];
+    expect(now.length, `${signal} listener count drifted from the baseline`).toBe(
+      baseline.counts[signal],
+    );
+    expect(now, `a pre-existing ${signal} listener was removed or reordered`).toEqual(
+      baseline.listeners[signal],
+    );
+  }
 }
 
 describe('exactly one owner registers signal listeners', () => {
   it('adds one SIGTERM and one SIGINT listener, not two', async () => {
-    await withHandlers(async (before) => {
+    const baseline = captureBaseline();
+    try {
       const handle = await startApi({
         port: 0,
         installSignalHandlers: true,
@@ -51,22 +98,52 @@ describe('exactly one owner registers signal listeners', () => {
 
       // One listener each: ours. Nest adds none, because enableShutdownHooks
       // is not called.
-      expect(process.listenerCount('SIGTERM') - before.SIGTERM).toBe(1);
-      expect(process.listenerCount('SIGINT') - before.SIGINT).toBe(1);
+      expect(addedSince(baseline, 'SIGTERM')).toHaveLength(1);
+      expect(addedSince(baseline, 'SIGINT')).toHaveLength(1);
 
       await handle.shutdown('cleanup');
-      process.removeAllListeners('SIGTERM');
-      process.removeAllListeners('SIGINT');
-    });
+    } finally {
+      detachAdded(baseline);
+    }
+
+    // The runner's own listeners survived intact.
+    expectBaselineRestored(baseline);
   }, 60_000);
 
   it('registers no listener when the caller owns the lifecycle', async () => {
-    await withHandlers(async (before) => {
+    const baseline = captureBaseline();
+    try {
       const handle = await startApi({ port: 0, installSignalHandlers: false });
-      expect(process.listenerCount('SIGTERM') - before.SIGTERM).toBe(0);
-      expect(process.listenerCount('SIGINT') - before.SIGINT).toBe(0);
+      expect(addedSince(baseline, 'SIGTERM')).toHaveLength(0);
+      expect(addedSince(baseline, 'SIGINT')).toHaveLength(0);
       await handle.shutdown('cleanup');
-    });
+    } finally {
+      detachAdded(baseline);
+    }
+    expectBaselineRestored(baseline);
+  }, 60_000);
+
+  it('leaves pre-existing listeners untouched, including their identity', async () => {
+    // A stand-in for the runner's own listener: it must still be attached, and
+    // must be the same function object, after the subject has come and gone.
+    const sentinel: ListenerFn = () => {};
+    process.on('SIGTERM', sentinel);
+    process.on('SIGINT', sentinel);
+
+    const baseline = captureBaseline();
+    try {
+      const handle = await startApi({ port: 0, installSignalHandlers: true, onExit: () => {} });
+      await handle.shutdown('cleanup');
+    } finally {
+      detachAdded(baseline);
+    }
+
+    expectBaselineRestored(baseline);
+    expect(process.listeners('SIGTERM')).toContain(sentinel);
+    expect(process.listeners('SIGINT')).toContain(sentinel);
+
+    process.off('SIGTERM', sentinel);
+    process.off('SIGINT', sentinel);
   }, 60_000);
 });
 
