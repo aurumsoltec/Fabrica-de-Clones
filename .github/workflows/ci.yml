@@ -86,5 +86,15 @@ jobs:
       - name: Dependency audit
         run: pnpm audit --audit-level high
 
+      # FF-19 — ADR-0022. gitleaks scans commit history, not only the working
+      # tree; --redact keeps values out of the build log. Installed here so the
+      # history layer is always exercised in CI even though the built-in
+      # scanner in `pnpm fitness` runs everywhere.
+      - name: Install gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+          GITLEAKS_ENABLE_SUMMARY: 'true'
+
       - name: Fitness functions
         run: pnpm fitness

@@ -64,6 +64,8 @@ describe('fail fast, name the key, never the value (AC-2, EX-P1-03, FF-20)', () 
   });
 
   it('never echoes the offending value', () => {
+    // Built at runtime: a credential-shaped literal must never be tracked in
+    // the repository, which is exactly what FF-19 (P1.07) enforces.
     const SECRET = ['sk', 'live', 'super', 'secret', 'value', '9f3a'].join('-');
     const error = (() => {
       try {
@@ -83,7 +85,7 @@ describe('fail fast, name the key, never the value (AC-2, EX-P1-03, FF-20)', () 
     expect(error?.message).toContain('LOG_LEVEL');
     // ...the value never does. This is the FF-20 precondition.
     expect(error?.message).not.toContain(SECRET);
-    expect(error?.message).not.toContain('sk-live');
+    expect(error?.message).not.toContain(SECRET.slice(0, 7));
   });
 
   it('reports every offending key in one pass, not just the first', () => {

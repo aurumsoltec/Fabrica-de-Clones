@@ -30,7 +30,13 @@ const CHECKS = [
     story: 'P1.03',
     command: ['pnpm', ['exec', 'depcruise', '--config', '.dependency-cruiser.cjs', 'apps', 'packages']],
   },
-  // FF-19 is registered by P1.07 and FF-18 by P1.10.
+  {
+    id: 'FF-19',
+    title: 'No secret is committed',
+    story: 'P1.07',
+    command: [process.execPath, [join(HERE, 'ff-19-no-committed-secret.mjs')]],
+  },
+  // FF-18 is registered by P1.10.
 ];
 
 const results = [];

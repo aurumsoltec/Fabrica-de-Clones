@@ -52,6 +52,8 @@ describe('EX-P1-03 — a missing required key exits non-zero', () => {
   });
 
   it('logs the key name without its value', () => {
+    // Built at runtime — see FF-19 (P1.07): no credential-shaped literal is
+    // ever committed, not even a fake one.
     const SECRET = ['sk', 'live', 'do', 'not', 'log', 'me', '4a91b7'].join('-');
     const result = boot({ APP_ENV: 'staging', PORT: SECRET });
 

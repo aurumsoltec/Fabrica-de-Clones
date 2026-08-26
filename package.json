@@ -10,6 +10,7 @@
     "pnpm": ">=9.15.9 <10"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run",
@@ -18,7 +19,8 @@
     "fitness": "node scripts/fitness/run-all.mjs",
     "ff:04": "node scripts/fitness/ff-04-dependency-graph.mjs",
     "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages",
-    "pipeline": "node scripts/ci/run-pipeline.mjs"
+    "pipeline": "node scripts/ci/run-pipeline.mjs",
+    "ff:19": "node scripts/fitness/ff-19-no-committed-secret.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
