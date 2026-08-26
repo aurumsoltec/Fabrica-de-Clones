@@ -131,8 +131,39 @@ describe('no stage requires a provider credential (AC-5, cicd.md §2, FF-08)', (
     }
   });
 
-  it('uses no repository secrets at all in wave 1', () => {
-    expect(workflowSource).not.toMatch(/\$\{\{\s*secrets\./);
+  it('uses no stored repository secret other than the ephemeral GITHUB_TOKEN', () => {
+    // cicd.md §6 — "No long-lived AWS keys in repository secrets."
+    //
+    // GITHUB_TOKEN is not a stored secret: GitHub mints it per job, scopes it
+    // by the workflow's `permissions` block and revokes it when the job ends.
+    // gitleaks-action requires it to enumerate a pull request's commits. Any
+    // *other* `secrets.*` reference would be a human-created credential, which
+    // wave 1 must not have.
+    const referenced = [...workflowSource.matchAll(/\$\{\{\s*secrets\.([A-Za-z0-9_]+)\s*\}\}/g)].map(
+      (m) => m[1],
+    );
+    const disallowed = referenced.filter((name) => name !== 'GITHUB_TOKEN');
+    expect(
+      disallowed,
+      `wave 1 must reference no stored repository secret: ${disallowed.join(', ')}`,
+    ).toEqual([]);
+  });
+
+  it('grants only the permissions the workflow actually needs', () => {
+    // pull-requests: read is the minimum gitleaks-action needs on a pull
+    // request. Nothing may be granted write access.
+    expect(workflow.permissions).toEqual({ contents: 'read', 'pull-requests': 'read' });
+    for (const value of Object.values(workflow.permissions)) {
+      expect(value, 'no permission may be write').toBe('read');
+    }
+  });
+
+  it('passes GITHUB_TOKEN to the gitleaks step so pull-request scans work', () => {
+    const step = workflow.jobs['security-static'].steps.find((s) =>
+      String(s.uses ?? '').startsWith('gitleaks/gitleaks-action'),
+    );
+    expect(step, 'the gitleaks step is missing').toBeDefined();
+    expect(step.env.GITHUB_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
   });
 
   it('grants the workflow read-only contents permission', () => {
