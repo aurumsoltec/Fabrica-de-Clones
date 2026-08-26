@@ -36,6 +36,54 @@ importers:
         specifier: 2.9.0
         version: 2.9.0
 
+  apps/api: {}
+
+  apps/web: {}
+
+  apps/worker-ai: {}
+
+  apps/worker-media: {}
+
+  apps/worker-social: {}
+
+  packages/config:
+    dependencies:
+      '@vyra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/contracts: {}
+
+  packages/database:
+    dependencies:
+      '@vyra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/observability:
+    dependencies:
+      '@vyra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/providers:
+    dependencies:
+      '@vyra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/security:
+    dependencies:
+      '@vyra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/ui:
+    dependencies:
+      '@vyra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
 packages:
 
   '@ampproject/remapping@2.3.0':

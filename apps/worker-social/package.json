@@ -1,0 +1,19 @@
+{
+  "name": "@vyra/worker-social",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Publication, token refresh, performance collection.",
+  "license": "UNLICENSED",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "vyra": {
+    "kind": "app",
+    "architectureRef": "architecture.md §2.1",
+    "allowedDependencies": [],
+    "bootstrappedBy": "P1.09"
+  },
+  "dependencies": {}
+}

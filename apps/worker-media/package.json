@@ -1,0 +1,19 @@
+{
+  "name": "@vyra/worker-media",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Voice synthesis, video render submission, provider polling, media ingestion to S3.",
+  "license": "UNLICENSED",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "vyra": {
+    "kind": "app",
+    "architectureRef": "architecture.md §2.1",
+    "allowedDependencies": [],
+    "bootstrappedBy": "P1.09"
+  },
+  "dependencies": {}
+}
