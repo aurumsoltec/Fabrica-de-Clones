@@ -1,6 +1,6 @@
 # VYRA — ADR Index
 
-34 ADRs. Every ADR records **one chosen option**; none leaves alternatives open.
+35 ADRs. Every ADR records **one chosen option**; none leaves alternatives open.
 Format: context · decision · alternatives rejected with reason · consequences.
 
 | ADR | Decision | Brief §47 requirement |
@@ -39,6 +39,8 @@ Format: context · decision · alternatives rejected with reason · consequences
 | [0032](0032-api-style-rest.md) | Resource-oriented REST | (API contracts, §41) |
 | [0033](0033-qa-policy.md) | VYRA QA `HUMAN_REQUIRED`, distinct from client approval | (approvals, §18) |
 | [0034](0034-ingestion-decoupled-from-billing.md) | Ingestion decoupled from billability | (consumption, §19) |
+| [0035](0035-frontend-toolkit-boundaries.md) | Sanctioned frontend libraries and their boundaries | (design system, §6) |
 
-All 23 §47-mandated topics are covered; 11 additional ADRs record decisions the
-brief required but did not enumerate.
+All 23 §47-mandated topics are covered; 12 additional ADRs record decisions the
+brief required but did not enumerate. `ADR-0035` supersedes the "charting library
+chosen at implementation time" clause of `ADR-0003` and closes `OQ-P15-02`.
