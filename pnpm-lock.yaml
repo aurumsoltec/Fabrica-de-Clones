@@ -40,11 +40,32 @@ importers:
 
   apps/web: {}
 
-  apps/worker-ai: {}
+  apps/worker-ai:
+    dependencies:
+      '@vyra/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@vyra/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
 
-  apps/worker-media: {}
+  apps/worker-media:
+    dependencies:
+      '@vyra/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@vyra/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
 
-  apps/worker-social: {}
+  apps/worker-social:
+    dependencies:
+      '@vyra/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@vyra/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
 
   packages/config:
     dependencies:

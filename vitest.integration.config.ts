@@ -1,4 +1,22 @@
 import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+
+/** Workspace packages resolve to source, matching tsconfig `paths`. */
+const workspaceAliases = [
+  'contracts',
+  'database',
+  'providers',
+  'security',
+  'observability',
+  'config',
+  'ui',
+].map((name) => ({
+  find: `@vyra/${name}`,
+  replacement: join(ROOT, 'packages', name, 'src', 'index.ts'),
+}));
 
 /**
  * CI stage 4 — `integration` (cicd.md §1).
@@ -8,6 +26,7 @@ import { defineConfig } from 'vitest/config';
  * Until then the suite is legitimately empty and the stage is green.
  */
 export default defineConfig({
+  resolve: { alias: workspaceAliases },
   test: {
     passWithNoTests: true,
     include: [

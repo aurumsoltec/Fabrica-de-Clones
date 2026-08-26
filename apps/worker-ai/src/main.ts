@@ -1,5 +1,10 @@
-// @vyra/worker-ai
-// Briefing, script, caption, brand-compliance generation; knowledge ingestion and embedding.
-// architecture.md §2.1. Bootstrapped by P1.09.
+/**
+ * apps/worker-ai — architecture.md §2.1.
+ *
+ * Process shell only (P1.09). The queue consumer, tenant context and handler
+ * dispatch are `P7.04`.
+ */
+import { manifest } from './manifest';
+import { startWorker } from './runtime';
 
-export {};
+startWorker({ manifest });

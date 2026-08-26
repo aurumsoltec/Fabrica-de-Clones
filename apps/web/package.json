@@ -6,12 +6,12 @@
   "license": "UNLICENSED",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "vyra": {
     "kind": "app",
-    "architectureRef": "architecture.md §2.1",
+    "architectureRef": "architecture.md \u00a72.1",
     "allowedDependencies": [],
     "bootstrappedBy": "P15.02"
   },
