@@ -4,8 +4,9 @@ import {
   API_BASE_PATH,
   API_VERSION,
   CORRELATION_ID_HEADER,
-  ERROR_CODES,
   PROBLEM_CONTENT_TYPE,
+  problemDetailsSchema,
+  validationIssueSchema,
 } from '@vyra/contracts';
 import { healthResponseSchema } from '../health/health.contract';
 
@@ -29,30 +30,29 @@ export function buildRegistry(): OpenAPIRegistry {
   const registry = new OpenAPIRegistry();
 
   /**
-   * The problem-details schema. Its `code` enum is derived from
-   * `ERROR_CODES`, so a code added to packages/contracts appears here on the
-   * next generation and a code added without regenerating fails FF-18
+   * The problem-details schema, registered **from the canonical schema** in
+   * packages/contracts rather than restated here.
+   *
+   * This is the whole point of P1.10 AC-1: the published document is generated
+   * from the contracts package, so changing `problemDetailsSchema` necessarily
+   * changes the generated OpenAPI. A second, manually maintained copy would let
+   * the two drift while FF-18 stayed green — the exact failure FF-18 exists to
+   * prevent. The `code` enum therefore tracks `ERROR_CODES` automatically
    * (AC-4, EX-P1-10).
    */
+  registry.register(
+    'ValidationIssue',
+    validationIssueSchema.openapi({
+      description: 'A single field-level failure, located by JSON Pointer.',
+    }),
+  );
+
   const problemDetails = registry.register(
     'ProblemDetails',
-    z
-      .object({
-        type: z.string().default('about:blank'),
-        title: z.string(),
-        status: z.number().int(),
-        code: z.enum(ERROR_CODES),
-        detail: z.string().optional(),
-        instance: z.string().optional(),
-        correlationId: z.string().optional(),
-        errors: z
-          .array(z.object({ pointer: z.string(), reason: z.string() }))
-          .optional(),
-      })
-      .openapi({
-        description:
-          'RFC 9457 problem details. `code` is the stable machine-readable discriminator (api-contracts.md §1.1).',
-      }),
+    problemDetailsSchema.openapi({
+      description:
+        'RFC 9457 problem details. `code` is the stable machine-readable discriminator (api-contracts.md §1.1).',
+    }),
   );
 
   const health = registry.register(

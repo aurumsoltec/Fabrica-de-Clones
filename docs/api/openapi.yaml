@@ -60,6 +60,8 @@ components:
         instance:
           type: string
         status:
+          maximum: 599
+          minimum: 400
           type: integer
         title:
           type: string
@@ -70,6 +72,17 @@ components:
         - title
         - status
         - code
+      type: object
+    ValidationIssue:
+      description: A single field-level failure, located by JSON Pointer.
+      properties:
+        pointer:
+          type: string
+        reason:
+          type: string
+      required:
+        - pointer
+        - reason
       type: object
 info:
   description: Generated from packages/contracts Zod schemas and apps/api route metadata (ADR-0004,

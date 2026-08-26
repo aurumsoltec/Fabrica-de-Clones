@@ -150,6 +150,95 @@ describe('AC-4 / EX-P1-10 — every stable error code is enumerated', () => {
   });
 });
 
+describe('the OpenAPI ProblemDetails is derived from the canonical schema', () => {
+  /**
+   * Review finding 2 — the registry used to restate ProblemDetails by hand
+   * while packages/contracts already exported `problemDetailsSchema`. Two
+   * equivalent schemas maintained separately can drift while FF-18 stays green,
+   * which is precisely the failure FF-18 exists to prevent.
+   *
+   * The link is asserted structurally: the generated component must expose
+   * exactly the members of the canonical schema, and changing the canonical
+   * schema must change the generated document.
+   */
+  const contractsShapeKeys = () => {
+    const source = readFileSync(
+      join(ROOT, 'packages/contracts/src/errors/problem-details.ts'),
+      'utf8',
+    );
+    const block = source.slice(
+      source.indexOf('export const problemDetailsSchema'),
+      source.indexOf('export type ProblemDetails'),
+    );
+    return [...block.matchAll(/^\s{2}(\w+):\s/gm)].map((m) => m[1]).sort();
+  };
+
+  it('the registry imports the canonical schema instead of restating it', () => {
+    const registry = readFileSync(join(ROOT, 'apps/api/src/openapi/registry.ts'), 'utf8');
+    expect(registry).toContain('problemDetailsSchema');
+    expect(registry).toContain('validationIssueSchema');
+    // No hand-rolled duplicate of the problem shape.
+    expect(registry).not.toMatch(/title:\s*z\.string\(\)/);
+    expect(registry).not.toMatch(/code:\s*z\.enum\(/);
+  });
+
+  it('the generated component exposes exactly the canonical schema members', () => {
+    const generated = Object.keys(
+      parse(original).components.schemas.ProblemDetails.properties,
+    ).sort();
+    expect(generated).toEqual(contractsShapeKeys());
+  });
+
+  it('validationIssueSchema is published too, not re-declared inline', () => {
+    const issue = parse(original).components.schemas.ValidationIssue;
+    expect(issue).toBeDefined();
+    expect(Object.keys(issue.properties).sort()).toEqual(['pointer', 'reason']);
+  });
+
+  it('a change to the canonical schema changes the generated document', () => {
+    // Perturb the canonical source, regenerate, and confirm the output moves.
+    // The file is restored immediately afterwards.
+    const contractsPath = join(ROOT, 'packages/contracts/src/errors/problem-details.ts');
+    const before = readFileSync(contractsPath, 'utf8');
+    try {
+      const perturbed = before.replace(
+        '  instance: z.string().optional(),',
+        '  instance: z.string().optional(),\n  seededProbeField: z.string().optional(),',
+      );
+      expect(perturbed).not.toBe(before);
+      writeFileSync(contractsPath, perturbed);
+
+      const regenerated = render();
+      expect(regenerated).not.toBe(original);
+      expect(regenerated).toContain('seededProbeField');
+    } finally {
+      writeFileSync(contractsPath, before);
+    }
+    // Sanity: the restore worked and generation is back to the committed output.
+    expect(render()).toBe(original);
+  });
+
+  it('seeded contract-schema drift turns FF-18 RED', () => {
+    const contractsPath = join(ROOT, 'packages/contracts/src/errors/problem-details.ts');
+    const before = readFileSync(contractsPath, 'utf8');
+    try {
+      writeFileSync(
+        contractsPath,
+        before.replace(
+          '  instance: z.string().optional(),',
+          '  instance: z.string().optional(),\n  seededProbeField: z.string().optional(),',
+        ),
+      );
+      const result = runFF18();
+      expect(result.status, 'FF-18 must reject an unregenerated contract change').toBe(1);
+      expect(result.stderr).toContain('ProblemDetails');
+    } finally {
+      writeFileSync(contractsPath, before);
+    }
+    expect(runFF18().status).toBe(0);
+  });
+});
+
 describe('AC-3 — api-contracts.md §1 conventions hold', () => {
   const document = () => parse(original);
 
