@@ -1,7 +1,7 @@
 # ARCHITECTURE CHANGE REQUEST 002 — `session` fits no tenancy classification
 
 - **Raised by**: Wave 2 execution, story `P2.04`
-- **Status**: `OPEN — blocking`
+- **Status**: `ACCEPTED — applied 2026-08-26`
 - **Raised on**: 2026-08-26
 - **Blocks**: `P2.04`, and transitively `P2.05`, `P2.06`, `P2.07`, `P2.08`, `P2.10`
 - **Does not block**: `P2.01`–`P2.03`, `P2.09`, `P2.11`, all of `P4`, all of `P18`
@@ -90,6 +90,22 @@ fourth classification.
 3. `P2.04` implements `session` against the decided classification.
 4. `P2.05` and `P2.08` pick it up automatically — both are written to enumerate
    the allowlist rather than hard-code two table names.
+
+## Resolution
+
+Accepted by the coordinator with the minimal recommendation. Applied:
+
+1. `database-schema.md` §2 now names the nullable-`tenant_id` set explicitly, and
+   §2.1 lists `session` as the third sanctioned exception with its rationale.
+2. `fitness-functions.md` FF-01 allowlist updated to the three tables, retaining
+   the "any other table requires an ADR" discipline.
+3. `session` uses the §2.1 policy shape — no fourth taxonomy, and the change is
+   additive.
+4. FF-11 (append-only) deliberately still covers only `audit_record` and
+   `provider_cost_entry`: `session` is mutable by design (revocation,
+   `last_seen_at`), so append-only would be wrong for it.
+
+`P2.04`–`P2.08` and `P2.10` are unblocked.
 
 ## Execution state at the time of raising
 

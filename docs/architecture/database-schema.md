@@ -35,12 +35,18 @@ CREATE POLICY <t>_tenant_isolation ON <t>
 Platform-owned tables (no `tenant_id`, no RLS): `tenant`, `user`, `plan`,
 `prompt_template`, `prompt_version`, `model_policy`, `provider_capability_snapshot`.
 
+Tables with a **nullable** `tenant_id` are the sanctioned exception enumerated in
+§2.1: `audit_record`, `provider_cost_entry` and `session`. They are neither
+platform-owned nor uniformly client-owned, and they use the §2.1 policy shape.
+
 ### 2.1 Tables with a nullable `tenant_id`
 
-`audit_record` and `provider_cost_entry` carry a **nullable** `tenant_id`, because
-some records are platform-level (internal administrative actions; unallocable
-infrastructure cost). The simple isolation policy would make those rows invisible
-to everyone, so these two tables use a distinct policy:
+`audit_record`, `provider_cost_entry` and `session` carry a **nullable**
+`tenant_id`, because some records are platform-level (internal administrative
+actions; unallocable infrastructure cost; a session that has authenticated but
+not yet selected a tenant, and an internal-staff session that never will). The
+simple isolation policy would make those rows invisible to everyone, so these
+three tables use a distinct policy:
 
 ```sql
 CREATE POLICY audit_record_isolation ON audit_record
@@ -52,11 +58,19 @@ CREATE POLICY audit_record_isolation ON audit_record
 
 `vyra.scope` is set to `'platform'` only by internal/administrative code paths
 that have already passed an internal-role authorization check. Client requests
-never set it. Both tables remain `FORCE ROW LEVEL SECURITY` and append-only.
+never set it. All three tables remain `FORCE ROW LEVEL SECURITY`; `audit_record`
+and `provider_cost_entry` are additionally append-only. `session` is mutable —
+it is revoked and its `last_seen_at` advances — so append-only does not apply to
+it, and FF-11 covers the two ledger-shaped tables only.
+
+`session` was added by **ACR-002**. It is the same deviation *mechanism*, not a
+fourth taxonomy: a session exists before a tenant is selected (authenticate, then
+choose tenant) and an internal-staff session never acquires one, so
+`tenant_id NOT NULL` is inexpressible for it.
 
 This is the **only** sanctioned deviation from the uniform policy, and the
-FF-01 allowlist names these two tables explicitly so the deviation cannot spread
-silently.
+FF-01 allowlist names these three tables explicitly so the deviation cannot
+spread silently.
 
 ## 3. Core tables (abridged specification)
 

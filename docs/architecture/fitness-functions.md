@@ -33,10 +33,11 @@ Execution: all functions run in the CI `security/static` stage via
   Plus a check that each such table has a `tenant_id` column.
 - **Fails when**: the query returns any row.
 - **Allowlist discipline**: `vyra_platform_tables_allowlist` contains only the
-  platform tables named in `database-schema.md` §2, plus `audit_record` and
-  `provider_cost_entry`, which use the sanctioned nullable-tenant policy in §2.1.
-  A separate assertion checks those two still have `FORCE ROW LEVEL SECURITY` and
-  a policy. Adding any other table to the allowlist requires an ADR.
+  platform tables named in `database-schema.md` §2, plus `audit_record`,
+  `provider_cost_entry` and `session`, which use the sanctioned nullable-tenant
+  policy in §2.1. A separate assertion checks those three still have
+  `FORCE ROW LEVEL SECURITY` and a policy. `session` was added by ACR-002.
+  Adding any other table to the allowlist requires an ADR.
 
 ### FF-02 No domain or application layer imports a provider SDK
 - **Verifies**: HeyGen, ElevenLabs, OpenAI, DeepSeek, Meta and TikTok SDKs are
