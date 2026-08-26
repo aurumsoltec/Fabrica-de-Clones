@@ -29,12 +29,14 @@
     "@nestjs/platform-express": "11.2.3",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "@asteasolutions/zod-to-openapi": "7.3.4"
   },
   "devDependencies": {
     "@nestjs/testing": "11.2.3",
     "supertest": "7.2.2",
     "@types/supertest": "6.0.2",
-    "@types/express": "5.0.0"
+    "@types/express": "5.0.0",
+    "yaml": "2.9.0"
   }
 }

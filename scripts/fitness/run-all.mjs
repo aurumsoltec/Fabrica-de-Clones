@@ -36,7 +36,12 @@ const CHECKS = [
     story: 'P1.07',
     command: [process.execPath, [join(HERE, 'ff-19-no-committed-secret.mjs')]],
   },
-  // FF-18 is registered by P1.10.
+  {
+    id: 'FF-18',
+    title: 'OpenAPI matches the contracts',
+    story: 'P1.10',
+    command: [process.execPath, [join(HERE, 'ff-18-openapi-matches-contracts.mjs')]],
+  },
 ];
 
 const results = [];
