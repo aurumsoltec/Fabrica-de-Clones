@@ -37,6 +37,12 @@ const CHECKS = [
     command: [process.execPath, [join(HERE, 'ff-19-no-committed-secret.mjs')]],
   },
   {
+    id: 'FF-22',
+    title: 'No string-built SQL',
+    story: 'P2.09',
+    command: [process.execPath, [join(HERE, 'ff-22-no-string-built-sql.mjs')]],
+  },
+  {
     id: 'FF-18',
     title: 'OpenAPI matches the contracts',
     story: 'P1.10',

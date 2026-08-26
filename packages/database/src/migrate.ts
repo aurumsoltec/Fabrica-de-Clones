@@ -59,14 +59,16 @@ export function loadMigrations(directory: string): Migration[] {
 }
 
 async function ensureLedger(client: PoolClient): Promise<void> {
-  await client.query(`
-    CREATE TABLE IF NOT EXISTS ${MIGRATIONS_TABLE} (
-      id          text PRIMARY KEY,
-      name        text NOT NULL,
-      checksum    text NOT NULL,
-      applied_at  timestamptz NOT NULL DEFAULT now()
-    )
-  `);
+  // The table name is written literally rather than interpolated: FF-22 rejects
+  // template interpolation into an execution sink, and an identifier cannot be
+  // bound as a parameter anyway.
+  await client.query(
+    'CREATE TABLE IF NOT EXISTS vyra_migration (' +
+      'id text PRIMARY KEY, ' +
+      'name text NOT NULL, ' +
+      'checksum text NOT NULL, ' +
+      'applied_at timestamptz NOT NULL DEFAULT now())',
+  );
 }
 
 export interface MigrationResult {
@@ -93,7 +95,7 @@ export async function runMigrations(
     await ensureLedger(client);
 
     const existing = await client.query<{ id: string; checksum: string; name: string }>(
-      `SELECT id, checksum, name FROM ${MIGRATIONS_TABLE}`,
+      'SELECT id, checksum, name FROM vyra_migration',
     );
     const byId = new Map(existing.rows.map((r) => [r.id, r]));
 
@@ -113,7 +115,7 @@ export async function runMigrations(
 
       await client.query(migration.sql);
       await client.query(
-        `INSERT INTO ${MIGRATIONS_TABLE} (id, name, checksum) VALUES ($1, $2, $3)`,
+        'INSERT INTO vyra_migration (id, name, checksum) VALUES ($1, $2, $3)',
         [migration.id, migration.name, migration.checksum],
       );
       applied.push(migration.id);

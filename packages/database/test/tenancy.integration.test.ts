@@ -37,7 +37,10 @@ async function asTenant<T>(
   try {
     await client.query('SET LOCAL ROLE vyra_app');
     if (tenantId !== null) {
-      await client.query(`SET LOCAL vyra.tenant_id = '${tenantId}'`);
+      // set_config(..., is_local => true) is the parameterisable equivalent of
+      // SET LOCAL. `SET LOCAL x = '<value>'` cannot take a bind parameter, so
+      // it forces string interpolation — which is precisely what FF-22 rejects.
+      await client.query('SELECT set_config($1, $2, true)', ['vyra.tenant_id', tenantId]);
     }
     const result = await fn();
     await client.query('COMMIT');

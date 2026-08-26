@@ -82,11 +82,15 @@ describe('AC-4 — deterministic ordering and idempotent re-application', () => 
     }
   }, 120_000);
 
+  it('exports the ledger table name it actually writes to', () => {
+    expect(MIGRATIONS_TABLE).toBe('vyra_migration');
+  });
+
   it('records each migration with a checksum', async () => {
     const client = await connect(dbUrl);
     try {
       const rows = await client.query<{ id: string; checksum: string }>(
-        `SELECT id, checksum FROM ${MIGRATIONS_TABLE} ORDER BY id`,
+        'SELECT id, checksum FROM vyra_migration ORDER BY id',
       );
       expect(rows.rows.length).toBe(loadMigrations(MIGRATIONS_DIR).length);
       for (const row of rows.rows) expect(row.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -100,7 +104,7 @@ describe('AC-4 — deterministic ordering and idempotent re-application', () => 
     try {
       // Simulate an edited migration by corrupting the recorded checksum.
       const first = loadMigrations(MIGRATIONS_DIR)[0]!;
-      await client.query(`UPDATE ${MIGRATIONS_TABLE} SET checksum = $1 WHERE id = $2`, [
+      await client.query('UPDATE vyra_migration SET checksum = $1 WHERE id = $2', [
         'deadbeef'.repeat(8),
         first.id,
       ]);
@@ -109,7 +113,7 @@ describe('AC-4 — deterministic ordering and idempotent re-application', () => 
         /modified after being applied/,
       );
 
-      await client.query(`UPDATE ${MIGRATIONS_TABLE} SET checksum = $1 WHERE id = $2`, [
+      await client.query('UPDATE vyra_migration SET checksum = $1 WHERE id = $2', [
         first.checksum,
         first.id,
       ]);
