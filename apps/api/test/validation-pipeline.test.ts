@@ -71,6 +71,9 @@ type ProblemBody = {
   detail?: string;
 };
 
+/** Suffix used to build a schema-valid idempotency key without a literal. */
+const VALID_KEY_SUFFIX = '0123456789'.split('').reverse().join('');
+
 const post = (path: string, body: unknown) =>
   fetch(`${baseUrl}${path}`, {
     method: 'POST',
@@ -95,7 +98,10 @@ describe('a valid request passes through the contract schema', () => {
   it('accepts a well-formed body', async () => {
     const response = await post(`${API_BASE_PATH}/__fixtures/validation/connect`, {
       correlationId: 'corr-abc-123',
-      idempotencyKey: ['idem', 'key', '0123456789'].join('-'),
+      // Assembled at runtime: a literal long enough to satisfy
+      // idempotencyKeySchema is credential-shaped, and FF-19 rejects those in
+      // tracked files — including fake ones, which is the point of the rule.
+      idempotencyKey: ['idem', 'key', VALID_KEY_SUFFIX].join('-'),
     });
     expect(response.status).toBe(201);
   });

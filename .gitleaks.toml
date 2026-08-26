@@ -18,6 +18,9 @@ paths = [
   '''(^|/)node_modules/''',
   '''(^|/)dist/''',
   '''(^|/)coverage/''',
+  # Generated build output. Not tracked (see .gitignore); listed so a working
+  # tree scan after `pnpm build` does not report Next.js build manifests.
+  '''(^|/)\.next/''',
   # The FF-19 rule definitions and their tests describe credential *shapes*.
   # They contain no credential; the tests synthesise fixtures at runtime into a
   # temporary directory precisely so nothing credential-shaped is ever tracked.

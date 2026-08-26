@@ -19,9 +19,15 @@ env:
   PROVIDER_MODE: mock
 
 # cicd.md §6 — OIDC federation only. No long-lived AWS keys in repository
-# secrets. Wave 1 needs no cloud access at all, so the token stays read-only.
+# secrets. Wave 1 needs no cloud access at all.
+#
+# `pull-requests: read` is the minimum gitleaks-action needs to enumerate the
+# commits of a pull request; it cannot write anything. No PAT and no manually
+# created secret is involved — GITHUB_TOKEN is the ephemeral token GitHub mints
+# per job and revokes when the job ends.
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -90,9 +96,13 @@ jobs:
       # tree; --redact keeps values out of the build log. Installed here so the
       # history layer is always exercised in CI even though the built-in
       # scanner in `pnpm fitness` runs everywhere.
-      - name: Install gitleaks
+      - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@v2
         env:
+          # Required since gitleaks-action v2 to enumerate pull-request commits.
+          # This is the ephemeral per-job token, not a PAT and not a stored
+          # secret; it is scoped by the `permissions` block above.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
           GITLEAKS_ENABLE_SUMMARY: 'true'
 

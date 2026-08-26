@@ -17,7 +17,8 @@
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { scanFile } from './lib/secret-scan.mjs';
 
 const argv = process.argv.slice(2);
@@ -74,16 +75,64 @@ let gitleaksResult = 'unavailable';
 if (gitleaksAvailable) {
   // --no-git=false scans commit history, not merely the working tree.
   // --redact guarantees no secret value reaches the build log.
-  const args = ['detect', '--no-git=false', '--redact', '--source', ROOT];
+  //
+  // A JSON report is requested as well, because gitleaks' console output does
+  // not say which commit a historical finding came from — and "gitleaks found
+  // something, somewhere in history" is not an actionable failure message.
+  const report = join(tmpdir(), `vyra-ff19-${process.pid}.json`);
+  const args = [
+    'detect',
+    '--no-git=false',
+    '--redact',
+    '--source',
+    ROOT,
+    '--report-format',
+    'json',
+    '--report-path',
+    report,
+    '--exit-code',
+    '1',
+  ];
   if (existsSync(join(ROOT, '.gitleaks.toml'))) args.push('--config', join(ROOT, '.gitleaks.toml'));
+
   const run = spawnSync('gitleaks', args, { encoding: 'utf8' });
   gitleaksResult = run.status === 0 ? 'clean' : 'findings';
+
   if (run.status !== 0) {
     failures.push({
       layer: 'gitleaks',
-      message: 'gitleaks reported findings (values redacted by --redact)',
-      output: run.stdout ?? '',
+      message: 'gitleaks reported findings in the working tree or in commit history',
+      findings: readGitleaksReport(report),
     });
+  }
+  try {
+    if (existsSync(report)) unlinkSync(report);
+  } catch {
+    /* the report is a temp file; failing to remove it must not fail the check */
+  }
+}
+
+/**
+ * Read the JSON report and keep only non-sensitive locating fields.
+ *
+ * `Secret`, `Match` and `Line` are deliberately never read: the whole point of
+ * this check is that a secret does not travel further, and a build log is
+ * further.
+ */
+function readGitleaksReport(path) {
+  if (!existsSync(path)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8'));
+    return (Array.isArray(parsed) ? parsed : []).map((finding) => ({
+      rule: finding.RuleID ?? 'unknown',
+      commit: (finding.Commit ?? '').slice(0, 12) || '(working tree)',
+      file: finding.File ?? '(unknown file)',
+      line: finding.StartLine ?? 0,
+      author: finding.Author ?? '',
+      date: (finding.Date ?? '').slice(0, 10),
+    }));
+  } catch {
+    return [];
   }
 }
 
@@ -110,6 +159,22 @@ for (const failure of failures) {
     for (const f of failure.findings) {
       // The value is never printed — only where it is and what matched.
       console.error(`    - ${f.file}:${f.line}  ${f.ruleId} (${f.description})  ${f.redacted}`);
+    }
+  } else if (failure.layer === 'gitleaks') {
+    console.error(`  [gitleaks] ${failure.message}: ${failure.findings.length} finding(s)`);
+    for (const f of failure.findings) {
+      // rule + where. Never the value.
+      console.error(
+        `    - ${f.file}:${f.line}  ${f.rule}  commit=${f.commit}` +
+          (f.date ? `  (${f.date}${f.author ? `, ${f.author}` : ''})` : ''),
+      );
+    }
+    if (failure.findings.some((f) => f.commit !== '(working tree)')) {
+      console.error(
+        '\n    Historical finding: the value is in a past commit, so removing it from the\n' +
+          '    working tree is not enough — the commit itself must be rewritten, and any\n' +
+          '    real credential rotated regardless.',
+      );
     }
   } else {
     console.error(`  [${failure.layer}] ${failure.message}`);
