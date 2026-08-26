@@ -71,10 +71,34 @@ jobs:
     name: '4 · integration'
     needs: [unit]
     runs-on: ubuntu-latest
+
+    # cicd.md §1 — "ephemeral PostgreSQL + LocalStack". PostgreSQL arrives with
+    # P2, which is the first epic with schema to test; LocalStack arrives with
+    # the first epic that needs S3/SQS. pgvector is required by ADR-0007.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vyra_test
+          POSTGRES_DB: vyra_test
+          # Ephemeral, container-local, generated per run by the workflow.
+          # Never a real credential: the container is destroyed with the job.
+          POSTGRES_PASSWORD: ci_ephemeral_not_a_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vyra_test -d vyra_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: pnpm test:integration
+        env:
+          # The class 2/7/8 harness uses this instead of starting Docker itself.
+          VYRA_TEST_DATABASE_URL: postgres://vyra_test:ci_ephemeral_not_a_secret@localhost:5432/vyra_test
 
   # ── Stage 5 ────────────────────────────────────────────────────────────────
   # Fitness functions are a first-class stage, not an optional job (AC-2).
