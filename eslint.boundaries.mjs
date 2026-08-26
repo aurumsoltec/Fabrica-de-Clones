@@ -84,35 +84,63 @@ export default [
   },
 
   // §2.2 — packages/contracts is the zero-I/O root.
+  //
+  // Scoped to src/ only: the package's own architecture tests legitimately read
+  // the repository from disk to assert these very rules, and a test is not
+  // shipped runtime code.
+  //
+  // Node builtins are listed as exact `paths` rather than glob `patterns`,
+  // because a bare pattern like `http` also matches the package's own
+  // `./http/headers` module.
   {
-    files: ['packages/contracts/**/*.ts'],
+    files: ['packages/contracts/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
+          paths: [
+            ...[
+              'fs',
+              'fs/promises',
+              'net',
+              'http',
+              'https',
+              'dgram',
+              'dns',
+              'child_process',
+              'worker_threads',
+              'cluster',
+              'tls',
+            ].flatMap((name) => [name, `node:${name}`]),
+          ].map((name) => ({
+            name,
+            message:
+              'architecture.md §2.2: packages/contracts performs no I/O. Move this to the package that owns the side effect.',
+          })),
           patterns: [
             {
+              group: ['@vyra/*'],
+              message:
+                'architecture.md §2.2: packages/contracts depends on no sibling package — it is the root of the graph.',
+            },
+            {
               group: [
-                'node:fs',
-                'node:net',
-                'node:http',
-                'node:https',
-                'node:child_process',
-                'fs',
-                'http',
-                'https',
-                'net',
-                'child_process',
-                '@vyra/*',
                 'aws-sdk',
                 '@aws-sdk/*',
                 'drizzle-orm',
+                'drizzle-orm/*',
+                'pg',
+                'postgres',
                 '@nestjs/*',
                 'express',
                 'next',
+                'axios',
+                'node-fetch',
+                'undici',
+                'got',
               ],
               message:
-                'architecture.md §2.2: packages/contracts performs no I/O and depends on no sibling package.',
+                'architecture.md §2.2: packages/contracts is schemas only — no framework, no driver, no HTTP client.',
             },
           ],
         },
