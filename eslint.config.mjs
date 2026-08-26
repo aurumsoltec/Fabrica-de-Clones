@@ -5,6 +5,7 @@
 // on top of this base via `eslint.boundaries.mjs`.
 
 import tseslint from 'typescript-eslint';
+import boundaries from './eslint.boundaries.mjs';
 
 export default tseslint.config(
   {
@@ -46,4 +47,7 @@ export default tseslint.config(
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
+
+  // architecture.md §4.1 / §4.2 boundary rules (P1.03). Last so they win.
+  ...boundaries,
 );

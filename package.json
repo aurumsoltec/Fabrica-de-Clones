@@ -16,9 +16,6 @@
     "build": "pnpm -r build",
     "fitness": "node scripts/fitness/run-all.mjs",
     "ff:04": "node scripts/fitness/ff-04-dependency-graph.mjs",
-    "ff:18": "node scripts/fitness/ff-18-openapi-matches-contracts.mjs",
-    "ff:19": "node scripts/fitness/ff-19-no-committed-secret.mjs",
-    "openapi:generate": "tsx apps/api/src/openapi/generate.ts",
     "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages"
   },
   "devDependencies": {
