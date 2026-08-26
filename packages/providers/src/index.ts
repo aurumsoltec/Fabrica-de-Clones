@@ -14,6 +14,37 @@ export {
   type NormalisationInput,
 } from './errors';
 
+export {
+  DEFAULT_PROVIDER_LIMITS,
+  backoffDelayMs,
+  circuitBreakerPolicySchema,
+  jitteredDelayMs,
+  providerLimitsSchema,
+  resolveLimits,
+  retryPolicySchema,
+  type CircuitBreakerPolicy,
+  type ProviderLimits,
+  type ProviderLimitsMap,
+  type RetryPolicy,
+} from './limits';
+
+export {
+  BREAKER_STATES,
+  CircuitBreaker,
+  circuitOpenError,
+  executeWithResilience,
+  type BreakerSnapshot,
+  type BreakerState,
+  type ExecuteOptions,
+} from './resilience';
+
+export {
+  CAPABILITY_UNSUPPORTED_REASON,
+  InMemoryCapabilityRegistry,
+  type CapabilityRegistryOptions,
+  type CapabilityResolver,
+} from './capability-registry';
+
 export type {
   AvatarProvider,
   EmailProvider,
