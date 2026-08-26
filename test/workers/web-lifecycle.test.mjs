@@ -22,7 +22,10 @@ const WEB = join(ROOT, 'apps', 'web');
  */
 beforeAll(() => {
   if (existsSync(join(WEB, 'dist', 'main.js')) && existsSync(join(WEB, '.next'))) return;
-  const build = spawnSync('pnpm', ['--filter', '@vyra/web', 'build'], {
+  // `@vyra/web...` (trailing ellipsis) builds web *and its workspace
+  // dependencies*: the build config resolves @vyra/* from each package's dist,
+  // so config and observability must be compiled first.
+  const build = spawnSync('pnpm', ['--filter', '@vyra/web...', 'build'], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 600_000,

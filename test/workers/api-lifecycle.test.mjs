@@ -192,16 +192,50 @@ describe('AC-6 — apps/api is stateless (NFR-11, precursor to FF-21)', () => {
     expect(snapshot(API)).toEqual(before);
   }, 90_000);
 
-  it('contains no filesystem write call in its source', () => {
+  /**
+   * `src/openapi/` is build-time tooling: `pnpm openapi:generate` writes
+   * docs/api/openapi.yaml. It is never reachable from the server, which the
+   * next test proves — so excluding it here is an exclusion, not a loophole.
+   */
+  const RUNTIME_SOURCE = (file) => file.endsWith('.ts') && !file.startsWith('openapi/');
+
+  it('contains no filesystem write call in any runtime source file', () => {
     const files = readdirSync(join(API, 'src'), { recursive: true }).filter(
-      (f) => typeof f === 'string' && f.endsWith('.ts'),
+      (f) => typeof f === 'string' && RUNTIME_SOURCE(f),
     );
+    expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const source = readFileSync(join(API, 'src', file), 'utf8');
       expect(source, `${file} writes to disk`).not.toMatch(
         /writeFile|appendFile|createWriteStream|mkdirSync|useStaticAssets/,
       );
     }
+  });
+
+  it('the OpenAPI generator is not reachable from the running application', () => {
+    // Walk the import graph from main.ts. If src/openapi/ never appears, the
+    // generator's writeFileSync cannot execute inside the server process.
+    const seen = new Set();
+    const visit = (relative) => {
+      if (seen.has(relative)) return;
+      seen.add(relative);
+      const path = join(API, 'src', relative);
+      if (!existsSync(path)) return;
+      const source = readFileSync(path, 'utf8');
+      for (const match of source.matchAll(/from\s+'(\.[^']+)'/g)) {
+        const target = join(relative, '..', match[1]).replace(/\\/g, '/');
+        visit(target.endsWith('.ts') ? target : `${target}.ts`);
+      }
+    };
+    visit('main.ts');
+
+    const reachable = [...seen];
+    expect(reachable, 'main.ts must not reach the generator').not.toContain(
+      'openapi/generate.ts',
+    );
+    expect(reachable.some((f) => f.startsWith('openapi/'))).toBe(false);
+    // Sanity: the walk actually traversed something.
+    expect(reachable).toContain('app.module.ts');
   });
 });
 
