@@ -1,0 +1,90 @@
+/**
+ * Primitive tokens — raw values (P18.01 AC-1, AC-2).
+ *
+ * Transcribed from `VYRA_PRODUCT_EXPERIENCE.md` §4.2–§4.5 and §5.1. These are
+ * the only place a literal colour is permitted in the repository.
+ *
+ * **Components must never reference these.** §4.1: "A component that references
+ * a primitive token directly is a defect and is caught by the token lint."
+ * Components consume the semantic layer in `./semantics`.
+ */
+
+/** §4.2 — foundation, carbon. Dark is canonical; light is a remap (§4.6). */
+export const CARBON = {
+  'carbon-950': '#050607',
+  'carbon-900': '#08090A',
+  'carbon-850': '#0E1012',
+  'carbon-800': '#15181A',
+  'carbon-700': '#1C2023',
+  'carbon-600': '#24282C',
+  'carbon-050': '#F2F5F6',
+} as const;
+
+/** §4.5 — lime / acid green, the primary accent. */
+export const LIME = {
+  'lime-100': '#EAFCC4',
+  'lime-200': '#D8F994',
+  'lime-300': '#C4F55B',
+  'lime-400': '#B2EE2F',
+  'lime-500': '#9BD41C',
+  'lime-600': '#7FAF14',
+  'lime-700': '#5F830F',
+  'lime-900': '#2E400B',
+} as const;
+
+/** §4.5 — violet, the controlled secondary accent. */
+export const VIOLET = {
+  'violet-300': '#C6B8FD',
+  'violet-400': '#A78BFA',
+  'violet-500': '#8B5CF6',
+  'violet-700': '#6D28D9',
+} as const;
+
+/** §4.4 — text ink. */
+export const INK = {
+  'ink-100': '#F3F6F7',
+  'ink-300': '#A9B2B8',
+  'ink-500': '#727C83',
+  'ink-700': '#4B5359',
+  'ink-900': '#0A0D04',
+  'ink-950': '#0E1012',
+} as const;
+
+/** §5.1 — status palette, deliberately distinct from the lime accent. */
+export const STATUS_PALETTE = {
+  'success-text': '#4FDCA0',
+  'success-fill': '#25C489',
+  'warning-text': '#F7C465',
+  'warning-fill': '#E9A426',
+  'danger-text': '#FF7A78',
+  'danger-fill': '#F4514E',
+  'info-text': '#7FC0FF',
+  'info-fill': '#3E8FE8',
+  'neutral-text': '#A9B2B8',
+  'neutral-fill': '#5A6167',
+} as const;
+
+/** §4.6 — light-theme foundation values. */
+export const LIGHT = {
+  'light-bg-base': '#F7F8F8',
+  'light-surface-1': '#FFFFFF',
+  'light-surface-2': '#F1F3F3',
+  'light-surface-3': '#E7EAEA',
+  'light-surface-4': '#FFFFFF',
+  'light-text-primary': '#0E1012',
+  'light-text-secondary': '#4B5359',
+  'light-text-tertiary': '#6B747A',
+  'light-text-on-accent': '#FFFFFF',
+} as const;
+
+/** Every primitive, flattened. The generator emits exactly these. */
+export const PRIMITIVE_TOKENS = {
+  ...CARBON,
+  ...LIME,
+  ...VIOLET,
+  ...INK,
+  ...STATUS_PALETTE,
+  ...LIGHT,
+} as const;
+
+export type PrimitiveTokenName = keyof typeof PRIMITIVE_TOKENS;

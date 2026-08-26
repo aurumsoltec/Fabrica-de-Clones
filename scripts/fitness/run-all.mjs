@@ -43,6 +43,12 @@ const CHECKS = [
     command: [process.execPath, [join(HERE, 'ff-22-no-string-built-sql.mjs')]],
   },
   {
+    id: 'token-lint',
+    title: 'Design tokens: no raw colour, primitive reference or off-scale length',
+    story: 'P18.01',
+    command: [process.execPath, [join(HERE, 'ff-28-token-lint.mjs')]],
+  },
+  {
     id: 'FF-18',
     title: 'OpenAPI matches the contracts',
     story: 'P1.10',

@@ -1,0 +1,140 @@
+/* GENERATED FILE — DO NOT EDIT.
+ *
+ * Produced by `pnpm tokens:generate` from packages/ui/src/tokens/*.ts, which
+ * transcribe VYRA_PRODUCT_EXPERIENCE.md §4 and §5. A test asserts regeneration
+ * is byte-identical, so editing this file by hand is caught in CI.
+ */
+
+:root {
+  /* ── Primitive tokens — raw values (§4.2–§4.5, §5.1) ─────────── */
+  /* Never referenced by a component; the token lint enforces it. */
+  --vyra-carbon-950: #050607;
+  --vyra-carbon-900: #08090A;
+  --vyra-carbon-850: #0E1012;
+  --vyra-carbon-800: #15181A;
+  --vyra-carbon-700: #1C2023;
+  --vyra-carbon-600: #24282C;
+  --vyra-carbon-050: #F2F5F6;
+  --vyra-lime-100: #EAFCC4;
+  --vyra-lime-200: #D8F994;
+  --vyra-lime-300: #C4F55B;
+  --vyra-lime-400: #B2EE2F;
+  --vyra-lime-500: #9BD41C;
+  --vyra-lime-600: #7FAF14;
+  --vyra-lime-700: #5F830F;
+  --vyra-lime-900: #2E400B;
+  --vyra-violet-300: #C6B8FD;
+  --vyra-violet-400: #A78BFA;
+  --vyra-violet-500: #8B5CF6;
+  --vyra-violet-700: #6D28D9;
+  --vyra-ink-100: #F3F6F7;
+  --vyra-ink-300: #A9B2B8;
+  --vyra-ink-500: #727C83;
+  --vyra-ink-700: #4B5359;
+  --vyra-ink-900: #0A0D04;
+  --vyra-ink-950: #0E1012;
+  --vyra-success-text: #4FDCA0;
+  --vyra-success-fill: #25C489;
+  --vyra-warning-text: #F7C465;
+  --vyra-warning-fill: #E9A426;
+  --vyra-danger-text: #FF7A78;
+  --vyra-danger-fill: #F4514E;
+  --vyra-info-text: #7FC0FF;
+  --vyra-info-fill: #3E8FE8;
+  --vyra-neutral-text: #A9B2B8;
+  --vyra-neutral-fill: #5A6167;
+  --vyra-light-bg-base: #F7F8F8;
+  --vyra-light-surface-1: #FFFFFF;
+  --vyra-light-surface-2: #F1F3F3;
+  --vyra-light-surface-3: #E7EAEA;
+  --vyra-light-surface-4: #FFFFFF;
+  --vyra-light-text-primary: #0E1012;
+  --vyra-light-text-secondary: #4B5359;
+  --vyra-light-text-tertiary: #6B747A;
+  --vyra-light-text-on-accent: #FFFFFF;
+
+  /* ── Semantic tokens — roles. The component-facing contract. ── */
+  --vyra-bg-base: var(--vyra-carbon-900);
+  --vyra-bg-sunken: var(--vyra-carbon-950);
+  --vyra-surface-1: var(--vyra-carbon-850);
+  --vyra-surface-2: var(--vyra-carbon-800);
+  --vyra-surface-3: var(--vyra-carbon-700);
+  --vyra-surface-4: var(--vyra-carbon-600);
+  --vyra-surface-inverse: var(--vyra-carbon-050);
+  --vyra-border-subtle: rgba(255,255,255,0.06);
+  --vyra-border-default: rgba(255,255,255,0.10);
+  --vyra-border-strong: rgba(255,255,255,0.18);
+  --vyra-border-accent: rgba(178,238,47,0.45);
+  --vyra-border-danger: rgba(244,81,78,0.50);
+  --vyra-text-primary: var(--vyra-ink-100);
+  --vyra-text-secondary: var(--vyra-ink-300);
+  --vyra-text-tertiary: var(--vyra-ink-500);
+  --vyra-text-disabled: var(--vyra-ink-700);
+  --vyra-text-on-accent: var(--vyra-ink-900);
+  --vyra-text-inverse: var(--vyra-ink-950);
+  --vyra-accent-solid: var(--vyra-lime-400);
+  --vyra-accent-hover: var(--vyra-lime-500);
+  --vyra-accent-pressed: var(--vyra-lime-600);
+  --vyra-accent-text: var(--vyra-lime-300);
+  --vyra-accent-on-fill: var(--vyra-lime-100);
+  --vyra-accent-muted: rgba(178,238,47,0.10);
+  --vyra-violet-identity: var(--vyra-violet-300);
+  --vyra-violet-provenance: var(--vyra-violet-400);
+  --vyra-violet-series-2: var(--vyra-violet-400);
+  --vyra-violet-knowledge: var(--vyra-violet-500);
+  --vyra-status-success-text: var(--vyra-success-text);
+  --vyra-status-success-fill: var(--vyra-success-fill);
+  --vyra-status-success-surface: rgba(37,196,137,0.10);
+  --vyra-status-warning-text: var(--vyra-warning-text);
+  --vyra-status-warning-fill: var(--vyra-warning-fill);
+  --vyra-status-warning-surface: rgba(233,164,38,0.10);
+  --vyra-status-danger-text: var(--vyra-danger-text);
+  --vyra-status-danger-fill: var(--vyra-danger-fill);
+  --vyra-status-danger-surface: rgba(244,81,78,0.10);
+  --vyra-status-info-text: var(--vyra-info-text);
+  --vyra-status-info-fill: var(--vyra-info-fill);
+  --vyra-status-info-surface: rgba(62,143,232,0.10);
+  --vyra-status-neutral-text: var(--vyra-neutral-text);
+  --vyra-status-neutral-fill: var(--vyra-neutral-fill);
+  --vyra-status-neutral-surface: rgba(169,178,184,0.08);
+  --vyra-status-active-text: var(--vyra-lime-300);
+  --vyra-status-active-fill: var(--vyra-lime-400);
+  --vyra-status-active-surface: rgba(178,238,47,0.10);
+  --vyra-status-identity-text: var(--vyra-violet-300);
+  --vyra-status-identity-fill: var(--vyra-violet-500);
+  --vyra-status-identity-surface: rgba(139,92,246,0.10);
+}
+
+/* ── §4.6 light theme — a remap of the same semantic tokens ───── */
+/* Theme resolution: explicit user choice -> prefers-color-scheme -> dark. */
+[data-theme="light"] {
+  --vyra-bg-base: var(--vyra-light-bg-base);
+  --vyra-surface-1: var(--vyra-light-surface-1);
+  --vyra-surface-2: var(--vyra-light-surface-2);
+  --vyra-surface-3: var(--vyra-light-surface-3);
+  --vyra-surface-4: var(--vyra-light-surface-4);
+  --vyra-border-subtle: rgba(8,9,10,0.08);
+  --vyra-border-default: rgba(8,9,10,0.14);
+  --vyra-text-primary: var(--vyra-light-text-primary);
+  --vyra-text-secondary: var(--vyra-light-text-secondary);
+  --vyra-text-tertiary: var(--vyra-light-text-tertiary);
+  --vyra-accent-solid: var(--vyra-lime-700);
+  --vyra-text-on-accent: var(--vyra-light-text-on-accent);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="light"]) {
+    --vyra-bg-base: var(--vyra-light-bg-base);
+    --vyra-surface-1: var(--vyra-light-surface-1);
+    --vyra-surface-2: var(--vyra-light-surface-2);
+    --vyra-surface-3: var(--vyra-light-surface-3);
+    --vyra-surface-4: var(--vyra-light-surface-4);
+    --vyra-border-subtle: rgba(8,9,10,0.08);
+    --vyra-border-default: rgba(8,9,10,0.14);
+    --vyra-text-primary: var(--vyra-light-text-primary);
+    --vyra-text-secondary: var(--vyra-light-text-secondary);
+    --vyra-text-tertiary: var(--vyra-light-text-tertiary);
+    --vyra-accent-solid: var(--vyra-lime-700);
+    --vyra-text-on-accent: var(--vyra-light-text-on-accent);
+  }
+}

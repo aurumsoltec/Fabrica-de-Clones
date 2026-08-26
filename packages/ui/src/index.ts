@@ -1,5 +1,10 @@
-// @vyra/ui
-// Design system primitives and components.
-// architecture.md §2.2 — may depend on: contracts.
-
-export {};
+/**
+ * @vyra/ui — VYRA Design System (P18).
+ *
+ * Tokens are the contract between VYRA_PRODUCT_EXPERIENCE.md and this package.
+ * Components consume the semantic layer only; the token lint enforces it.
+ */
+export * from './tokens/primitives';
+export * from './tokens/semantics';
+export * from './tokens/css';
+export { vyraTailwindPreset } from './tokens/tailwind-preset';

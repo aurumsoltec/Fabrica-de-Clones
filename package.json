@@ -27,8 +27,10 @@
     "pipeline": "node scripts/ci/run-pipeline.mjs",
     "ff:19": "node scripts/fitness/ff-19-no-committed-secret.mjs",
     "ff:22": "node scripts/fitness/ff-22-no-string-built-sql.mjs",
+    "tokens:lint": "node scripts/fitness/ff-28-token-lint.mjs",
     "ff:18": "node scripts/fitness/ff-18-openapi-matches-contracts.mjs",
-    "openapi:generate": "tsx apps/api/src/openapi/generate.ts"
+    "openapi:generate": "tsx apps/api/src/openapi/generate.ts",
+    "tokens:generate": "node scripts/ui/generate-tokens.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
