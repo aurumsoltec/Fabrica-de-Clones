@@ -48,7 +48,14 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
 
   // NFR-11 / AC-6: nothing is written to local disk, so no static asset or
   // upload directory is configured here.
-  app.enableShutdownHooks();
+  //
+  // `app.enableShutdownHooks()` is deliberately NOT called. It registers its own
+  // SIGTERM/SIGINT listeners that call `app.close()`, which would make Nest a
+  // second owner of a lifecycle this function already owns: two listeners per
+  // signal, two `app.close()` calls, and no single place deciding the exit code.
+  // Module `onModuleDestroy` / `onApplicationShutdown` hooks still run, because
+  // they are triggered by `app.close()` itself rather than by the signal
+  // listeners that `enableShutdownHooks` adds.
 
   const port = options.port ?? config.PORT;
   await app.listen(port, config.HOST);
@@ -56,14 +63,18 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
   const url = await app.getUrl();
   const boundPort = Number(new URL(url.replace('[::1]', '127.0.0.1')).port) || port;
 
-  let closing = false;
-  const shutdown = async (signal: string): Promise<number> => {
-    if (closing) return 0;
-    closing = true;
-    logger.info('shutdown requested', { signal });
-    await app.close();
-    logger.info('shutdown complete', { signal, drained: true });
-    return 0;
+  // The single owner of this process's shutdown. Guarded so a second signal —
+  // or a test calling it twice — can never close the application twice.
+  let closing: Promise<number> | null = null;
+  const shutdown = (signal: string): Promise<number> => {
+    if (closing) return closing;
+    closing = (async () => {
+      logger.info('shutdown requested', { signal });
+      await app.close();
+      logger.info('shutdown complete', { signal, drained: true });
+      return 0;
+    })();
+    return closing;
   };
 
   // Installed before readiness is announced: announcing first leaves a window
