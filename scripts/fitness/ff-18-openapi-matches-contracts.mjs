@@ -201,6 +201,26 @@ if (document) {
         });
       }
     }
+
+    // Close the triangle: the architecture document is the authority for the
+    // set, so a code added there and nowhere else must also fail the gate.
+    const fromDocument = codesFromArchitecture();
+    for (const code of fromDocument) {
+      if (!declared.includes(code)) {
+        failures.push({
+          check: 'error-code-enum',
+          message: `"${code}" is declared in api-contracts.md §1.1 but not in packages/contracts`,
+        });
+      }
+    }
+    for (const code of declared) {
+      if (!fromDocument.includes(code)) {
+        failures.push({
+          check: 'error-code-enum',
+          message: `"${code}" is declared in packages/contracts but not in api-contracts.md §1.1`,
+        });
+      }
+    }
   }
 
   // api-contracts.md §1 — cursor pagination, never offset.
@@ -225,9 +245,30 @@ function isInternalRoute(path) {
 }
 
 /**
+ * The stable set as declared by api-contracts.md §1.1 — the authority.
+ *
+ * Only the first paragraph after the heading is the list; prose that follows
+ * may mention individual codes.
+ */
+function codesFromArchitecture() {
+  const doc = readFileSync(join(ROOT, 'docs/architecture/api-contracts.md'), 'utf8');
+  const start = doc.indexOf('### 1.1 Error codes');
+  const afterHeading = doc.indexOf('\n', start) + 1;
+  const section = doc.slice(afterHeading, doc.indexOf('## 2.', afterHeading));
+  const paragraph = section
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .find((block) => block.length > 0);
+  const codes = [...(paragraph ?? '').matchAll(/`([a-z_]+)`/g)].map((m) => m[1]);
+  if (codes.length < 10) {
+    throw new Error(`api-contracts.md §1.1 parser extracted only ${codes.length} code(s)`);
+  }
+  return codes;
+}
+
+/**
  * The stable set as declared by packages/contracts — the single declaration
- * site (P1.04 AC-2). That the package agrees with api-contracts.md §1.1 is
- * asserted separately by the contracts test suite.
+ * site (P1.04 AC-2).
  */
 function codesFromContracts() {
   const source = readFileSync(
