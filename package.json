@@ -2,7 +2,7 @@
   "name": "vyra",
   "version": "0.0.0",
   "private": true,
-  "description": "VYRA — Digital Twin as a Service. pnpm workspace monorepo (ADR-0002).",
+  "description": "VYRA \u2014 Digital Twin as a Service. pnpm workspace monorepo (ADR-0002).",
   "license": "UNLICENSED",
   "packageManager": "pnpm@9.15.9",
   "engines": {
@@ -13,10 +13,12 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "build": "pnpm -r build",
     "fitness": "node scripts/fitness/run-all.mjs",
     "ff:04": "node scripts/fitness/ff-04-dependency-graph.mjs",
-    "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages"
+    "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages",
+    "pipeline": "node scripts/ci/run-pipeline.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.1",

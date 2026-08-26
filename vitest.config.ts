@@ -17,7 +17,10 @@ export default defineConfig({
       'test/**/*.test.ts',
       'test/**/*.test.mjs',
     ],
-    exclude: ['**/node_modules/**', '**/dist/**'],
+    // cicd.md §1 keeps `unit` and `integration` as separate blocking stages.
+    // Integration suites (ephemeral PostgreSQL + LocalStack, P2 onward) run
+    // from vitest.integration.config.ts, never here.
+    exclude: ['**/node_modules/**', '**/dist/**', '**/*.integration.test.{ts,mts,mjs}'],
     environment: 'node',
     restoreMocks: true,
   },
