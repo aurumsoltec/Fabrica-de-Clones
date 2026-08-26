@@ -110,6 +110,22 @@ export {
   type UploadTargetRequest,
 } from './providers/requests';
 
+// Provider error taxonomy — provider-architecture.md §5 (P4.02)
+export {
+  ALARMING_ERROR_CLASSES,
+  BREAKER_ELIGIBLE_ERROR_CLASSES,
+  PROVIDER_ERROR_CLASSES,
+  RETRYABLE_ERROR_CLASSES,
+  isAlarming,
+  isBreakerEligible,
+  isRetryable,
+  isTerminalWithoutGeneration,
+  providerErrorClassSchema,
+  providerFailureSchema,
+  type ProviderErrorClass,
+  type ProviderFailure,
+} from './providers/errors';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,
