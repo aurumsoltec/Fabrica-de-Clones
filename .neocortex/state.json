@@ -4,7 +4,7 @@
     "P1": {
       "id": "P1",
       "title": "Foundation — monorepo, boundaries, CI",
-      "status": "in_progress",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "merged_at": "2026-08-26T15:46:42.831Z",
@@ -22,7 +22,7 @@
       ],
       "depends_on": [],
       "total_stories": 10,
-      "completed_stories": 8
+      "completed_stories": 10
     },
     "P10": {
       "id": "P10",
@@ -675,7 +675,7 @@
       "completed_stories": 0
     }
   },
-  "last_updated": "2026-08-26T17:09:00.306240Z",
+  "last_updated": "2026-08-26T17:51:07.595298Z",
   "stories": {
     "P1.01": {
       "id": "P1.01",
@@ -686,7 +686,7 @@
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.02": {
       "id": "P1.02",
@@ -699,7 +699,7 @@
         "P1.01"
       ],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.03": {
       "id": "P1.03",
@@ -712,7 +712,7 @@
         "P1.02"
       ],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.04": {
       "id": "P1.04",
@@ -725,7 +725,7 @@
         "P1.02"
       ],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.05": {
       "id": "P1.05",
@@ -738,7 +738,7 @@
         "P1.04"
       ],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.06": {
       "id": "P1.06",
@@ -751,7 +751,7 @@
         "P1.03"
       ],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.07": {
       "id": "P1.07",
@@ -764,20 +764,20 @@
         "P1.06"
       ],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.08": {
       "id": "P1.08",
       "epic_id": "P1",
       "title": "`apps/api` NestJS bootstrap per ADR-0004",
-      "status": "blocked",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.05"
       ],
       "files_to_modify": [],
-      "blocked_reason": "architecture change request ACR-001: api-contracts.md §1.1 declares no stable error code for an unmapped/internal error"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.09": {
       "id": "P1.09",
@@ -790,20 +790,20 @@
         "P1.05"
       ],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T17:09:00.306240Z"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P1.10": {
       "id": "P1.10",
       "epic_id": "P1",
       "title": "OpenAPI generation and the FF-18 generate-and-diff check",
-      "status": "blocked",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.08"
       ],
       "files_to_modify": [],
-      "blocked_reason": "architecture change request ACR-001 (via P1.08): api-contracts.md §1.1 declares no stable error code for an unmapped/internal error"
+      "completed_at": "2026-08-26T17:51:07.595298Z"
     },
     "P10.01": {
       "id": "P10.01",
