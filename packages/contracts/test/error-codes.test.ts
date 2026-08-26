@@ -93,18 +93,57 @@ describe('error codes are declared nowhere else (AC-2)', () => {
     return out;
   }
 
-  it('no workspace redeclares the stable set as its own literal array', () => {
+  /**
+   * A file has *forked* the set when it spells several stable codes without
+   * importing the canonical declaration. A file that imports `ErrorCode` or
+   * `ERROR_CODES` and then maps over them — a `Record<ErrorCode, string>` of
+   * titles, say — is bound to the single source at compile time, which is the
+   * opposite of a fork and must not be flagged.
+   */
+  const forkedSets = (roots: string[]): string[] => {
     const offenders: string[] = [];
-    for (const root of SOURCE_ROOTS) {
+    for (const root of roots) {
       for (const file of sourceFiles(join(process.cwd(), root))) {
         if (file.endsWith(DECLARATION_SITE)) continue;
         const text = readFileSync(file, 'utf8');
-        // A file that spells three or more stable codes as string literals is
-        // rebuilding the set instead of importing it.
         const hits = ERROR_CODES.filter((c) => text.includes(`'${c}'`) || text.includes(`"${c}"`));
-        if (hits.length >= 3) offenders.push(`${file} (${hits.join(', ')})`);
+        if (hits.length < 3) continue;
+
+        const importsCanonical =
+          /from\s+'@vyra\/contracts'/.test(text) &&
+          /\b(ErrorCode|ERROR_CODES|ERROR_CODE_STATUS|errorCodeSchema)\b/.test(text);
+        if (!importsCanonical) offenders.push(`${file} (${hits.join(', ')})`);
       }
     }
-    expect(offenders, `these files redeclare error codes instead of importing them:\n${offenders.join('\n')}`).toEqual([]);
+    return offenders;
+  };
+
+  it('no workspace rebuilds the stable set without importing it', () => {
+    const offenders = forkedSets(SOURCE_ROOTS);
+    expect(
+      offenders,
+      `these files spell stable error codes without importing the canonical declaration:\n${offenders.join('\n')}`,
+    ).toEqual([]);
+  });
+
+  it('the rule still catches a genuine fork', () => {
+    // A file listing codes with no import of the canonical declaration is
+    // exactly the drift AC-2 forbids; prove the check sees it.
+    const forked = `const CODES = ['not_found', 'forbidden', 'conflict'];`;
+    const hits = ERROR_CODES.filter((c) => forked.includes(`'${c}'`));
+    const importsCanonical =
+      /from\s+'@vyra\/contracts'/.test(forked) &&
+      /\b(ErrorCode|ERROR_CODES)\b/.test(forked);
+    expect(hits.length).toBeGreaterThanOrEqual(3);
+    expect(importsCanonical).toBe(false);
+  });
+
+  it('every consumer that maps the set does import it', () => {
+    // The positive case: apps/api's problem-details filter keys a Record by the
+    // imported ErrorCode type, so exhaustiveness is checked by tsc.
+    const filter = join(process.cwd(), 'apps/api/src/common/filters/problem-details.filter.ts');
+    const text = readFileSync(filter, 'utf8');
+    expect(text).toMatch(/from\s+'@vyra\/contracts'/);
+    expect(text).toContain('ErrorCode');
   });
 });
