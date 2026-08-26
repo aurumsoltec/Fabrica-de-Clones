@@ -26,7 +26,14 @@ for client-facing routes. This structurally removes a whole IDOR class (T-04).
 `unauthenticated`, `forbidden`, `not_found`, `validation_failed`, `conflict`,
 `idempotency_key_reuse`, `entitlement_exhausted`, `consent_revoked`,
 `capability_unsupported`, `provider_unavailable`, `rate_limited`,
-`connection_invalid`, `state_transition_not_allowed`.
+`connection_invalid`, `state_transition_not_allowed`, `internal_error`.
+
+`internal_error` renders **HTTP 500** and is the only code for an internal or
+otherwise unmapped exception (ACR-001). It carries **no** exception-derived
+`detail`: no stack trace, exception class, internal message, SQL, or path ever
+reaches the client. Only the fixed title and the correlation id are returned, so
+FF-20 holds by construction. Adding it is additive and therefore compatible with
+the "additive changes only within `v1`" rule above.
 
 ## 2. Authorization model
 

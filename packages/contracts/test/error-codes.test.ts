@@ -30,6 +30,7 @@ const CODES_FROM_ARCHITECTURE = [
   'rate_limited',
   'connection_invalid',
   'state_transition_not_allowed',
+  'internal_error',
 ];
 
 describe('error codes match api-contracts.md §1.1 (AC-2)', () => {

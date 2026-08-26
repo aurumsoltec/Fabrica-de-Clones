@@ -25,6 +25,14 @@ export const ERROR_CODES = [
   'rate_limited',
   'connection_invalid',
   'state_transition_not_allowed',
+  /**
+   * Internal or otherwise unmapped server failure (ACR-001).
+   *
+   * The only code the exception filter may use for an exception it does not
+   * recognise. It never carries an exception-derived `detail`: no stack trace,
+   * exception class, internal message, SQL or path. See `api-contracts.md` §1.1.
+   */
+  'internal_error',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -51,6 +59,7 @@ export const ERROR_CODE_STATUS: Readonly<Record<ErrorCode, number>> = Object.fre
   rate_limited: 429,
   connection_invalid: 409,
   state_transition_not_allowed: 409,
+  internal_error: 500,
 });
 
 export const isErrorCode = (value: unknown): value is ErrorCode =>

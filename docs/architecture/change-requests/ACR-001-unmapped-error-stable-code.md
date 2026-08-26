@@ -1,7 +1,7 @@
 # ARCHITECTURE CHANGE REQUEST 001 — no stable error code exists for an unmapped error
 
 - **Raised by**: Wave 1 execution, story `P1.08`
-- **Status**: `OPEN — blocking`
+- **Status**: `ACCEPTED — applied 2026-08-26`
 - **Raised on**: 2026-08-26
 - **Blocks**: `P1.08` (AC-3, verification gate), `P1.10` (AC-4, depends on `P1.08`)
 - **Does not block**: `P1.01`–`P1.07`, `P1.09`
@@ -82,8 +82,24 @@ This is additive, so it is compatible with `api-contracts.md` §1
 4. `P1.10` AC-4 regenerates the problem-details enum, which picks the new code up
    automatically.
 
-## Execution state at the time of raising
+## Resolution
 
-`P1.01`–`P1.07` are complete and green. `P1.09` is unaffected and proceeds.
-`P1.08` and `P1.10` are stopped pending this decision, per the wave-execution
-rule that a canonical-contract change is never improvised inside a story.
+Accepted by the coordinator with the minimal correction as recommended.
+
+Applied:
+
+1. `api-contracts.md` §1.1 gains a fourteenth stable code, `internal_error`,
+   rendering **HTTP 500**, with the explicit rule that it carries no
+   exception-derived `detail` — no stack trace, exception class, internal
+   message, SQL or path — and preserves the correlation id.
+2. `packages/contracts` `ERROR_CODES` and `ERROR_CODE_STATUS` widened to match;
+   the `P1.04` AC-2 tests, which read `api-contracts.md` §1.1 directly, enforce
+   the two staying in sync.
+3. `P1.08`'s exception filter renders every unmapped exception as
+   `internal_error`.
+4. `P1.10` regenerates the OpenAPI problem-details enum, which picks the new
+   code up automatically (`FF-18`).
+
+No additional codes were invented and no other contract changed.
+
+`P1.08` and `P1.10` are unblocked.
