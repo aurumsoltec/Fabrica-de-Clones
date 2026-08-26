@@ -1,0 +1,26 @@
+{
+  "name": "@vyra/worker-ai",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Briefing, script, caption, brand-compliance generation; knowledge ingestion and embedding.",
+  "license": "UNLICENSED",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "vyra": {
+    "kind": "app",
+    "architectureRef": "architecture.md \u00a72.1",
+    "allowedDependencies": [
+      "@vyra/config",
+      "@vyra/observability"
+    ],
+    "bootstrappedBy": "P1.09"
+  },
+  "dependencies": {
+    "@vyra/config": "workspace:*",
+    "@vyra/observability": "workspace:*"
+  }
+}

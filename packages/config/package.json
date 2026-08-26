@@ -1,0 +1,24 @@
+{
+  "name": "@vyra/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Environment schema and typed configuration loading.",
+  "license": "UNLICENSED",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "vyra": {
+    "kind": "package",
+    "architectureRef": "architecture.md \u00a72.2",
+    "allowedDependencies": [
+      "@vyra/contracts"
+    ]
+  },
+  "dependencies": {
+    "@vyra/contracts": "workspace:*",
+    "zod": "3.25.76"
+  }
+}

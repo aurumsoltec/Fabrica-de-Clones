@@ -26,6 +26,12 @@ logs/
 # Local AI/tooling state
 .claude/settings.local.json
 
+# Neocortex local runtime state (not project state)
+.neocortex/continuity/
+.neocortex/yoloop-state.json
+.neocortex/yoloop.lock
+.neocortex/state.json.backup-*
+
 # Temporary files
 *.tmp
 *.swp

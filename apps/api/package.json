@@ -1,0 +1,42 @@
+{
+  "name": "@vyra/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "NestJS modular HTTP API. Command/query entry point. Owns transactions.",
+  "license": "UNLICENSED",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "vyra": {
+    "kind": "app",
+    "architectureRef": "architecture.md \u00a72.1",
+    "allowedDependencies": [
+      "@vyra/config",
+      "@vyra/contracts",
+      "@vyra/observability"
+    ],
+    "bootstrappedBy": "P1.08"
+  },
+  "dependencies": {
+    "@vyra/config": "workspace:*",
+    "@vyra/contracts": "workspace:*",
+    "@vyra/observability": "workspace:*",
+    "@nestjs/common": "11.2.3",
+    "@nestjs/core": "11.2.3",
+    "@nestjs/platform-express": "11.2.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "3.25.76",
+    "@asteasolutions/zod-to-openapi": "7.3.4"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "11.2.3",
+    "supertest": "7.2.2",
+    "@types/supertest": "6.0.2",
+    "@types/express": "5.0.0",
+    "yaml": "2.9.0"
+  }
+}
