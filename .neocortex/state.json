@@ -4,7 +4,7 @@
     "P1": {
       "id": "P1",
       "title": "Foundation — monorepo, boundaries, CI",
-      "status": "generated",
+      "status": "in_progress",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "merged_at": "2026-08-26T15:46:42.831Z",
@@ -22,7 +22,7 @@
       ],
       "depends_on": [],
       "total_stories": 10,
-      "completed_stories": 0
+      "completed_stories": 8
     },
     "P10": {
       "id": "P10",
@@ -675,125 +675,135 @@
       "completed_stories": 0
     }
   },
-  "last_updated": "2026-08-26T15:46:42.832Z",
+  "last_updated": "2026-08-26T17:09:00.306240Z",
   "stories": {
     "P1.01": {
       "id": "P1.01",
       "epic_id": "P1",
       "title": "Monorepo skeleton and workspace tooling",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.02": {
       "id": "P1.02",
       "epic_id": "P1",
       "title": "Package scaffolding per architecture §2.2",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.03": {
       "id": "P1.03",
       "epic_id": "P1",
       "title": "Boundary lint rules and FF-04 dependency-graph check",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.02"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.04": {
       "id": "P1.04",
       "epic_id": "P1",
       "title": "packages/contracts foundation (Zod, DTOs, error codes)",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.02"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.05": {
       "id": "P1.05",
       "epic_id": "P1",
       "title": "packages/config typed environment loading",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.04"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.06": {
       "id": "P1.06",
       "epic_id": "P1",
       "title": "CI pipeline stages 1-5",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.03"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.07": {
       "id": "P1.07",
       "epic_id": "P1",
       "title": "Secret scanning and FF-19",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.06"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.08": {
       "id": "P1.08",
       "epic_id": "P1",
       "title": "`apps/api` NestJS bootstrap per ADR-0004",
-      "status": "draft",
+      "status": "blocked",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.05"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "blocked_reason": "architecture change request ACR-001: api-contracts.md §1.1 declares no stable error code for an unmapped/internal error"
     },
     "P1.09": {
       "id": "P1.09",
       "epic_id": "P1",
       "title": "Worker process bootstraps: `worker-ai`, `worker-media`, `worker-social`",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.05"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-26T17:09:00.306240Z"
     },
     "P1.10": {
       "id": "P1.10",
       "epic_id": "P1",
       "title": "OpenAPI generation and the FF-18 generate-and-diff check",
-      "status": "draft",
+      "status": "blocked",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P1.08"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "blocked_reason": "architecture change request ACR-001 (via P1.08): api-contracts.md §1.1 declares no stable error code for an unmapped/internal error"
     },
     "P10.01": {
       "id": "P10.01",
