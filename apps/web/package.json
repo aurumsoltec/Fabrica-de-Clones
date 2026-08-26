@@ -6,14 +6,29 @@
   "license": "UNLICENSED",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "build": "next build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node dist/main.js",
+    "dev": "next dev"
   },
   "vyra": {
     "kind": "app",
     "architectureRef": "architecture.md \u00a72.1",
-    "allowedDependencies": [],
-    "bootstrappedBy": "P15.02"
+    "allowedDependencies": [
+      "@vyra/config",
+      "@vyra/observability"
+    ],
+    "bootstrappedBy": "P1.02 (process shell); surfaces P15+, design system P18"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@vyra/config": "workspace:*",
+    "@vyra/observability": "workspace:*",
+    "next": "15.5.24",
+    "react": "19.0.8",
+    "react-dom": "19.0.8"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5"
+  }
 }

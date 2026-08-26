@@ -129,15 +129,10 @@ export function startWorker(options: StartWorkerOptions): WorkerHandle {
     return 0;
   };
 
-  withCorrelation({ correlationId: newCorrelationId() }, () => {
-    logger.info('worker started', {
-      responsibility: manifest.responsibility,
-      queues: manifest.queues,
-      providerMode: config.PROVIDER_MODE,
-      appEnv: config.APP_ENV,
-    });
-  });
-
+  // Signal handlers are installed *before* readiness is announced. Announcing
+  // first leaves a window in which an orchestrator's SIGTERM finds no listener
+  // and kills the process uncleanly — which is exactly the ungraceful shutdown
+  // AC-3 exists to prevent.
   if (options.installSignalHandlers !== false) {
     const exit = options.onExit ?? ((code: number) => process.exit(code));
     for (const signal of ['SIGTERM', 'SIGINT'] as const) {
@@ -150,6 +145,15 @@ export function startWorker(options: StartWorkerOptions): WorkerHandle {
     const keepAlive = setInterval(() => {}, 1 << 30);
     process.on('exit', () => clearInterval(keepAlive));
   }
+
+  withCorrelation({ correlationId: newCorrelationId() }, () => {
+    logger.info('worker started', {
+      responsibility: manifest.responsibility,
+      queues: manifest.queues,
+      providerMode: config.PROVIDER_MODE,
+      appEnv: config.APP_ENV,
+    });
+  });
 
   return {
     liveness,
