@@ -17,4 +17,13 @@ export {
 
 export { createDatabase, withClient, type VyraDatabase, type VyraDrizzle } from './pool';
 
+export {
+  MIGRATIONS_TABLE,
+  checksumOf,
+  loadMigrations,
+  runMigrations,
+  type Migration,
+  type MigrationResult,
+} from './migrate';
+
 export * as schema from './schema';
