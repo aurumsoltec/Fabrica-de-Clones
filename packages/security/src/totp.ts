@@ -65,6 +65,19 @@ function generateAt(secret: string, epochMs: number, config: TotpConfig): string
 }
 
 /**
+ * The current code for `secret` — the counterpart to `verifyTotp`, used by an
+ * authenticator app in production and by a test harness driving the
+ * enrol/confirm/challenge flow without a real device.
+ */
+export function currentTotpCode(
+  secret: string,
+  config: TotpConfig = DEFAULT_TOTP_CONFIG,
+  now: number = Date.now(),
+): string {
+  return generateAt(secret, now, config);
+}
+
+/**
  * Verify `code` against `secret`, honouring clock-skew `windowSteps`.
  *
  * Returns the matched step index rather than a plain boolean so the caller can

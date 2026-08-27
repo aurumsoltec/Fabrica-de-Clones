@@ -46,14 +46,20 @@ export class LoginService {
     const accountDecision = this.config.rateLimiters.perAccount.consume(`account:${email}`);
     if (!accountDecision.allowed) throw new RateLimitedError();
 
-    return this.uow.run(null, async (repos) => {
+    // `TenantContext`'s `withTenant` rolls the whole transaction back if its
+    // callback throws (packages/database's contract). A failed attempt's
+    // counter increment — and the audit record once it crosses the lockout
+    // threshold — must still commit even though the client ultimately sees a
+    // denial, so the callback below *returns* a result instead of throwing;
+    // the denial is thrown once, after the transaction has already committed.
+    const result = await this.uow.run(null, async (repos): Promise<LoginOutcome | 'invalid'> => {
       const user = await repos.users.findByEmail(email);
 
       if (!user) {
         // security-architecture.md §1.2 — uniform timing for unknown-user vs
         // wrong-password: a real Argon2id comparison still runs.
         await verifyPassword(ctx.password, await dummyHashFor(this.config.argon2));
-        throw new InvalidCredentialsError();
+        return 'invalid';
       }
 
       const now = new Date();
@@ -62,7 +68,7 @@ export class LoginService {
       if (isLocked(lockState, now)) {
         // P3.04 AC-3 — same error as a wrong password; no distinct signal.
         await verifyPassword(ctx.password, await dummyHashFor(this.config.argon2));
-        throw new InvalidCredentialsError();
+        return 'invalid';
       }
 
       const valid = await verifyPassword(ctx.password, user.passwordHash);
@@ -81,7 +87,7 @@ export class LoginService {
             metadata: { failedAttempts: decision.next.failedAttempts },
           });
         }
-        throw new InvalidCredentialsError();
+        return 'invalid';
       }
 
       // Successful credential check clears the lockout counters.
@@ -131,6 +137,9 @@ export class LoginService {
         sessionToken,
       };
     });
+
+    if (result === 'invalid') throw new InvalidCredentialsError();
+    return result;
   }
 }
 

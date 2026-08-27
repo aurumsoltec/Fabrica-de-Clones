@@ -50,6 +50,7 @@ export {
 
 export {
   DEFAULT_TOTP_CONFIG,
+  currentTotpCode,
   generateTotpSecret,
   randomEnrollmentId,
   stepIndexFor,

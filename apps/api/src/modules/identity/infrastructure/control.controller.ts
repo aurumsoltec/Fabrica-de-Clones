@@ -1,4 +1,4 @@
-import { Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Controller, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { API_BASE_PATH, roleChangeRequestSchema, type RoleChangeRequest } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
@@ -22,7 +22,14 @@ import { Guard } from '../../../common/guards/route-guard.decorator';
  */
 @Controller(`${API_BASE_PATH}/control`)
 export class ControlController {
-  constructor(private readonly control: ControlService) {}
+  // Explicitly `@Inject`-ed even though there is only one parameter: esbuild's
+  // `emitDecoratorMetadata` (the transform vitest/tsx use) was observed to
+  // fail to emit `design:paramtypes` reliably even for a single undecorated
+  // constructor parameter in this environment, which left Nest's DI silently
+  // injecting `undefined` instead of raising the usual "cannot resolve
+  // dependency" boot error. Every parameter, everywhere in this module, is
+  // now explicit rather than relying on type reflection.
+  constructor(@Inject(ControlService) private readonly control: ControlService) {}
 
   /** `api-contracts.md` §5 — `POST /control/users/{id}/roles`. */
   @Post('users/:id/roles')

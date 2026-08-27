@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TOTP_CONFIG,
+  currentTotpCode,
   generateTotpSecret,
   totpProvisioningUri,
   verifyTotp,
@@ -25,6 +26,16 @@ describe('generateTotpSecret / totpProvisioningUri', () => {
     const uri = totpProvisioningUri('SECRETSECRET', 'owner@example.com', 'VYRA');
     expect(uri).toMatch(/^otpauth:\/\/totp\//);
     expect(uri).toContain('VYRA');
+  });
+});
+
+describe('currentTotpCode', () => {
+  it('produces a code that verifyTotp accepts', () => {
+    const secret = generateTotpSecret();
+    const now = Date.now();
+    const code = currentTotpCode(secret, DEFAULT_TOTP_CONFIG, now);
+    expect(code).toMatch(/^\d{6}$/);
+    expect(verifyTotp(code, secret, DEFAULT_TOTP_CONFIG, now).valid).toBe(true);
   });
 });
 
