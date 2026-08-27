@@ -20,6 +20,16 @@ import { randomUUID } from 'node:crypto';
  */
 
 const IMAGE = 'pgvector/pgvector:pg16';
+
+/**
+ * The generated container password for this process.
+ *
+ * Held in module scope rather than round-tripped through `process.env`: it is
+ * credential-shaped, and FF-14 (P4.11) rightly bans credential-shaped
+ * environment reads outside the SecretResolver. Keeping it here also stops it
+ * leaking into any child process's environment.
+ */
+let containerPassword: string | undefined;
 const CONTAINER = 'vyra-test-pg';
 const HOST_PORT = 55432;
 
@@ -73,7 +83,10 @@ export function startEphemeralPostgres(): EphemeralPostgres {
   // that looks like one; this one is generated per run anyway).
   const password = `t${randomUUID().replace(/-/g, '')}`;
 
-  if (!containerRunning()) {
+  // Recreate whenever this process does not know the running container's
+  // password. A container left over from an earlier run was created with a
+  // different generated password, so reusing it would fail authentication.
+  if (!containerRunning() || containerPassword === undefined) {
     spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
     const run = spawnSync(
       'docker',
@@ -93,10 +106,10 @@ export function startEphemeralPostgres(): EphemeralPostgres {
     if (!waitReady(user, database)) {
       return { adminUrl: '', available: false, reason: 'PostgreSQL did not become ready in time' };
     }
-    process.env.VYRA_TEST_PG_PASSWORD = password;
+    containerPassword = password;
   }
 
-  const effectivePassword = process.env.VYRA_TEST_PG_PASSWORD ?? password;
+  const effectivePassword = containerPassword ?? password;
   return {
     adminUrl: `postgres://${user}:${effectivePassword}@127.0.0.1:${HOST_PORT}/${database}`,
     available: true,

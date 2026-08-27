@@ -28,10 +28,10 @@ export default defineConfig({
     // failing for the absence of files.
     passWithNoTests: true,
     include: [
-      'apps/*/test/**/*.test.ts',
-      'apps/*/src/**/*.test.ts',
-      'packages/*/test/**/*.test.ts',
-      'packages/*/src/**/*.test.ts',
+      'apps/*/test/**/*.test.{ts,mjs}',
+      'apps/*/src/**/*.test.{ts,mjs}',
+      'packages/*/test/**/*.test.{ts,mjs}',
+      'packages/*/src/**/*.test.{ts,mjs}',
       'scripts/**/*.test.mjs',
       'test/**/*.test.ts',
       'test/**/*.test.mjs',
@@ -42,6 +42,12 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', '**/*.integration.test.{ts,mts,mjs}'],
     // FF-08 (P4.09) — applies to the whole suite, not per-test opt-in.
     setupFiles: [join(ROOT, 'test', 'support', 'no-billable-provider.ts')],
+    // Several suites verify repository artifacts by mutating them and
+    // restoring — FF-18 truncates docs/api/openapi.yaml to prove the check goes
+    // red, and the contracts suite reads that same file. Running files in
+    // parallel makes those two race. Sequential execution is the honest fix:
+    // the shared resource is the repository itself, and the suite is fast.
+    fileParallelism: false,
     environment: 'node',
     restoreMocks: true,
   },

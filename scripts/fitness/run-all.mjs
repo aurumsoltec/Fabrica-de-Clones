@@ -43,6 +43,12 @@ const CHECKS = [
     command: [process.execPath, [join(HERE, 'ff-22-no-string-built-sql.mjs')]],
   },
   {
+    id: 'FF-02/03/13',
+    title: 'Provider isolation and limits-as-configuration',
+    story: 'P4.07, P4.08',
+    command: [process.execPath, [join(HERE, 'ff-02-03-13-provider-isolation.mjs')]],
+  },
+  {
     id: 'token-lint',
     title: 'Design tokens: no raw colour, primitive reference or off-scale length',
     story: 'P18.01',

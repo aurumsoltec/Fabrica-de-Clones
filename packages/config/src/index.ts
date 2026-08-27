@@ -30,6 +30,16 @@ export {
 } from './schema';
 
 export {
+  DEFAULT_SECRET_TTL_MS,
+  SecretResolutionError,
+  SecretResolver,
+  SecretValue,
+  mockSecretValue,
+  type SecretResolverOptions,
+  type SecretsBackend,
+} from './secrets';
+
+export {
   ConfigurationError,
   loadConfig,
   loadConfigOrExit,

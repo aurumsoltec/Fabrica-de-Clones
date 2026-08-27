@@ -23,6 +23,30 @@ const DOMAIN_FORBIDDEN = [
   { group: ['**/application/**'], message: 'architecture.md §4.2: domain/ may not reach into application/.' },
 ];
 
+/**
+ * FF-14 — "Runtime credentials come from Secrets Manager" (P4.11 AC-2).
+ *
+ * `fitness-functions.md` FF-14: "ESLint bans `process.env.<PROVIDER>_API_KEY`
+ * outside that resolver."
+ *
+ * Implemented with `no-restricted-syntax` over the member expression, so it
+ * catches the read itself rather than a string mention. The resolver module is
+ * the only exception, and it does not read `process.env` at all — its backend
+ * is injected — so the exception is currently unused, which is the strongest
+ * position to be in.
+ */
+const CREDENTIAL_ENV_SELECTOR = [
+  'MemberExpression[object.object.name="process"][object.property.name="env"]' +
+    '[property.name=/(_API_KEY|_SECRET|_TOKEN|_PRIVATE_KEY|_PASSWORD|_CREDENTIALS)$/]',
+  'MemberExpression[object.object.name="process"][object.property.name="env"]' +
+    '[property.value=/(_API_KEY|_SECRET|_TOKEN|_PRIVATE_KEY|_PASSWORD|_CREDENTIALS)$/]',
+].join(', ');
+
+const FF14_MESSAGE =
+  'FF-14: a runtime credential may only be read through SecretResolver in ' +
+  'packages/config/src/secrets.ts (ADR-0022). Reading it from process.env here ' +
+  'bypasses Secrets Manager, rotation and redaction.';
+
 export default [
   // §4.2 — the domain layer is pure.
   {
@@ -79,6 +103,18 @@ export default [
             },
           ],
         },
+      ],
+    },
+  },
+
+  // FF-14 — credential-shaped environment reads, everywhere.
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    ignores: ['packages/config/src/secrets.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: CREDENTIAL_ENV_SELECTOR, message: FF14_MESSAGE },
       ],
     },
   },
