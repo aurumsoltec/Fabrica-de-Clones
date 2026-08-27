@@ -23,13 +23,21 @@ export class NotIdentityOwnerError extends Error {
 }
 
 /** FF-30 — the consent guard's own failure (I-GV1). */
+export type ConsentGuardReason =
+  | 'not_found'
+  | 'not_yet_valid'
+  | 'expired'
+  | 'revoked'
+  | 'scope_not_authorized'
+  | 'prohibited_use';
+
 export class ConsentInactiveError extends Error {
-  constructor(reason: 'not_found' | 'not_yet_valid' | 'expired' | 'revoked') {
-    super(`Consent is not active (${reason}); generation is blocked.`);
+  constructor(reason: ConsentGuardReason) {
+    super(`Consent does not cover the requested generation (${reason}); generation is blocked.`);
     this.name = 'ConsentInactiveError';
     this.reason = reason;
   }
-  readonly reason: 'not_found' | 'not_yet_valid' | 'expired' | 'revoked';
+  readonly reason: ConsentGuardReason;
 }
 
 /** FF-30 — the twin/voice half of the guard (P5.07 AC-4). */

@@ -25,3 +25,18 @@ export function consentInactiveReason(consent: ConsentActivityFields, now: Date)
 
 export const isConsentActive = (consent: ConsentActivityFields, now: Date): boolean =>
   consentInactiveReason(consent, now) === null;
+
+export interface ConsentScopeFields {
+  scope: { allowedUses: string[] };
+  prohibitedUses: string[];
+}
+
+/**
+ * I-GV1 — "an active, unexpired Consent covers the requested scope." Active
+ * alone is not sufficient (FF-30 AC-4 tests this): a requested use must be
+ * explicitly allowed and never explicitly prohibited, even within an
+ * otherwise-active consent (prohibited uses are always checked, regardless
+ * of what `allowedUses` also lists — an explicit prohibition wins).
+ */
+export const consentCoversScope = (consent: ConsentScopeFields, requestedUse: string): boolean =>
+  !consent.prohibitedUses.includes(requestedUse) && consent.scope.allowedUses.includes(requestedUse);

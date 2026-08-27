@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConsentScope } from '@vyra/contracts';
 import { DigitalIdentityService } from '../../digital-identity/application/digital-identity.service';
-import { IdentityOwnerNotFoundError, NotIdentityOwnerError } from '../domain/errors';
-import { consentInactiveReason, isConsentActive } from '../domain/consent-logic';
+import { IdentityOwnerNotFoundError, NotIdentityOwnerError, type ConsentGuardReason } from '../domain/errors';
+import { consentCoversScope, consentInactiveReason, isConsentActive } from '../domain/consent-logic';
 import { GOVERNANCE_UNIT_OF_WORK, type ConsentRecord, type GovernanceUnitOfWork } from '../domain/ports';
 
 export interface GovernanceActor {
@@ -122,13 +122,27 @@ export class ConsentService {
     return { consent, active: isConsentActive(consent, now), inactiveReason: consentInactiveReason(consent, now) };
   }
 
-  /** FF-30's consent half (I-GV1) — active consent covering `identityOwnerId`. */
-  async isOwnerConsentActive(tenantId: string, identityOwnerId: string, now: Date = new Date()): Promise<boolean> {
+  /**
+   * FF-30's consent half (I-GV1) — "an active, unexpired Consent covers the
+   * requested scope." Active alone is not enough (P5.07 AC-4): `requestedUse`
+   * must be within `scope.allowedUses` and never in `prohibitedUses`.
+   * `null` means allowed; otherwise names the reason the guard blocks on.
+   */
+  async checkGuardReason(
+    tenantId: string,
+    identityOwnerId: string,
+    requestedUse: string,
+    now: Date = new Date(),
+  ): Promise<ConsentGuardReason | null> {
     const current = await this.uow.run(tenantId, (repos) =>
       repos.consents.findCurrentVersion(tenantId, identityOwnerId),
     );
-    if (!current) return false;
-    return isConsentActive(current, now);
+    if (!current) return 'not_found';
+    const inactive = consentInactiveReason(current, now);
+    if (inactive) return inactive;
+    if (current.prohibitedUses.includes(requestedUse)) return 'prohibited_use';
+    if (!consentCoversScope(current, requestedUse)) return 'scope_not_authorized';
+    return null;
   }
 
   /** P5.02 AC-3 — guards rights exercisable only by the identity owner. */

@@ -184,7 +184,7 @@ describe('Revocation with propagation tracking (P5.06)', () => {
     // Active consent: generation would be allowed for voice/video kinds that
     // also have a ready twin/voice — here we only assert the consent half,
     // which is what blocks *before* any provider submission (I-GV1).
-    await expect(guard.assertGenerationAllowed(r.tenantId, r.ownerId, 'voice')).rejects.toThrow();
+    await expect(guard.assertGenerationAllowed(r.tenantId, r.ownerId, 'voice', 'marketing_video')).rejects.toThrow();
 
     // Even with a ready voice clone, once consent is revoked the guard blocks.
     const cloneId = randomUUID();
@@ -194,7 +194,7 @@ describe('Revocation with propagation tracking (P5.06)', () => {
       .set('X-CSRF-Token', r.opsCsrf)
       .send({ tenantId: r.tenantId, consentId: r.consentId, kind: 'INSTANT', displayName: 'V', sampleAssetRefs: ['s1'] });
 
-    await expect(guard.assertGenerationAllowed(r.tenantId, r.ownerId, 'voice')).resolves.toBeUndefined();
+    await expect(guard.assertGenerationAllowed(r.tenantId, r.ownerId, 'voice', 'marketing_video')).resolves.toBeUndefined();
 
     await request(t.server)
       .post(`/api/v1/control/consents/${r.consentId}/revoke`)
@@ -202,7 +202,56 @@ describe('Revocation with propagation tracking (P5.06)', () => {
       .set('X-CSRF-Token', admin.csrf)
       .send({ tenantId: r.tenantId, reason: 'revoked before render' });
 
-    await expect(guard.assertGenerationAllowed(r.tenantId, r.ownerId, 'voice')).rejects.toThrow(/not active/);
+    await expect(guard.assertGenerationAllowed(r.tenantId, r.ownerId, 'voice', 'marketing_video')).rejects.toThrow(/revoked/);
+  });
+
+  it('negative, I-GV1 — a requested use outside the consent\'s authorized scope is denied', async () => {
+    const t = await app();
+    const r = await rig(t); // scope: { allowedUses: ['marketing_video'] }
+
+    const { GenerationConsentGuard } = await import(
+      '../../src/modules/governance/application/generation-consent-guard'
+    );
+    const guard = t.app.get(GenerationConsentGuard);
+
+    await expect(
+      guard.assertGenerationAllowed(r.tenantId, r.ownerId, 'voice', 'political_content'),
+    ).rejects.toThrow(/scope_not_authorized/);
+  });
+
+  it('negative, I-GV1 — a requested use explicitly listed as prohibited is denied even if it would otherwise be allowed', async () => {
+    const t = await app();
+    const tenantId = (await t.seedPortalUser()).tenantId!;
+    const opsUser = await t.seedInternalUser({ internalRole: 'OPERATIONS_MANAGER' });
+    const consents = t.app.get(ConsentService);
+    const owner = await consents.createIdentityOwner(tenantId, { userId: opsUser.id, type: 'internal' }, { fullName: 'X', contactRef: null }, null);
+    await consents.grant(
+      tenantId,
+      { userId: opsUser.id, type: 'internal' },
+      {
+        identityOwnerId: owner.id,
+        scope: { allowedUses: ['marketing_video', 'political_content'] }, // broadly allowed...
+        prohibitedUses: ['political_content'], // ...but explicitly excluded
+        evidenceRef: 'e1',
+        validFrom: new Date(),
+        validUntil: null,
+        grantedBy: opsUser.id,
+      },
+      null,
+    );
+
+    const { GenerationConsentGuard } = await import(
+      '../../src/modules/governance/application/generation-consent-guard'
+    );
+    const guard = t.app.get(GenerationConsentGuard);
+
+    await expect(
+      guard.assertGenerationAllowed(tenantId, owner.id, 'voice', 'political_content'),
+    ).rejects.toThrow(/prohibited_use/);
+    // The allowed-but-not-prohibited use still passes.
+    await expect(
+      guard.assertGenerationAllowed(tenantId, owner.id, 'voice', 'marketing_video'),
+    ).rejects.toThrow(/voice_clone_not_ready|no_voice_clone/); // consent half passes; no voice clone bound yet
   });
 
   it('idempotent revocation — revoking an already-revoked consent twice is a no-op, not an error', async () => {

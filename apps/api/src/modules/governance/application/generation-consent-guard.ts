@@ -31,9 +31,19 @@ export class GenerationConsentGuard {
     @Inject(VoiceCloneService) private readonly voiceClone: VoiceCloneService,
   ) {}
 
-  async assertGenerationAllowed(tenantId: string, identityOwnerId: string, kind: GenerationKind): Promise<void> {
-    const consentActive = await this.consent.isOwnerConsentActive(tenantId, identityOwnerId);
-    if (!consentActive) throw new ConsentInactiveError('revoked');
+  /**
+   * `requestedUse` — the scope category this specific generation falls
+   * under (e.g. `"marketing_video"`); checked against the owner's consent
+   * (I-GV1). `kind` — which provider half must also be ready (AC-4).
+   */
+  async assertGenerationAllowed(
+    tenantId: string,
+    identityOwnerId: string,
+    kind: GenerationKind,
+    requestedUse: string,
+  ): Promise<void> {
+    const guardReason = await this.consent.checkGuardReason(tenantId, identityOwnerId, requestedUse);
+    if (guardReason) throw new ConsentInactiveError(guardReason);
 
     const result =
       kind === 'video'
