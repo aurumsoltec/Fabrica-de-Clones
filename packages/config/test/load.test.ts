@@ -7,6 +7,7 @@ const validApiEnv = {
   APP_ENV: 'staging',
   PORT: '8080',
   COMMIT_SHA: 'abc1234',
+  DATABASE_URL: 'postgres://user:pass@host/vyra_staging',
 };
 
 describe('typed loading, parsed once at boot (AC-1)', () => {

@@ -7,10 +7,18 @@ import {
   ERROR_CODES,
   PROBLEM_CONTENT_TYPE,
 } from '@vyra/contracts';
+import { createDatabase } from '@vyra/database';
 import { AppModule } from '../src/app.module';
 import { AppError } from '../src/common/errors/app-error';
 import { ProblemDetailsFilter, PROBLEM_TITLES } from '../src/common/filters/problem-details.filter';
 import { CorrelationMiddleware } from '../src/common/correlation/correlation.middleware';
+
+// pg.Pool connects lazily — none of this suite's routes touch the database,
+// so a syntactically valid, unreachable URL is enough.
+const testDatabase = createDatabase({
+  url: 'postgres://user:pass@127.0.0.1:5432/vyra_development',
+  role: 'vyra_app',
+});
 
 /**
  * P1.08 verification gate — "the problem-details filter is asserted for one
@@ -50,7 +58,7 @@ let app: INestApplication;
 let baseUrl: string;
 
 beforeAll(async () => {
-  const base = AppModule.register({ commitSha: 'apisha0001' });
+  const base = AppModule.register({ commitSha: 'apisha0001', database: testDatabase });
   app = await NestFactory.create(
     { ...base, controllers: [...(base.controllers ?? []), FixtureController] },
     { logger: false },
@@ -62,6 +70,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
+  await testDatabase.close();
 });
 
 const get = (path: string, headers: Record<string, string> = {}) =>

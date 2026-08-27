@@ -74,6 +74,12 @@ export {
 } from './idempotency';
 
 export {
+  recordWebhookEvent,
+  type RecordWebhookEventInput,
+  type RecordWebhookEventResult,
+} from './webhook-events';
+
+export {
   MISSING_TENANT_CONTEXT,
   consumeOnce,
   type ConsumeOnceOptions,

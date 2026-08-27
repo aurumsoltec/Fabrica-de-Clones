@@ -1,7 +1,9 @@
 import 'reflect-metadata';
+import { json, urlencoded } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { loadConfigOrExit } from '@vyra/config';
+import { createDatabase, type VyraDatabase } from '@vyra/database';
 import { createLogger, type Logger } from '@vyra/observability';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
@@ -37,10 +39,36 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
     options.logger ??
     createLogger({ service: 'api', level: config.LOG_LEVEL, commitSha: config.COMMIT_SHA });
 
-  const app = await NestFactory.create(AppModule.register({ commitSha: config.COMMIT_SHA }), {
-    // Nest's own logger would emit unstructured text alongside our JSON lines.
-    logger: false,
-  });
+  // The webhook intake's connection (P7.06). `pg.Pool` connects lazily, so
+  // this never blocks boot — a bad DATABASE_URL surfaces on first query, the
+  // same fail-fast-at-the-edge shape as every other config error here.
+  const database: VyraDatabase = createDatabase({ url: config.DATABASE_URL, role: 'vyra_app' });
+
+  const app = await NestFactory.create(
+    AppModule.register({ commitSha: config.COMMIT_SHA, database }),
+    {
+      // Nest's own logger would emit unstructured text alongside our JSON lines.
+      logger: false,
+      // Disabled so the raw body can be captured below (P7.06 AC-1): a
+      // webhook signature must be verified against the exact bytes received,
+      // and Nest's default body parser discards them once parsed.
+      bodyParser: false,
+    },
+  );
+
+  // A `verify` hook rather than a path-scoped raw parser ahead of the global
+  // one: two body-parser middlewares racing to consume the same request
+  // stream is exactly the kind of ordering bug a `verify` hook sidesteps —
+  // every route still gets its usual parsed `req.body`, and the webhook
+  // route additionally gets `req.rawBody`, the untouched bytes.
+  app.use(
+    json({
+      verify: (request, _response, buffer) => {
+        (request as { rawBody?: Buffer }).rawBody = buffer;
+      },
+    }),
+  );
+  app.use(urlencoded({ extended: true }));
 
   // AC-3 — one renderer for every failure, bound globally so no handler can
   // return an ad-hoc error shape.
@@ -71,6 +99,7 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
     closing = (async () => {
       logger.info('shutdown requested', { signal });
       await app.close();
+      await database.close();
       logger.info('shutdown complete', { signal, drained: true });
       return 0;
     })();

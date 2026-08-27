@@ -20,6 +20,10 @@ beforeEach(() => {
   process.env.COMMIT_SHA = 'ownersha01';
   process.env.LOG_LEVEL = 'fatal';
   process.env.HOST = '127.0.0.1';
+  // Not connected to in this suite (no request reaches the webhook route) —
+  // pg.Pool connects lazily, so a syntactically valid, NFR-12-scoped URL is
+  // all `loadConfigOrExit` requires here.
+  process.env.DATABASE_URL = 'postgres://user:pass@127.0.0.1:5432/vyra_development';
 });
 
 afterEach(() => {

@@ -25,6 +25,11 @@ export const PLATFORM_OWNED_TABLES: ReadonlyArray<{ table: string; reason: strin
     table: 'idempotency_key',
     reason: 'database-schema.md §3.7 (P7.05, ADR-0030) — keyed by actor_id + route, not tenant',
   },
+  {
+    table: 'webhook_event',
+    reason:
+      'database-schema.md §3.7 (P7.06, ADR-0031) — a webhook arrives before any tenant is known',
+  },
 ];
 
 /**

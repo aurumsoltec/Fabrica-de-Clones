@@ -59,9 +59,18 @@ importers:
       '@vyra/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@vyra/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@vyra/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@vyra/security':
+        specifier: workspace:*
+        version: link:../../packages/security
+      express:
+        specifier: 5.2.1
+        version: 5.2.1
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -78,9 +87,15 @@ importers:
       '@types/express':
         specifier: 5.0.0
         version: 5.0.0
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
       '@types/supertest':
         specifier: 6.0.2
         version: 6.0.2
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
       supertest:
         specifier: 7.2.2
         version: 7.2.2

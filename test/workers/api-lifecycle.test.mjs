@@ -6,7 +6,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, it, expect } from 'vitest';
 
 const ROOT = process.cwd();
@@ -22,6 +22,10 @@ const env = (extra = {}) => ({
   LOG_LEVEL: 'info',
   PORT: String(PORT),
   HOST: '127.0.0.1',
+  // Lazily connected (pg.Pool does not connect at construction), so a
+  // syntactically valid, NFR-12-scoped URL is enough for every test here —
+  // none of them post to the webhook route.
+  DATABASE_URL: 'postgres://user:pass@127.0.0.1:5432/vyra_development',
   ...extra,
 });
 
@@ -133,25 +137,42 @@ describe('AC-4 — the health route returns the running commit SHA over HTTP', (
   }, 90_000);
 });
 
-describe('AC-5 — apps/api depends only on contracts, config and observability', () => {
+describe('AC-5 — apps/api depends only on contracts, config, database, observability and security', () => {
+  // P7.06 adds @vyra/database (the webhook intake's connection) and
+  // @vyra/security (the signature-verification port) — the epic's own
+  // Contract Inventory line "API | Webhook intake endpoints".
   it('declares exactly that set', () => {
     const pkg = JSON.parse(readFileSync(join(API, 'package.json'), 'utf8'));
     expect([...pkg.vyra.allowedDependencies].sort()).toEqual([
       '@vyra/config',
       '@vyra/contracts',
+      '@vyra/database',
       '@vyra/observability',
+      '@vyra/security',
     ]);
   });
 
   it('has no workspace edge outside that set', () => {
     const pkg = JSON.parse(readFileSync(join(API, 'package.json'), 'utf8'));
     const edges = Object.keys(pkg.dependencies).filter((d) => d.startsWith('@vyra/'));
-    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/contracts', '@vyra/observability']);
+    expect(edges.sort()).toEqual([
+      '@vyra/config',
+      '@vyra/contracts',
+      '@vyra/database',
+      '@vyra/observability',
+      '@vyra/security',
+    ]);
   });
 
-  it('imports neither packages/database nor packages/providers — they do not exist yet', () => {
+  it('imports neither packages/database nor packages/providers outside the webhook intake', () => {
+    // P7.06's webhook intake (its module, controller and the two bootstrap
+    // files that wire it in) is the sanctioned exception — see its own doc
+    // comments for why it needs @vyra/database.
+    const exempt = new Set(['webhooks/webhooks.controller.ts', 'webhooks/webhooks.module.ts', 'app.module.ts', 'main.ts']);
     const source = readdirSync(join(API, 'src'), { recursive: true })
       .filter((f) => typeof f === 'string' && f.endsWith('.ts'))
+      .map((f) => f.split(sep).join('/'))
+      .filter((f) => !exempt.has(f))
       .map((f) => readFileSync(join(API, 'src', f), 'utf8'))
       .join('\n');
     expect(source).not.toContain('@vyra/database');

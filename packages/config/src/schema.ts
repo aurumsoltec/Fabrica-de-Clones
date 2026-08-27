@@ -50,11 +50,29 @@ const workerShape = {
   SHUTDOWN_DRAIN_TIMEOUT_MS: z.coerce.number().int().min(0).max(120_000).default(10_000),
 } as const;
 
-const apiConfigSchema = z.object({ ...baseShape, ...servedShape });
+/**
+ * `DATABASE_URL` — first wired by P7.06, which is `apps/api`'s first route to
+ * actually touch the database (the webhook intake). Environment-scoped
+ * (NFR-12): a value must name the environment it belongs to, which is why
+ * this is built per-environment rather than declared statically alongside
+ * `baseShape`, unlike every other key here.
+ *
+ * Not yet added to `workerConfigSchema`: no worker process connects to the
+ * database at boot yet (`P7.04`'s harness is a library called by a future
+ * handler, not wired into `main.ts`), and requiring an unused key would be a
+ * placeholder — the story that first wires a worker's consume loop adds it
+ * there.
+ */
+const apiConfigSchema = (environment: AppEnvironment) =>
+  z.object({
+    ...baseShape,
+    ...servedShape,
+    DATABASE_URL: environmentScopedResource(environment, 'DATABASE_URL'),
+  });
 const workerConfigSchema = z.object({ ...baseShape, ...workerShape });
 const webConfigSchema = z.object({ ...baseShape, ...servedShape });
 
-export type ApiConfig = z.infer<typeof apiConfigSchema>;
+export type ApiConfig = z.infer<ReturnType<typeof apiConfigSchema>>;
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;
 export type WebConfig = z.infer<typeof webConfigSchema>;
 
@@ -88,7 +106,7 @@ export function buildConfigSchema<K extends ProcessKind>(
       ? workerConfigSchema.extend(pinned)
       : kind === 'web'
         ? webConfigSchema.extend(pinned)
-        : apiConfigSchema.extend(pinned);
+        : apiConfigSchema(environment).extend(pinned);
 
   // The literal APP_ENV is a subtype of the union in ConfigByKind[K]; the cast
   // records that narrowing, which TypeScript cannot infer through the branch.

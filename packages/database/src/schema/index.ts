@@ -23,3 +23,8 @@ export {
   idempotencyKey,
   type IdempotencyKeyRow,
 } from './idempotency';
+
+export {
+  webhookEvent,
+  type WebhookEventRow,
+} from './webhook';
