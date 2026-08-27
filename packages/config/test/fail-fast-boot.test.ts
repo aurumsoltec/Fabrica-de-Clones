@@ -25,7 +25,12 @@ function boot(env: NodeJS.ProcessEnv, kind = 'api') {
 
 describe('a correctly configured process boots', () => {
   it('exits zero and reports its environment', () => {
-    const result = boot({ APP_ENV: 'development', PORT: '3000' });
+    const result = boot({
+      APP_ENV: 'development',
+      PORT: '3000',
+      // NFR-12 environment-scoped (P3): must name "development".
+      DATABASE_URL: 'postgres://vyra_app:x@localhost:5432/vyra_development',
+    });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('BOOTED development mock');
   });

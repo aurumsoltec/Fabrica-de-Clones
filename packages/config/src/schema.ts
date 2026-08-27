@@ -50,7 +50,55 @@ const workerShape = {
   SHUTDOWN_DRAIN_TIMEOUT_MS: z.coerce.number().int().min(0).max(120_000).default(10_000),
 } as const;
 
-const apiConfigSchema = z.object({ ...baseShape, ...servedShape });
+/**
+ * Keys `apps/api` needs from P3 onward — identity is the first module to
+ * require a live database connection and the authentication hardening
+ * thresholds `security-architecture.md` §1 requires to be configuration, not
+ * literals (P3.01 AC-1, P3.01 AC-4, P3.04 AC-1, P3.04 AC-2).
+ *
+ * `DATABASE_URL` was anticipated by P2 (`environmentScopedResource`'s comment:
+ * "P2 uses this for DATABASE_URL") but no process consumed it until now — the
+ * `identity` module is the first to open a real connection.
+ */
+const authShape = {
+  DATABASE_URL: z.string().min(1),
+
+  // Argon2id — security-architecture.md §1. VYRA's adopted floor is
+  // m=47104 (46 MiB), t=1, p=1; OWASP's alternative floor is m=19456, t=2, p=1.
+  ARGON2_MEMORY_COST_KIB: z.coerce.number().int().min(19_456).default(47_104),
+  ARGON2_TIME_COST: z.coerce.number().int().min(1).default(1),
+  ARGON2_PARALLELISM: z.coerce.number().int().min(1).default(1),
+
+  // Password policy — P3.01 AC-4.
+  PASSWORD_MIN_LENGTH: z.coerce.number().int().min(8).default(12),
+  PASSWORD_MAX_LENGTH: z.coerce.number().int().min(8).default(128),
+  PASSWORD_REQUIRE_SYMBOL: z.coerce.boolean().default(true),
+  PASSWORD_REQUIRE_MIXED_CASE: z.coerce.boolean().default(true),
+  PASSWORD_REQUIRE_DIGIT: z.coerce.boolean().default(true),
+
+  // Session lifetime — ADR-0005, security-architecture.md §1: "Absolute
+  // session lifetime and idle timeout are configuration; both enforced."
+  SESSION_IDLE_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(30),
+  SESSION_ABSOLUTE_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(720),
+
+  // Brute-force lockout — security-architecture.md §1.2, P3.04 AC-1.
+  AUTH_LOCKOUT_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
+  AUTH_LOCKOUT_DURATION_MINUTES: z.coerce.number().int().min(1).default(15),
+
+  // Rate limiting — api-contracts.md §8: "per IP + per account, with
+  // lockout." ADR-0026 excludes Redis, so these gate an in-process limiter.
+  AUTH_RATE_LIMIT_IP_WINDOW_SECONDS: z.coerce.number().int().min(1).default(60),
+  AUTH_RATE_LIMIT_IP_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(20),
+  AUTH_RATE_LIMIT_ACCOUNT_WINDOW_SECONDS: z.coerce.number().int().min(1).default(60),
+  AUTH_RATE_LIMIT_ACCOUNT_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
+
+  // TOTP — security-architecture.md §1.1 (RFC 6238).
+  TOTP_STEP_SECONDS: z.coerce.number().int().min(15).default(30),
+  TOTP_WINDOW_STEPS: z.coerce.number().int().min(0).max(2).default(1),
+  TOTP_DIGITS: z.coerce.number().int().min(6).max(8).default(6),
+} as const;
+
+const apiConfigSchema = z.object({ ...baseShape, ...servedShape, ...authShape });
 const workerConfigSchema = z.object({ ...baseShape, ...workerShape });
 const webConfigSchema = z.object({ ...baseShape, ...servedShape });
 
@@ -88,7 +136,12 @@ export function buildConfigSchema<K extends ProcessKind>(
       ? workerConfigSchema.extend(pinned)
       : kind === 'web'
         ? webConfigSchema.extend(pinned)
-        : apiConfigSchema.extend(pinned);
+        : // `api` — DATABASE_URL is NFR-12 environment-scoped (P3): a
+          // development process cannot be pointed at a staging/production URL.
+          apiConfigSchema.extend({
+            ...pinned,
+            DATABASE_URL: environmentScoped(environment, 'DATABASE_URL'),
+          });
 
   // The literal APP_ENV is a subtype of the union in ConfigByKind[K]; the cast
   // records that narrowing, which TypeScript cannot infer through the branch.
