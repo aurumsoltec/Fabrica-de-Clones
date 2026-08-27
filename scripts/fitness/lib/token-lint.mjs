@@ -86,6 +86,32 @@ export function primitiveTokenNames(root) {
 }
 
 /**
+ * §10.3 — properties that may never be transitioned or animated (P18.06 AC-2).
+ *
+ * Each either forces layout (height, width, top, left, margin, padding) or
+ * forces paint over a large surface (box-shadow, filter, background-position).
+ * A height change uses the sanctioned grid-template-rows or scale technique.
+ */
+export const FORBIDDEN_ANIMATED_PROPERTIES = [
+  'height', 'width', 'top', 'left', 'right', 'bottom',
+  'box-shadow', 'filter', 'background-position', 'margin', 'padding',
+];
+
+/** §9.3 — elevations that must never carry a shadow (P18.05 AC-3). */
+export const FLAT_COMPONENT_HINTS = ['card', 'table', 'chart', 'input'];
+
+/** §9.5 — the only two call sites permitted a backdrop blur (P18.05 AC-5). */
+export const SANCTIONED_BLUR_FILES = [
+  'packages/ui/src/primitives/scrim.tsx',
+  'packages/ui/src/primitives/media-scrim.tsx',
+];
+
+export const BLUR_MAX_PX = 8;
+
+/** §10.1 — nothing animates longer than this except indeterminate progress. */
+export const MAX_DURATION_MS = 480;
+
+/**
  * Analyse a repository.
  * @returns {{rule:string,file:string,line:number,value:string,message:string}[]}
  */
@@ -145,6 +171,82 @@ export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
             line: lineNo,
             value: literal,
             message: `${rel}:${lineNo} uses off-scale length "${literal}" (${px}px) — use the P18.04 spacing scale`,
+          });
+        }
+      });
+
+      lines.forEach((line, index) => {
+        const lineNo = index + 1;
+
+        // ── P18.06 AC-2 — only transform and opacity are animatable ────────
+        const transition = line.match(/transition(?:-property)?\s*:\s*['"]?([^;'"`]+)/i);
+        if (transition) {
+          for (const property of FORBIDDEN_ANIMATED_PROPERTIES) {
+            if (new RegExp(`(^|[\\s,])${property}([\\s,]|$)`).test(transition[1])) {
+              violations.push({
+                rule: 'animated-property',
+                file: rel, line: lineNo, value: property,
+                message: `${rel}:${lineNo} transitions "${property}" — §10.3 permits only transform and opacity`,
+              });
+            }
+          }
+        }
+
+        // ── P18.06 AC-1 — no duration beyond 480ms ─────────────────────────
+        for (const m of line.matchAll(/(?:transition|animation)\s*:\s*['"]?[^;'"`]*?(\d+)ms/gi)) {
+          if (Number(m[1]) > MAX_DURATION_MS) {
+            violations.push({
+              rule: 'duration-too-long',
+              file: rel, line: lineNo, value: `${m[1]}ms`,
+              message: `${rel}:${lineNo} animates for ${m[1]}ms — §10.1 caps duration at ${MAX_DURATION_MS}ms`,
+            });
+          }
+        }
+
+        // ── P18.06 AC-5 — no infinite animation outside the two indicators ─
+        if (/animation\s*:\s*['"]?[^;'"`]*\binfinite\b/i.test(line) && !/glow-live|indeterminate/i.test(line)) {
+          violations.push({
+            rule: 'unsanctioned-infinite-animation',
+            file: rel, line: lineNo, value: 'infinite',
+            message: `${rel}:${lineNo} declares an infinite animation — §10.6 permits only glow-live and indeterminate progress`,
+          });
+        }
+
+        // ── P18.05 AC-3 — no shadow on flat content ────────────────────────
+        const shadow = /box-shadow\s*:|shadow-(3|4)\b/.test(line);
+        if (shadow && FLAT_COMPONENT_HINTS.some((hint) => rel.toLowerCase().includes(hint))) {
+          violations.push({
+            rule: 'shadow-on-flat-content',
+            file: rel, line: lineNo, value: 'box-shadow',
+            message: `${rel}:${lineNo} applies a shadow to flat content — §9.3 allows shadow only when floating (PD-04)`,
+          });
+        }
+
+        // ── P18.05 AC-5 — backdrop blur, two sites, capped at 8px ──────────
+        const blur = line.match(/backdrop-?[Ff]ilter\s*:\s*['"]?[^;'"`]*blur\((\d+)px\)/i);
+        if (blur) {
+          if (!SANCTIONED_BLUR_FILES.includes(normalise(rel))) {
+            violations.push({
+              rule: 'unsanctioned-blur',
+              file: rel, line: lineNo, value: `blur(${blur[1]}px)`,
+              message: `${rel}:${lineNo} applies backdrop blur — §9.5 permits it only in the modal and media-control scrims`,
+            });
+          } else if (Number(blur[1]) > BLUR_MAX_PX) {
+            violations.push({
+              rule: 'blur-too-strong',
+              file: rel, line: lineNo, value: `blur(${blur[1]}px)`,
+              message: `${rel}:${lineNo} blurs at ${blur[1]}px — §9.5 caps it at ${BLUR_MAX_PX}px`,
+            });
+          }
+        }
+
+        // ── P18.04 AC-2 — breakpoints are declared once, not re-spelled ────
+        const media = line.match(/@media[^{'"`]*\((?:min|max)-width:\s*(\d+)px\)/i);
+        if (media) {
+          violations.push({
+            rule: 'raw-media-query',
+            file: rel, line: lineNo, value: `${media[1]}px`,
+            message: `${rel}:${lineNo} declares a raw media query — §8.1 breakpoints are declared once and consumed`,
           });
         }
       });

@@ -370,3 +370,102 @@ describe('AC-6 — the token set is snapshot-recorded', () => {
     }
   });
 });
+
+describe('P18.04/P18.05/P18.06 — the design-system lint rules', () => {
+  const seedUi = (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'vyra-dslint-'));
+    temporary.push(root);
+    mkdirSync(join(root, 'packages/ui/src/tokens'), { recursive: true });
+    for (const file of ['primitives.ts', 'scales.ts']) {
+      cpSync(join(ROOT, 'packages/ui/src/tokens', file), join(root, 'packages/ui/src/tokens', file));
+    }
+    for (const [rel, contents] of Object.entries(files)) {
+      const path = join(root, rel);
+      mkdirSync(join(path, '..'), { recursive: true });
+      writeFileSync(path, contents);
+    }
+    return root;
+  };
+
+  it.each([
+    ['height', 'const s = { transition: "height 180ms" };'],
+    ['width', 'const s = { transition: "width 180ms" };'],
+    ['box-shadow', 'const s = { transition: "box-shadow 180ms" };'],
+    ['filter', 'const s = { transition: "filter 180ms" };'],
+    ['left', 'const s = { transition: "left 180ms" };'],
+  ])('P18.06 AC-2 — transitioning %s is red', (_p, source) => {
+    const root = seedUi({ 'packages/ui/src/primitives/X.tsx': source });
+    expect(analyzeTokens(root).map((v) => v.rule)).toContain('animated-property');
+  });
+
+  it('P18.06 AC-2 — transform and opacity are permitted', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/X.tsx': 'const s = { transition: "transform 180ms, opacity 120ms" };',
+    });
+    expect(analyzeTokens(root)).toEqual([]);
+  });
+
+  it('P18.06 AC-1 — a duration beyond 480ms is red', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/X.tsx': 'const s = { transition: "opacity 900ms" };',
+    });
+    const found = analyzeTokens(root).filter((v) => v.rule === 'duration-too-long');
+    expect(found).toHaveLength(1);
+    expect(found[0]!.value).toBe('900ms');
+  });
+
+  it('P18.06 AC-5 — an infinite animation outside the two indicators is red', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/X.tsx': 'const s = { animation: "spin 1s linear infinite" };',
+    });
+    expect(analyzeTokens(root).map((v) => v.rule)).toContain('unsanctioned-infinite-animation');
+  });
+
+  it('P18.06 AC-5 — glow-live and indeterminate progress may animate infinitely', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/X.tsx':
+        'const a = { animation: "glow-live 2s infinite" };\nconst b = { animation: "indeterminate 1s infinite" };',
+    });
+    expect(analyzeTokens(root).filter((v) => v.rule === 'unsanctioned-infinite-animation')).toEqual([]);
+  });
+
+  it('P18.05 AC-3 — a shadow on a card is red (PD-04)', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/Card.tsx': 'const s = { boxShadow: "0 2px 4px #000" };\nconst t = "box-shadow: 0 1px 2px";',
+    });
+    expect(analyzeTokens(root).map((v) => v.rule)).toContain('shadow-on-flat-content');
+  });
+
+  it('P18.05 AC-3 — a shadow on a floating surface is permitted', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/Popover.tsx': 'const s = "box-shadow: var(--vyra-shadow-3)";',
+    });
+    expect(analyzeTokens(root).filter((v) => v.rule === 'shadow-on-flat-content')).toEqual([]);
+  });
+
+  it('P18.05 AC-5 — a backdrop blur outside the two scrims is red', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/Panel.tsx': 'const s = "backdrop-filter: blur(8px)";',
+    });
+    expect(analyzeTokens(root).map((v) => v.rule)).toContain('unsanctioned-blur');
+  });
+
+  it('P18.05 AC-5 — the modal scrim may blur, but not beyond 8px', () => {
+    const ok = seedUi({ 'packages/ui/src/primitives/scrim.tsx': 'const s = "backdrop-filter: blur(8px)";' });
+    expect(analyzeTokens(ok).filter((v) => v.rule.includes('blur'))).toEqual([]);
+
+    const tooStrong = seedUi({
+      'packages/ui/src/primitives/scrim.tsx': 'const s = "backdrop-filter: blur(20px)";',
+    });
+    expect(analyzeTokens(tooStrong).map((v) => v.rule)).toContain('blur-too-strong');
+  });
+
+  it('P18.04 AC-2 — a raw media query is red; breakpoints are declared once', () => {
+    const root = seedUi({
+      'packages/ui/src/primitives/X.tsx': 'const s = "@media (min-width: 1024px) { display: none }";',
+    });
+    const found = analyzeTokens(root).filter((v) => v.rule === 'raw-media-query');
+    expect(found).toHaveLength(1);
+    expect(found[0]!.value).toBe('1024px');
+  });
+});
