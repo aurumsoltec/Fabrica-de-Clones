@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadMigrations, runMigrations } from '../src/migrate';
+import { NULLABLE_TENANT_TABLES, PLATFORM_OWNED_TABLES } from '../src/fitness/ff-01';
 import {
   startEphemeralPostgres,
   stopEphemeralPostgres,
@@ -151,8 +152,10 @@ describe('AC-1 — forward migration against a restored snapshot', () => {
     try {
       await runMigrations(client as never, MIGRATIONS_DIR);
 
-      // Platform-owned tables per database-schema.md §2 plus the migration ledger.
-      const platform = ['tenant', 'vyra_migration'];
+      // Single source: FF-01's annotated allowlist, so this suite cannot drift
+      // from the check that actually gates the schema (P2.08 AC-1).
+      const platform = PLATFORM_OWNED_TABLES.map((t) => t.table);
+      const nullableException = NULLABLE_TENANT_TABLES.map((t) => t.table);
       const rows = await client.query<{ relname: string; a: boolean; f: boolean }>(
         `SELECT relname, relrowsecurity AS a, relforcerowsecurity AS f
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -161,8 +164,10 @@ describe('AC-1 — forward migration against a restored snapshot', () => {
 
       for (const row of rows.rows) {
         if (platform.includes(row.relname)) continue;
+        // §2.1 exceptions relax NOT NULL, never RLS.
         expect(row.a, `${row.relname} must ENABLE ROW LEVEL SECURITY`).toBe(true);
         expect(row.f, `${row.relname} must FORCE ROW LEVEL SECURITY`).toBe(true);
+        if (nullableException.includes(row.relname)) continue;
       }
     } finally {
       await client.end();
