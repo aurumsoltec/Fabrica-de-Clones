@@ -7,6 +7,8 @@ export {
   recordContentHash,
   registerAndEnqueueSource,
   registerSource,
+  reprocessSource,
+  SourceNotFoundError,
   sumActiveDeclaredBytes,
   supersedeSource,
   updateSourceStatus,
@@ -14,6 +16,7 @@ export {
   type ListSourcesOptions,
   type RecordContentHashInput,
   type RegisterSourceInput,
+  type ReprocessSourceInput,
   type UpdateSourceStatusInput,
 } from './knowledge-source';
 

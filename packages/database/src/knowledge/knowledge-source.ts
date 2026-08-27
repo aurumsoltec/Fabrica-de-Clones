@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   KnowledgeFailureReason,
   KnowledgeSourceKind,
   KnowledgeSourceOrigin,
   KnowledgeSourceStatus,
 } from '@vyra/contracts';
+import { withIdempotencyKey } from '../idempotency';
 import { writeDomainEvent } from '../outbox';
 import type { TenantTransaction } from '../tenant-context';
 
@@ -274,4 +275,60 @@ export async function sumActiveDeclaredBytes(tx: TenantTransaction): Promise<num
     [tx.tenantId],
   );
   return Number(result.rows[0]?.total ?? '0');
+}
+
+export class SourceNotFoundError extends Error {
+  constructor(sourceId: string) {
+    super(`knowledge_source "${sourceId}" was not found for this tenant`);
+    this.name = 'SourceNotFoundError';
+  }
+}
+
+export interface ReprocessSourceInput {
+  sourceId: string;
+  actorId: string;
+  /** The client's own retry key — `architecture.md` §7's "Idempotency-Key header + actor + route" surface. */
+  idempotencyKey: string;
+  correlationId: string;
+}
+
+/**
+ * P9.09 AC-2 — "Reprocessing is idempotent under the P7.05 keys and produces
+ * a new version." A repeat call with the *same* `idempotencyKey` (a client
+ * retry) returns the original outcome rather than creating a second new
+ * version (ADR-0030); a *different* `idempotencyKey` is a genuinely new
+ * reprocess request and creates its own new version, exactly like calling
+ * the route again deliberately.
+ */
+export async function reprocessSource(
+  tx: TenantTransaction,
+  input: ReprocessSourceInput,
+): Promise<{ id: string }> {
+  return withIdempotencyKey(
+    tx,
+    {
+      key: input.idempotencyKey,
+      actorId: input.actorId,
+      route: 'knowledge-source.reprocess',
+      requestHash: createHash('sha256').update(input.sourceId).digest('hex'),
+    },
+    async () => {
+      const existing = await findSourceById(tx, input.sourceId);
+      if (!existing) throw new SourceNotFoundError(input.sourceId);
+
+      return registerAndEnqueueSource(
+        tx,
+        {
+          kind: existing.kind,
+          origin: existing.origin,
+          declaredContentType: existing.declaredContentType,
+          declaredByteSize: existing.declaredByteSize,
+          sourceUri: existing.sourceUri,
+          uploadedBy: existing.uploadedBy,
+          version: existing.version + 1,
+        },
+        input.correlationId,
+      );
+    },
+  );
 }

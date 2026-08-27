@@ -20,7 +20,9 @@ import {
   recordContentHash,
   recordRetrievalTrace,
   registerSource,
+  reprocessSource,
   retrieveChunks,
+  SourceNotFoundError,
   sumActiveDeclaredBytes,
   supersedeSource,
   updateSourceStatus,
@@ -307,6 +309,51 @@ describe('P9.08 — retrieval traces', () => {
       findRetrievalTraceById(tx, traceId),
     );
     expect(seenByB).toBeNull();
+  });
+});
+
+describe('P9.09 AC-2 — reprocessing is idempotent under the P7.05 keys and produces a new version', () => {
+  it('creates a new version, and a repeat call with the same idempotency key does not create a second one', async () => {
+    const created = await asTenantTx(admin, TENANT_A, async (tx) => {
+      const { id } = await registerSource(tx, {
+        kind: 'text', origin: 'upload', declaredContentType: 'text/plain',
+        declaredByteSize: 12, sourceUri: 's3://x/reprocess-me', uploadedBy: USER_A,
+      });
+      return id;
+    });
+
+    const idempotencyKey = randomUUID();
+    const actorId = USER_A;
+
+    const first = await asTenantTx(admin, TENANT_A, (tx) =>
+      reprocessSource(tx, { sourceId: created, actorId, idempotencyKey, correlationId: randomUUID() }),
+    );
+    expect(first.id).not.toBe(created);
+
+    // A client retry (same key) must not spawn a second new version.
+    const retry = await asTenantTx(admin, TENANT_A, (tx) =>
+      reprocessSource(tx, { sourceId: created, actorId, idempotencyKey, correlationId: randomUUID() }),
+    );
+    expect(retry.id).toBe(first.id);
+
+    const newVersion = await asTenantTx(admin, TENANT_A, (tx) => findSourceById(tx, first.id));
+    expect(newVersion?.version).toBe(2);
+
+    // A genuinely new reprocess request (a different key) creates its own new version.
+    const second = await asTenantTx(admin, TENANT_A, (tx) =>
+      reprocessSource(tx, { sourceId: created, actorId, idempotencyKey: randomUUID(), correlationId: randomUUID() }),
+    );
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it('throws SourceNotFoundError for an unknown source rather than silently no-oping', async () => {
+    await expect(
+      asTenantTx(admin, TENANT_A, (tx) =>
+        reprocessSource(tx, {
+          sourceId: randomUUID(), actorId: USER_A, idempotencyKey: randomUUID(), correlationId: randomUUID(),
+        }),
+      ),
+    ).rejects.toThrow(SourceNotFoundError);
   });
 });
 
