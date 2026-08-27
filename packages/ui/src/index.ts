@@ -10,3 +10,5 @@ export * from './tokens/css';
 export * from './tokens/scales';
 export * from './tokens/contrast';
 export { vyraTailwindPreset } from './tokens/tailwind-preset';
+export * from './icons/icon';
+export * from './icons/semantic';

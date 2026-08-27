@@ -20,6 +20,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:ui": "vitest run --config vitest.ui.config.ts",
+    "test:all": "pnpm test && pnpm test:ui",
     "build": "pnpm -r build",
     "fitness": "node scripts/fitness/run-all.mjs",
     "ff:04": "node scripts/fitness/ff-04-dependency-graph.mjs",

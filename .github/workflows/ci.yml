@@ -61,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm test
+      - run: pnpm test:all
 
   # ── Stage 4 ────────────────────────────────────────────────────────────────
   # Ephemeral PostgreSQL and LocalStack services are attached by P2 and P4,

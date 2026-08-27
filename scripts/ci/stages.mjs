@@ -29,7 +29,7 @@ export const STAGES = [
     order: 3,
     id: 'unit',
     title: 'domain, state machine, ledger, validators',
-    script: 'test',
+    script: 'test:all',
     failsOn: 'failure or coverage below threshold on domain packages',
   },
   {
