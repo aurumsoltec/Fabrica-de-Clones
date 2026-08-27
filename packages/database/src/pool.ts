@@ -1,6 +1,7 @@
 import { Pool, type PoolClient } from 'pg';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
+  type DatabaseRole,
   DEFAULT_CONNECTION_TIMEOUT_MS,
   DEFAULT_IDLE_TIMEOUT_MS,
   DEFAULT_POOL_MAX,
@@ -20,6 +21,25 @@ import * as schema from './schema';
  */
 
 export type VyraDrizzle = NodePgDatabase<typeof schema>;
+
+/**
+ * `SET LOCAL ROLE` statements, one fixed literal per role.
+ *
+ * A role is an identifier, not a value, so it cannot be a bind parameter.
+ * Rather than interpolate — which FF-22 rejects, and rightly, since an
+ * interpolated identifier is still an injection surface — the two sanctioned
+ * roles are written out. `DatabaseRole` is a closed union, so this map is
+ * exhaustive and a third role cannot be introduced without touching this file.
+ *
+ * Applied per transaction rather than per connection: transaction-scoped, like
+ * the tenant GUC, so a pooled connection never carries a role between
+ * borrowers, and the statement is awaited where its failure can reach the
+ * caller instead of becoming an unhandled rejection.
+ */
+export const SET_LOCAL_ROLE_SQL: Readonly<Record<DatabaseRole, string>> = Object.freeze({
+  vyra_app: 'SET LOCAL ROLE "vyra_app"',
+  vyra_migrator: 'SET LOCAL ROLE "vyra_migrator"',
+});
 
 export interface VyraDatabase {
   /** Drizzle handle. Prefer `TenantContext` over using this directly. */
@@ -50,6 +70,7 @@ export function createDatabase(options: PoolOptions): VyraDatabase {
   pool.on('error', () => {
     /* handled per-query; a broken idle client is discarded by pg */
   });
+
 
   const db = drizzle(pool, { schema });
 

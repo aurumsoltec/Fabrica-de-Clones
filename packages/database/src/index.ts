@@ -26,4 +26,27 @@ export {
   type MigrationResult,
 } from './migrate';
 
+export {
+  SCOPE_GUC,
+  TENANT_GUC,
+  TenantContextRequiredError,
+  TenantScopeWideningError,
+  assertInTenantContext,
+  currentScope,
+  currentTenantId,
+  readTenantGuc,
+  withTenant,
+  type TenantContextOptions,
+  type TenantTransaction,
+  type VyraScope,
+} from './tenant-context';
+
+export {
+  NULLABLE_TENANT_TABLES,
+  PLATFORM_OWNED_TABLES,
+  checkFf01,
+  checkNullableExceptions,
+  type Ff01Violation,
+} from './fitness/ff-01';
+
 export * as schema from './schema';
