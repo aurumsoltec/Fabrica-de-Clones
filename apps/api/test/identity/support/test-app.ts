@@ -68,6 +68,12 @@ export interface TestAppOptions {
    */
   avatarProvider?: AvatarProvider;
   voiceProvider?: VoiceProvider;
+  /** P8.12 — override a catalog threshold (e.g. a tiny `maxScriptRevisions` to test T07's block path fast). */
+  workflowCatalogOverrides?: Partial<{
+    maxScriptRevisions: number;
+    ingestionRetryBudget: number;
+    retentionDays: number;
+  }>;
 }
 
 let pgHarness: EphemeralPostgres | null = null;
@@ -135,6 +141,16 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         database,
         avatarProvider: options.avatarProvider ?? MOCK_PORTS.avatar(),
         voiceProvider: options.voiceProvider ?? MOCK_PORTS.voice(),
+      },
+      content: { database },
+      // P8.12 — small, fast, deterministic thresholds unless a test overrides them.
+      workflow: {
+        catalog: {
+          maxScriptRevisions: 5,
+          ingestionRetryBudget: 3,
+          retentionDays: 90,
+          ...options.workflowCatalogOverrides,
+        },
       },
     }),
     { logger: false },
