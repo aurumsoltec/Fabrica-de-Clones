@@ -86,6 +86,15 @@ if (gitleaksAvailable) {
     '--redact',
     '--source',
     ROOT,
+    // Scope to the history this branch would actually merge.
+    //
+    // gitleaks defaults to every ref in the repository. When unrelated branches
+    // share the object store — parallel working clones, for instance — their
+    // commits would fail this branch's gate for content it does not contain and
+    // cannot fix. The full history of THIS branch is still scanned, which is
+    // what FF-19 requires.
+    '--log-opts',
+    'HEAD',
     '--report-format',
     'json',
     '--report-path',
