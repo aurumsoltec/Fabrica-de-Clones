@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { cutoverService } from '../../scripts/deploy/lib/cutover.mjs';
 
 /** A scripted fake `docker` runner: returns canned responses per call, in order. */

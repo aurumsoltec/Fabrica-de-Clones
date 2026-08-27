@@ -25,7 +25,6 @@
  * property EX-P17-05 actually tests) is fully live either way; only the
  * "against realistic pre-existing data" half of AC-1 is pending live RDS.
  */
-import { Pool } from 'pg';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
