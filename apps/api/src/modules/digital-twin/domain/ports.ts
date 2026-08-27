@@ -52,8 +52,16 @@ export interface DigitalTwinRepository {
   isConsentActive(tenantId: string, consentId: string): Promise<boolean>;
 }
 
+export interface ProviderCapabilitySnapshotRecord {
+  id: string;
+  providerRef: ProviderRef;
+  capabilities: unknown;
+}
+
 export interface ProviderCapabilitySnapshotRepository {
   insert(record: { id: string; providerRef: ProviderRef; capabilities: unknown }): Promise<void>;
+  /** T10's precondition (P8.05/P8.08 G-3) reads the stored snapshot; it never re-resolves live. */
+  findById(id: string): Promise<ProviderCapabilitySnapshotRecord | null>;
 }
 
 export interface DigitalTwinAuditWriter {

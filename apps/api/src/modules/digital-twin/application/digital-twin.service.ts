@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { AvatarProvider } from '@vyra/providers';
+import { CAPABILITY_UNSUPPORTED_REASON, type AvatarProvider } from '@vyra/providers';
 import type { DigitalTwinStatus } from '@vyra/contracts';
 import {
   ConsentNotActiveError,
@@ -269,6 +269,37 @@ export class DigitalTwinService {
     const twin = await this.uow.run(tenantId, (repos) => repos.twins.findLiveForTenant(tenantId));
     if (!twin) return { ok: false, reason: 'no_digital_twin' };
     if (twin.status !== 'active') return { ok: false, reason: `twin_not_active:${twin.status}` };
+    return { ok: true };
+  }
+
+  /**
+   * G-3 / T10's capability precondition (P8.08) — `workflows-state-machines.md`
+   * §2.3: "T10 reads the capability snapshot; Avatar V is never assumed
+   * (I-TW2)." Reads the *stored* snapshot taken at activation
+   * (`applyActivation`), never re-resolves live — a live re-resolution would
+   * make this a provider call inside a transition's precondition, which rule
+   * 4 (`workflows-state-machines.md` §1) forbids.
+   *
+   * An absent or unsupported capability is refused identically
+   * (`provider-architecture.md` §2 AC-2), returning
+   * `CAPABILITY_UNSUPPORTED_REASON` either way.
+   */
+  async assertSupportsCapability(
+    tenantId: string,
+    requirement: string,
+  ): Promise<{ ok: boolean; reason?: string }> {
+    const twin = await this.uow.run(tenantId, (repos) => repos.twins.findLiveForTenant(tenantId));
+    if (!twin) return { ok: false, reason: 'no_digital_twin' };
+    if (twin.status !== 'active') return { ok: false, reason: `twin_not_active:${twin.status}` };
+    if (!twin.capabilitySnapshotId) return { ok: false, reason: CAPABILITY_UNSUPPORTED_REASON };
+
+    const snapshot = await this.uow.run(tenantId, (repos) =>
+      repos.snapshots.findById(twin.capabilitySnapshotId!),
+    );
+    // Stored exactly as `applyActivation` wrote it: `capabilitySet.capabilities`, a plain array.
+    const capabilities = snapshot?.capabilities as Array<{ name: string; supported: boolean }> | undefined;
+    const match = capabilities?.find((c) => c.name === requirement);
+    if (!match || !match.supported) return { ok: false, reason: CAPABILITY_UNSUPPORTED_REASON };
     return { ok: true };
   }
 

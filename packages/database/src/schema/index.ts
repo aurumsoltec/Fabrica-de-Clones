@@ -99,3 +99,9 @@ export {
   scheduledPublicationStatus,
   type ScheduledPublication,
 } from './publication';
+
+export {
+  approvalMode,
+  tenantApprovalPolicy,
+  type TenantApprovalPolicy,
+} from './approval-policy';

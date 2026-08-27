@@ -5,6 +5,7 @@ import type {
   DigitalTwinAuditWriter,
   DigitalTwinRecord,
   DigitalTwinRepository,
+  ProviderCapabilitySnapshotRecord,
   ProviderCapabilitySnapshotRepository,
 } from '../domain/ports';
 
@@ -156,6 +157,15 @@ export class PgProviderCapabilitySnapshotRepository implements ProviderCapabilit
       `INSERT INTO provider_capability_snapshot (id, provider_ref, capabilities) VALUES ($1, $2::jsonb, $3::jsonb)`,
       [record.id, JSON.stringify(record.providerRef), JSON.stringify(record.capabilities)],
     );
+  }
+
+  async findById(id: string): Promise<ProviderCapabilitySnapshotRecord | null> {
+    const result = await this.client.query<{ id: string; provider_ref: ProviderRef; capabilities: unknown }>(
+      `SELECT id, provider_ref, capabilities FROM provider_capability_snapshot WHERE id = $1`,
+      [id],
+    );
+    const row = result.rows[0];
+    return row ? { id: row.id, providerRef: row.provider_ref, capabilities: row.capabilities } : null;
   }
 }
 

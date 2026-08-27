@@ -176,4 +176,13 @@ export {
   type JobHandler,
 } from './worker-harness';
 
+export {
+  DEFAULT_APPROVAL_POLICY,
+  getApprovalPolicy,
+  setApprovalPolicy,
+  type ApprovalMode,
+  type ApprovalPolicy,
+  type SetApprovalPolicyInput,
+} from './approval-policy';
+
 export * as schema from './schema';
