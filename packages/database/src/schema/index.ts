@@ -42,3 +42,18 @@ export {
   type BillingCycle, type BillingCycleStatus, type Entitlement, type Plan,
   type PaymentStatus, type Subscription, type SubscriptionStatus,
 } from './commercial';
+
+export {
+  domainEvent,
+  type DomainEventRow,
+} from './outbox';
+
+export {
+  idempotencyKey,
+  type IdempotencyKeyRow,
+} from './idempotency';
+
+export {
+  webhookEvent,
+  type WebhookEventRow,
+} from './webhook';

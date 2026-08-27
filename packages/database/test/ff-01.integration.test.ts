@@ -195,9 +195,10 @@ describe('AC-4 — exceptions come only from the annotated allowlist', () => {
     }
   });
 
-  it('the three sanctioned §2.1 exceptions are exactly those in the architecture', () => {
+  it('the sanctioned §2.1 exceptions are exactly those in the architecture', () => {
     expect(NULLABLE_TENANT_TABLES.map((t) => t.table).sort()).toEqual([
       'audit_record',
+      'domain_event',
       'provider_cost_entry',
       'session',
     ]);
@@ -218,8 +219,9 @@ describe('AC-4 — exceptions come only from the annotated allowlist', () => {
   });
 
   it('no additional exception entered silently', () => {
-    // The architecture sanctions three. A fourth requires an ADR (§2.1).
-    expect(NULLABLE_TENANT_TABLES).toHaveLength(3);
+    // database-schema.md §3.7 sanctions domain_event as the fourth (P7.01); a
+    // fifth requires an ADR (§2.1).
+    expect(NULLABLE_TENANT_TABLES).toHaveLength(4);
   });
 });
 

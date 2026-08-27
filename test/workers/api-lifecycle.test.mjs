@@ -6,7 +6,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, it, expect } from 'vitest';
 
 const ROOT = process.cwd();
@@ -25,7 +25,8 @@ const env = (extra = {}) => ({
   // P3 — the identity module needs a live VyraDatabase; NFR-12 environment
   // scoping requires the URL to name "development". pg.Pool is lazy (no
   // connection attempt until a query runs), so no reachable PostgreSQL is
-  // needed for this suite, which never calls an identity route.
+  // needed for this suite, which never calls an identity route or posts to
+  // the webhook route.
   DATABASE_URL: 'postgres://vyra_app:x@127.0.0.1:5432/vyra_development',
   ...extra,
 });
@@ -138,7 +139,7 @@ describe('AC-4 — the health route returns the running commit SHA over HTTP', (
   }, 90_000);
 });
 
-describe('AC-5 — apps/api\'s dependency edges are exactly what P1 and P3 declare', () => {
+describe('AC-5 — apps/api\'s dependency edges are exactly what P1, P3, P5 and P7 declare', () => {
   /**
    * Wave 1 (P1.08) shipped exactly `config`, `contracts`, `observability` —
    * that snapshot is history now, verifiable in the P1 commits, not a live
@@ -148,10 +149,12 @@ describe('AC-5 — apps/api\'s dependency edges are exactly what P1 and P3 decla
    * `providers` joined in P5: `digital-twin` and `voice-identity` (modules 5
    * and 6) construct `AvatarProvider`/`VoiceProvider` instances (mock by
    * default — GATE-HG02, GATE-EL01) and pass them into the module graph from
-   * `main.ts`, so the edge is `apps/api`'s, not worker-only anymore. What
-   * remains invariant is that the edge set is *exactly* declared — no
-   * undeclared or accidental dependency — which these tests still check
-   * against the current, wider, equally exact set.
+   * `main.ts`, so the edge is `apps/api`'s, not worker-only anymore. `security`
+   * also serves P7.06's webhook signature-verification port, alongside P3's
+   * password/session/MFA primitives. What remains invariant is that the edge
+   * set is *exactly* declared — no undeclared or accidental dependency —
+   * which these tests still check against the current, wider, equally exact
+   * set.
    */
   const EXPECTED_EDGES = [
     '@vyra/config',
@@ -173,9 +176,21 @@ describe('AC-5 — apps/api\'s dependency edges are exactly what P1 and P3 decla
     expect(edges.sort()).toEqual(EXPECTED_EDGES);
   });
 
-  it('imports both @vyra/database (identity, P3) and @vyra/providers (digital-twin/voice-identity, P5)', () => {
+  it('imports @vyra/database (identity P3 / webhook intake P7.06) and @vyra/providers (digital-twin/voice-identity, P5)', () => {
+    // The webhook intake's own module/controller and the two bootstrap files
+    // that wire it in are excluded: they prove nothing about whether the
+    // *domain* modules (identity, governance) still use these packages, which
+    // is the property this test actually pins.
+    const exempt = new Set([
+      'webhooks/webhooks.controller.ts',
+      'webhooks/webhooks.module.ts',
+      'app.module.ts',
+      'main.ts',
+    ]);
     const source = readdirSync(join(API, 'src'), { recursive: true })
       .filter((f) => typeof f === 'string' && f.endsWith('.ts'))
+      .map((f) => f.split(sep).join('/'))
+      .filter((f) => !exempt.has(f))
       .map((f) => readFileSync(join(API, 'src', f), 'utf8'))
       .join('\n');
     expect(source).toContain('@vyra/database');

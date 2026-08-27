@@ -19,6 +19,7 @@
     ]
   },
   "dependencies": {
+    "@aws-sdk/client-sqs": "3.1119.0",
     "@vyra/contracts": "workspace:*",
     "drizzle-orm": "0.45.2",
     "pg": "8.23.0",

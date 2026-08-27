@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { json, urlencoded } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { loadConfigOrExit, SecretResolver } from '@vyra/config';
@@ -83,12 +84,31 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
       commitSha: config.COMMIT_SHA,
       identity: { database, config, secrets: identitySecrets },
       governance: { database, avatarProvider, voiceProvider },
+      database,
     }),
     {
       // Nest's own logger would emit unstructured text alongside our JSON lines.
       logger: false,
+      // Disabled so the raw body can be captured below (P7.06 AC-1): a
+      // webhook signature must be verified against the exact bytes received,
+      // and Nest's default body parser discards them once parsed.
+      bodyParser: false,
     },
   );
+
+  // A `verify` hook rather than a path-scoped raw parser ahead of the global
+  // one: two body-parser middlewares racing to consume the same request
+  // stream is exactly the kind of ordering bug a `verify` hook sidesteps —
+  // every route still gets its usual parsed `req.body`, and the webhook
+  // route additionally gets `req.rawBody`, the untouched bytes.
+  app.use(
+    json({
+      verify: (request, _response, buffer) => {
+        (request as { rawBody?: Buffer }).rawBody = buffer;
+      },
+    }),
+  );
+  app.use(urlencoded({ extended: true }));
 
   // AC-3 — one renderer for every failure, bound globally so no handler can
   // return an ad-hoc error shape.

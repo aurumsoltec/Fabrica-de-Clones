@@ -20,9 +20,10 @@ beforeEach(() => {
   process.env.COMMIT_SHA = 'ownersha01';
   process.env.LOG_LEVEL = 'fatal';
   process.env.HOST = '127.0.0.1';
-  // NFR-12 environment-scoped (P3): startApi now constructs a VyraDatabase
-  // pool eagerly (lazy-connecting — no real PostgreSQL is required for this
-  // suite, which only exercises signal/shutdown ownership).
+  // NFR-12 environment-scoped (P3): startApi constructs a VyraDatabase pool
+  // eagerly (lazy-connecting — no real PostgreSQL is required for this suite,
+  // which only exercises signal/shutdown ownership; no request reaches the
+  // webhook route either).
   process.env.DATABASE_URL = 'postgres://vyra_app:x@127.0.0.1:5432/vyra_development';
 });
 

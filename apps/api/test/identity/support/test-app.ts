@@ -125,6 +125,7 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
   const app = await NestFactory.create(
     AppModule.register({
       commitSha: config.COMMIT_SHA,
+      database,
       identity: {
         database,
         config,

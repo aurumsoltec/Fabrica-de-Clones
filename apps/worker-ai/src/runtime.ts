@@ -5,15 +5,23 @@ import { createLogger, newCorrelationId, withCorrelation } from '@vyra/observabi
  * Worker process lifecycle (P1.09).
  *
  * A process shell only: boot with typed configuration, expose a liveness
- * signal, drain on SIGTERM, exit zero. There is no queue consumer, no handler
- * and no tenant context here — `P7.04` owns the worker harness and fills these
- * shells.
+ * signal, drain on SIGTERM, exit zero.
  *
- * This module is intentionally identical in all three worker apps. The three
- * copies are asserted byte-identical by `test/workers/lifecycle.test.mjs`, so
- * they cannot drift before `P7.04` consolidates them into one harness. A shared package is not an
- * option: `architecture.md` §2.2 fixes the package set at seven, and adding an
- * eighth would be an architecture change rather than a story decision.
+ * Queue consumption, tenant context and handler dispatch are `P7.04`'s
+ * `consumeOnce` in `@vyra/database`'s `worker-harness` module, not here: this
+ * shell needs `@vyra/config` and `@vyra/observability`, which
+ * `packages/database` (`architecture.md` §2.2: depends on `contracts` only)
+ * cannot import, so the two halves stay in the packages each is allowed to
+ * depend on rather than merging into one. Wiring `main.ts` to actually run a
+ * consume loop arrives with the epic that supplies the first real handler
+ * (job business logic is `P7.04`'s stated "Out of scope").
+ *
+ * This module is intentionally identical in all three worker apps, asserted
+ * byte-identical by `test/workers/lifecycle.test.mjs`. A shared package is not
+ * an option for it: `architecture.md` §2.2 fixes the package set at seven, and
+ * adding an eighth would be an architecture change rather than a story
+ * decision — which is exactly why the genuinely shared logic (the harness)
+ * lives inside the existing `packages/database` instead.
  */
 
 export interface QueueManifest {

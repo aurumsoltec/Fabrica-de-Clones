@@ -21,6 +21,15 @@ export const PLATFORM_OWNED_TABLES: ReadonlyArray<{ table: string; reason: strin
   { table: 'model_policy', reason: 'database-schema.md §2 — platform catalogue' },
   { table: 'provider_capability_snapshot', reason: 'database-schema.md §2 — platform catalogue' },
   { table: 'vyra_migration', reason: 'migration ledger; owned by vyra_migrator, not client data' },
+  {
+    table: 'idempotency_key',
+    reason: 'database-schema.md §3.7 (P7.05, ADR-0030) — keyed by actor_id + route, not tenant',
+  },
+  {
+    table: 'webhook_event',
+    reason:
+      'database-schema.md §3.7 (P7.06, ADR-0031) — a webhook arrives before any tenant is known',
+  },
 ];
 
 /**
@@ -31,6 +40,11 @@ export const PLATFORM_OWNED_TABLES: ReadonlyArray<{ table: string; reason: strin
  */
 export const NULLABLE_TENANT_TABLES: ReadonlyArray<{ table: string; reason: string }> = [
   { table: 'audit_record', reason: 'database-schema.md §2.1 — platform-level administrative actions' },
+  {
+    table: 'domain_event',
+    reason:
+      'database-schema.md §3.7 (P7.01) — nullable for platform-level events; §2.1 exception extended',
+  },
   { table: 'provider_cost_entry', reason: 'database-schema.md §2.1 — unallocable infrastructure cost' },
   { table: 'session', reason: 'database-schema.md §2.1 (ACR-002) — pre-tenant-selection and internal-staff sessions' },
 ];

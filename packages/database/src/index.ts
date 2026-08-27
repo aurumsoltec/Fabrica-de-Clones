@@ -34,6 +34,7 @@ export {
 } from './migrate';
 
 export {
+  PLATFORM_TENANT_ID,
   SCOPE_GUC,
   TENANT_GUC,
   TenantContextRequiredError,
@@ -123,5 +124,56 @@ export {
   type RecordPaymentStatusInput,
   type SubscriptionRow,
 } from './subscription/operations';
+
+export {
+  checkWebhookEventUniqueIndex,
+  type Ff24Violation,
+} from './fitness/ff-24';
+
+export {
+  DomainEventTenantMismatchError,
+  writeDomainEvent,
+  type WriteDomainEventInput,
+} from './outbox';
+
+export {
+  runRelayOnce,
+  type OutboxPublisher,
+  type PublishableDomainEvent,
+  type RelayRunOptions,
+  type RelayRunResult,
+} from './outbox-relay';
+
+export * as queue from './queue';
+
+export {
+  DEFAULT_IDEMPOTENCY_TTL_MS,
+  IdempotencyKeyConflictError,
+  withIdempotencyKey,
+  type WithIdempotencyKeyParams,
+} from './idempotency';
+
+export {
+  runReconciliationOnce,
+  type ReconcileOneOutcome,
+  type ReconciliationItem,
+  type ReconciliationRunOptions,
+  type ReconciliationRunResult,
+  type ReconciliationSource,
+} from './reconciliation';
+
+export {
+  recordWebhookEvent,
+  type RecordWebhookEventInput,
+  type RecordWebhookEventResult,
+} from './webhook-events';
+
+export {
+  MISSING_TENANT_CONTEXT,
+  consumeOnce,
+  type ConsumeOnceOptions,
+  type ConsumeOutcome,
+  type JobHandler,
+} from './worker-harness';
 
 export * as schema from './schema';

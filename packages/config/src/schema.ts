@@ -98,11 +98,31 @@ const authShape = {
   TOTP_DIGITS: z.coerce.number().int().min(6).max(8).default(6),
 } as const;
 
-const apiConfigSchema = z.object({ ...baseShape, ...servedShape, ...authShape });
+/**
+ * `DATABASE_URL` is environment-scoped (NFR-12): a value must name the
+ * environment it belongs to, which is why this is built per-environment
+ * rather than declared statically alongside `baseShape`/`authShape`, unlike
+ * every other key here. First required by P3's `identity` module; P7.06's
+ * webhook intake is the second consumer, and neither needs a schema of its
+ * own — both open the same `apps/api` database connection.
+ *
+ * Not yet added to `workerConfigSchema`: no worker process connects to the
+ * database at boot yet (`P7.04`'s harness is a library called by a future
+ * handler, not wired into `main.ts`), and requiring an unused key would be a
+ * placeholder — the story that first wires a worker's consume loop adds it
+ * there.
+ */
+const apiConfigSchema = (environment: AppEnvironment) =>
+  z.object({
+    ...baseShape,
+    ...servedShape,
+    ...authShape,
+    DATABASE_URL: environmentScopedResource(environment, 'DATABASE_URL'),
+  });
 const workerConfigSchema = z.object({ ...baseShape, ...workerShape });
 const webConfigSchema = z.object({ ...baseShape, ...servedShape });
 
-export type ApiConfig = z.infer<typeof apiConfigSchema>;
+export type ApiConfig = z.infer<ReturnType<typeof apiConfigSchema>>;
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;
 export type WebConfig = z.infer<typeof webConfigSchema>;
 
@@ -138,10 +158,7 @@ export function buildConfigSchema<K extends ProcessKind>(
         ? webConfigSchema.extend(pinned)
         : // `api` — DATABASE_URL is NFR-12 environment-scoped (P3): a
           // development process cannot be pointed at a staging/production URL.
-          apiConfigSchema.extend({
-            ...pinned,
-            DATABASE_URL: environmentScoped(environment, 'DATABASE_URL'),
-          });
+          apiConfigSchema(environment).extend(pinned);
 
   // The literal APP_ENV is a subtype of the union in ConfigByKind[K]; the cast
   // records that narrowing, which TypeScript cannot infer through the branch.

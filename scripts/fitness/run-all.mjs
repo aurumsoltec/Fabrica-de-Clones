@@ -49,6 +49,18 @@ const CHECKS = [
     command: [process.execPath, [join(HERE, 'ff-02-03-13-provider-isolation.mjs')]],
   },
   {
+    id: 'FF-24',
+    title: 'Every webhook route verifies signature before it dedupes (static half)',
+    story: 'P7.08',
+    command: [process.execPath, [join(HERE, 'ff-24-webhook-signature-gated.mjs')]],
+  },
+  {
+    id: 'FF-28',
+    title: 'Every generation path declares an enforced idempotency key',
+    story: 'P7.09',
+    command: [process.execPath, [join(HERE, 'ff-28-generation-idempotency-declared.mjs')]],
+  },
+  {
     id: 'token-lint',
     title: 'Design tokens: no raw colour, primitive reference or off-scale length',
     story: 'P18.01',
