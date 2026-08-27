@@ -223,6 +223,25 @@ export {
   type GenerationPathDeclaration,
 } from './generation/generation-paths';
 
+// Content — domain-model.md §6, prd.md §8.1, workflows-state-machines.md §2.1 (P8.01, P8.02)
+export {
+  createContentRequestSchema,
+  contentRequestSchema,
+  type CreateContentRequest,
+  type ContentRequestView,
+} from './content/content-request';
+
+export {
+  CONTENT_ITEM_STATES,
+  CONTENT_ITEM_BLOCKED_REASONS,
+  contentItemStateSchema,
+  contentItemBlockedReasonSchema,
+  contentItemSchema,
+  type ContentItemState,
+  type ContentItemBlockedReason,
+  type ContentItemView,
+} from './content/content-item';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,
@@ -235,3 +254,8 @@ export {
   type DomainEventPayloads,
   type PayloadOf,
 } from './events/domain-event';
+
+// Registers the P8 event payloads onto `DomainEventPayloads` via declaration
+// merging — import-for-side-effect so every consumer of `@vyra/contracts`
+// gets the merge, not only files that happen to import it directly.
+import './events/content-events';
