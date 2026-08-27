@@ -17,7 +17,6 @@ import { MockIntelligenceProvider } from '@vyra/providers';
 import { buildEgressGuardConfig } from '../src/knowledge/security/egress-guard';
 import { runIngestionPipeline } from '../src/knowledge/pipeline';
 import type { KnowledgeConfig } from '../src/knowledge/config';
-import type { EgressTransport } from '../src/knowledge/security/egress-guard';
 import type { ObjectReader } from '../src/knowledge/object-reader';
 import {
   startEphemeralPostgres,
