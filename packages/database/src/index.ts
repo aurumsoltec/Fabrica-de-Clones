@@ -51,6 +51,11 @@ export {
 } from './fitness/ff-01';
 
 export {
+  checkWebhookEventUniqueIndex,
+  type Ff24Violation,
+} from './fitness/ff-24';
+
+export {
   DomainEventTenantMismatchError,
   writeDomainEvent,
   type WriteDomainEventInput,

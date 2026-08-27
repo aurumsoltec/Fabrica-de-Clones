@@ -12,7 +12,7 @@ CREATE TABLE webhook_event (
   received_at         timestamptz NOT NULL DEFAULT now(),
   processed_at        timestamptz,
   payload             jsonb NOT NULL,
-  UNIQUE (provider, provider_event_id)
+  CONSTRAINT webhook_event_provider_event_idx UNIQUE (provider, provider_event_id)
 );
 
 -- The "enqueue processing" set — see schema/webhook.ts's doc comment.
