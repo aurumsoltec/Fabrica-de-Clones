@@ -22,3 +22,5 @@ export * from './primitives/live-indicator';
 export * from './status/status-table';
 export * from './status/status-chip';
 export * from './status/time';
+export * from './overlays/overlay';
+export * from './feedback/feedback';
