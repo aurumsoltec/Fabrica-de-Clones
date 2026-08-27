@@ -33,6 +33,15 @@ const baseShape = {
    * artifact is always traceable to a commit (cicd.md §3).
    */
   COMMIT_SHA: z.string().min(7).default('unknown'),
+
+  /**
+   * P17.12 AC-2 — the per-environment CloudWatch metric namespace, created by
+   * `infra/modules/observability` and surfaced here so P16.01 emits into an
+   * already-provisioned namespace instead of choosing one itself. Overridden
+   * per environment in `buildConfigSchema` below to match
+   * `infra/modules/observability`'s `Vyra/<Env>` naming exactly.
+   */
+  METRIC_NAMESPACE: z.string().min(1).default('Vyra/Development'),
 } as const;
 
 /** Keys a process that binds a port needs. */
@@ -81,7 +90,15 @@ export function buildConfigSchema<K extends ProcessKind>(
   kind: K,
   environment: AppEnvironment,
 ): z.ZodType<ConfigByKind[K]> {
-  const pinned = { APP_ENV: z.literal(environment) };
+  const pinned = {
+    APP_ENV: z.literal(environment),
+    // Matches infra/modules/observability's `local.metric_namespace` exactly
+    // (Terraform's `title()` on the same three literal values).
+    METRIC_NAMESPACE: z
+      .string()
+      .min(1)
+      .default(`Vyra/${environment.charAt(0).toUpperCase()}${environment.slice(1)}`),
+  };
 
   const schema =
     kind === 'worker'
