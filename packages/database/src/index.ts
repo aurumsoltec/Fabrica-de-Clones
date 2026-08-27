@@ -27,6 +27,7 @@ export {
 } from './migrate';
 
 export {
+  PLATFORM_TENANT_ID,
   SCOPE_GUC,
   TENANT_GUC,
   TenantContextRequiredError,
@@ -48,5 +49,11 @@ export {
   checkNullableExceptions,
   type Ff01Violation,
 } from './fitness/ff-01';
+
+export {
+  DomainEventTenantMismatchError,
+  writeDomainEvent,
+  type WriteDomainEventInput,
+} from './outbox';
 
 export * as schema from './schema';

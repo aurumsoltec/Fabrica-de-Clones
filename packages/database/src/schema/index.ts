@@ -13,3 +13,8 @@ export {
   auditRecord, session, user, userStatus, userType,
   type AuditRecord, type Session, type User,
 } from './identity';
+
+export {
+  domainEvent,
+  type DomainEventRow,
+} from './outbox';

@@ -31,6 +31,11 @@ export const PLATFORM_OWNED_TABLES: ReadonlyArray<{ table: string; reason: strin
  */
 export const NULLABLE_TENANT_TABLES: ReadonlyArray<{ table: string; reason: string }> = [
   { table: 'audit_record', reason: 'database-schema.md §2.1 — platform-level administrative actions' },
+  {
+    table: 'domain_event',
+    reason:
+      'database-schema.md §3.7 (P7.01) — nullable for platform-level events; §2.1 exception extended',
+  },
   { table: 'provider_cost_entry', reason: 'database-schema.md §2.1 — unallocable infrastructure cost' },
   { table: 'session', reason: 'database-schema.md §2.1 (ACR-002) — pre-tenant-selection and internal-staff sessions' },
 ];
