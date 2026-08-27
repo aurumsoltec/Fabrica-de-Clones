@@ -82,10 +82,20 @@ export interface TransitionDeclaration<TInput = unknown> {
   /** `null` only for T01. `'any'` for T21/T22, which apply from every non-terminal state. */
   readonly from: readonly ContentItemState[] | 'any' | null;
   readonly to: ContentItemState;
-  /** The "A" column. Evaluated before `precondition` (AC-2). */
+  /**
+   * The "A" column. Evaluated before `precondition` (AC-2). Takes the same
+   * `tx`/`repos` a precondition gets — some actor rules are policy-dependent
+   * (T05/T15: "portal user; or system when policy = AUTO"), which needs a
+   * read, not only the trigger's own input.
+   */
   readonly actor: (
     actor: TransitionActor,
-    ctx: { readonly item: ContentItemRow | null; readonly input: TInput },
+    ctx: {
+      readonly tx: TenantTransaction;
+      readonly repos: WorkflowRepositories;
+      readonly item: ContentItemRow | null;
+      readonly input: TInput;
+    },
   ) => boolean | Promise<boolean>;
   /** The "P" column. Evaluated after `actor`, before `effect` (AC-2). */
   readonly precondition: (ctx: TransitionContext<TInput>) => Promise<PreconditionResult>;

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getSubscription, isSubscriptionActiveState, type TenantTransaction } from '@vyra/database';
+import { scriptApprovalActorAllowed } from './approval-actor';
 import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from '../domain/transition';
 
 /**
@@ -41,6 +42,12 @@ export interface T04Input {
 
 export interface T05Input {
   scriptId: string;
+  /**
+   * Required (and checked) only for a `system` actor — "AUTO and
+   * brand-compliance passed." Brand compliance itself is P10.06 (out of
+   * scope here, P8.09); this is the precondition the future check feeds.
+   */
+  brandCompliancePassed?: boolean;
 }
 
 export interface T06Input {
@@ -207,13 +214,15 @@ const T05: TransitionDeclaration<T05Input> = {
   id: 'T05',
   from: ['SCRIPT_REVIEW'],
   to: 'SCRIPT_APPROVED',
-  // "portal user; or system when policy = AUTO and brand-compliance passed" — the
-  // AUTO branch is composed by `withAutoApproval` (P8.09), around this base
-  // declaration, which by itself accepts only a portal user.
-  actor: (actor) => actor.kind === 'user' && actor.roles.includes('portal_user'),
+  // "portal user; or system when policy = AUTO and brand-compliance passed" (P8.09).
+  actor: (actor, ctx) => scriptApprovalActorAllowed(actor, ctx.tx),
   precondition: async (ctx) => {
     const script = await ctx.repos.generation.findScript(ctx.tx.tenantId, ctx.input.scriptId);
     if (!script || script.status !== 'current') return fail('conflict', 'script is not the current version');
+    // G-4 — AUTO never skips brand-compliance: a system actor must carry a passed check.
+    if (ctx.actor.kind === 'system' && ctx.input.brandCompliancePassed !== true) {
+      return fail('validation_failed', 'AUTO script approval requires brand compliance to have passed');
+    }
     return ok();
   },
   effect: async (ctx) => {

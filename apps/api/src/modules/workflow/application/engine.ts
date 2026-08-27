@@ -62,7 +62,7 @@ export class WorkflowEngine {
         { key, actorId, route: declaration.id, requestHash },
         async (): Promise<ContentItemRow> => {
           // AC-2 — actor, then preconditions, then effect.
-          const authorized = await declaration.actor(params.actor, { item, input: params.input });
+          const authorized = await declaration.actor(params.actor, { tx, repos, item, input: params.input });
           if (!authorized) throw new TransitionActorDeniedError(declaration.id);
 
           assertFromStateEligible(declaration, item);
