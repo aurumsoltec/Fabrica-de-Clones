@@ -8,6 +8,7 @@ import {
 import { CorrelationMiddleware } from './common/correlation/correlation.middleware';
 import { HealthController } from './health/health.controller';
 import { COMMIT_SHA } from './health/health.tokens';
+import { GovernanceModule, type GovernanceModuleOptions } from './modules/governance/governance.module';
 import { IdentityModule, type IdentityModuleOptions } from './modules/identity/identity.module';
 
 /**
@@ -44,16 +45,27 @@ export interface AppModuleOptions {
    * directly, with no database, keep working unchanged.
    */
   identity?: IdentityModuleOptions;
+  /**
+   * `governance` (module 21, P5) needs the same live `VyraDatabase` plus
+   * `AvatarProvider`/`VoiceProvider` instances — mocks in every environment
+   * until P11 ships a real HeyGen/ElevenLabs adapter (GATE-HG02, GATE-EL01).
+   */
+  governance?: GovernanceModuleOptions;
 }
 
 @Module({})
 export class AppModule implements NestModule {
   static register(options: AppModuleOptions): DynamicModule {
     const identityModule = options.identity ? IdentityModule.register(options.identity) : null;
+    const governanceModule = options.governance ? GovernanceModule.register(options.governance) : null;
 
     return {
       module: AppModule,
-      imports: [...DOMAIN_MODULES, ...(identityModule ? [identityModule] : [])],
+      imports: [
+        ...DOMAIN_MODULES,
+        ...(identityModule ? [identityModule] : []),
+        ...(governanceModule ? [governanceModule] : []),
+      ],
       controllers: [HealthController],
       providers: [{ provide: COMMIT_SHA, useValue: options.commitSha }],
     };

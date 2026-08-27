@@ -4,9 +4,31 @@ import type { INestApplication } from '@nestjs/common';
 import { loadConfigOrExit, SecretResolver } from '@vyra/config';
 import { createDatabase, type VyraDatabase } from '@vyra/database';
 import { createLogger, type Logger } from '@vyra/observability';
+import { MOCK_PORTS, type AvatarProvider, type VoiceProvider } from '@vyra/providers';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { resolveIdentitySecrets } from './modules/identity/infrastructure/secrets';
+
+/**
+ * GATE-HG02 / GATE-EL01 — no live HeyGen/ElevenLabs adapter exists yet
+ * (`provider-architecture.md` §3.2, §4.1; those are P11's job once the
+ * respective contracts are confirmed). `PROVIDER_MODE=mock` is refused no
+ * differently here than anywhere else, but `live` fails fast rather than
+ * silently falling back to a mock — the same "no silent fallback" rule
+ * `resolveProviderModes` already enforces for credentials.
+ */
+function resolveGovernanceProviders(providerMode: 'mock' | 'live'): {
+  avatarProvider: AvatarProvider;
+  voiceProvider: VoiceProvider;
+} {
+  if (providerMode === 'live') {
+    throw new Error(
+      'PROVIDER_MODE=live has no HeyGen/ElevenLabs adapter yet (GATE-HG02, GATE-EL01; P11 ships them). ' +
+        'Refusing to fall back to mock silently.',
+    );
+  }
+  return { avatarProvider: MOCK_PORTS.avatar(), voiceProvider: MOCK_PORTS.voice() };
+}
 
 /**
  * apps/api — NestJS modular HTTP API (architecture.md §2.1, ADR-0004).
@@ -54,11 +76,13 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
   // in `mock` mode until that lands, matching PROVIDER_MODE's own default.
   const secretResolver = new SecretResolver({ environment: config.APP_ENV, mode: 'mock' });
   const identitySecrets = await resolveIdentitySecrets(secretResolver);
+  const { avatarProvider, voiceProvider } = resolveGovernanceProviders(config.PROVIDER_MODE);
 
   const app = await NestFactory.create(
     AppModule.register({
       commitSha: config.COMMIT_SHA,
       identity: { database, config, secrets: identitySecrets },
+      governance: { database, avatarProvider, voiceProvider },
     }),
     {
       // Nest's own logger would emit unstructured text alongside our JSON lines.

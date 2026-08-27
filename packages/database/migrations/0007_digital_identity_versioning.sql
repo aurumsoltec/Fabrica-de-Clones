@@ -14,14 +14,15 @@ CREATE TYPE digital_identity_status AS ENUM ('active', 'archived');
 CREATE TYPE identity_element AS ENUM ('visual', 'voice', 'knowledge', 'brand', 'behavioral');
 
 -- ── digital_identity — client-owned (database-schema.md §3.2) ──────────────
+-- One tenant ↔ one client in MVP (architecture.md §4, module 3's invariant),
+-- so `digital_identity` is at most one row per tenant. UNIQUE both records
+-- that and lets the repository upsert with `ON CONFLICT (tenant_id)`.
 CREATE TABLE digital_identity (
   id         uuid PRIMARY KEY,
-  tenant_id  uuid NOT NULL REFERENCES tenant(id),
+  tenant_id  uuid NOT NULL UNIQUE REFERENCES tenant(id),
   status     digital_identity_status NOT NULL DEFAULT 'active',
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
-CREATE INDEX digital_identity_tenant_idx ON digital_identity (tenant_id);
 
 ALTER TABLE digital_identity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE digital_identity FORCE ROW LEVEL SECURITY;

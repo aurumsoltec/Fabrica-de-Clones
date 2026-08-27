@@ -26,6 +26,8 @@ export const consentProhibitedUsesSchema = z.object({
 export type ConsentProhibitedUses = z.infer<typeof consentProhibitedUsesSchema>;
 
 export const grantConsentRequestSchema = z.object({
+  /** Studio (internal) route — `api-contracts.md` §4: explicit tenantId, internal role required. */
+  tenantId: z.string().uuid(),
   identityOwnerId: z.string().uuid(),
   scope: consentScopeSchema,
   prohibitedUses: consentProhibitedUsesSchema.optional(),
@@ -38,6 +40,16 @@ export type GrantConsentRequest = z.infer<typeof grantConsentRequestSchema>;
 
 export const revokeConsentRequestSchema = z.object({
   reason: z.string().min(1),
+  /**
+   * Required only on the `SUPER_ADMIN` control path (`api-contracts.md` §5):
+   * that route acts across tenants, so — like every other `/control/*`
+   * route — the tenant is not implied by the caller's own session and must
+   * be explicit (`api-contracts.md` §4). The portal-facing revoke route
+   * ignores this field and always uses the caller's own session tenant
+   * (`api-contracts.md` §1: "no endpoint accepts tenantId... for
+   * client-facing routes").
+   */
+  tenantId: z.string().uuid().optional(),
 });
 export type RevokeConsentRequest = z.infer<typeof revokeConsentRequestSchema>;
 
@@ -58,6 +70,7 @@ export const consentStatusSchema = z.object({
 export type ConsentStatus = z.infer<typeof consentStatusSchema>;
 
 export const createIdentityOwnerRequestSchema = z.object({
+  tenantId: z.string().uuid(),
   fullName: z.string().min(1),
   contactRef: z.string().min(1).optional(),
 });

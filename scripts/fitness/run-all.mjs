@@ -72,6 +72,18 @@ const CHECKS = [
     story: 'P3.10',
     command: [process.execPath, [join(HERE, 'ff-23-auth-hardening.mjs')]],
   },
+  {
+    id: 'FF-30',
+    title: 'Consent is enforced before every generation',
+    story: 'P5.07',
+    command: [process.execPath, [join(HERE, 'ff-30-consent-guard.mjs')]],
+  },
+  {
+    id: 'FF-12',
+    title: 'No mechanism bypasses provider voice verification',
+    story: 'P5.08',
+    command: [process.execPath, [join(HERE, 'ff-12-voice-verification.mjs')]],
+  },
 ];
 
 const results = [];

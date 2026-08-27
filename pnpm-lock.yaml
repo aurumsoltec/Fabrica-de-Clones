@@ -65,6 +65,9 @@ importers:
       '@vyra/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@vyra/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@vyra/security':
         specifier: workspace:*
         version: link:../../packages/security

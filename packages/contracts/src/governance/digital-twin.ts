@@ -13,6 +13,7 @@ export const digitalTwinStatusSchema = z.enum(DIGITAL_TWIN_STATUSES);
 export type DigitalTwinStatus = z.infer<typeof digitalTwinStatusSchema>;
 
 export const provisionDigitalTwinRequestSchema = z.object({
+  tenantId: z.string().uuid(),
   consentId: z.string().uuid(),
   displayName: z.string().min(1),
 });

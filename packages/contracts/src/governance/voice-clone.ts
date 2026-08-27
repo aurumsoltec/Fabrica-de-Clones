@@ -27,6 +27,7 @@ export const voiceVerificationStateSchema = z.enum(VOICE_VERIFICATION_STATES);
 export type VoiceVerificationState = z.infer<typeof voiceVerificationStateSchema>;
 
 export const createVoiceCloneRequestSchema = z.object({
+  tenantId: z.string().uuid(),
   consentId: z.string().uuid(),
   kind: voiceCloneKindSchema,
   displayName: z.string().min(1),
