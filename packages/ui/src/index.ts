@@ -16,3 +16,5 @@ export * from './primitives/surface';
 export * from './primitives/controls';
 export * from './primitives/combobox';
 export * from './i18n/strings';
+export * from './motion/motion';
+export * from './layout/layout';

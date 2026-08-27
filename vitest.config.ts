@@ -39,7 +39,13 @@ export default defineConfig({
     // cicd.md §1 keeps `unit` and `integration` as separate blocking stages.
     // Integration suites (ephemeral PostgreSQL + LocalStack, P2 onward) run
     // from vitest.integration.config.ts, never here.
-    exclude: ['**/node_modules/**', '**/dist/**', '**/*.integration.test.{ts,mts,mjs}'],
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/*.integration.test.{ts,mts,mjs}',
+      // DOM component tests need jsdom and run from vitest.ui.config.ts.
+      '**/*.dom.test.{ts,tsx}',
+    ],
     // FF-08 (P4.09) — applies to the whole suite, not per-test opt-in.
     setupFiles: [join(ROOT, 'test', 'support', 'no-billable-provider.ts')],
     // Several suites verify repository artifacts by mutating them and
