@@ -163,19 +163,28 @@ describe('AC-6 — the P1.03 dependency assertion covers all three processes', (
   // tenant-context dispatch (packages/database/src/worker-harness.ts) is the
   // one place in the fixed seven-package graph that may depend on both the
   // queue helpers and TenantContext — see that module's doc comment.
-  it.each(WORKERS)('%s may depend only on packages/config, packages/database and packages/observability', (worker) => {
+  //
+  // P9 adds @vyra/contracts and @vyra/providers to worker-ai only: it is the
+  // first worker to call a real provider port (IntelligenceProvider.embed,
+  // StorageProvider) from inside a worker process, per its own manifest
+  // ("knowledge ingestion and embedding"). worker-media/worker-social keep
+  // the wave-1 set until the epic that wires their own provider calls
+  // extends it the same way.
+  const EXPECTED_DEPENDENCIES = {
+    'worker-ai': ['@vyra/config', '@vyra/contracts', '@vyra/database', '@vyra/observability', '@vyra/providers'],
+    'worker-media': ['@vyra/config', '@vyra/database', '@vyra/observability'],
+    'worker-social': ['@vyra/config', '@vyra/database', '@vyra/observability'],
+  };
+
+  it.each(WORKERS)('%s may depend only on its declared workspace package set', (worker) => {
     const pkg = manifestOf(worker);
-    expect([...pkg.vyra.allowedDependencies].sort()).toEqual([
-      '@vyra/config',
-      '@vyra/database',
-      '@vyra/observability',
-    ]);
+    expect([...pkg.vyra.allowedDependencies].sort()).toEqual(EXPECTED_DEPENDENCIES[worker]);
   });
 
   it.each(WORKERS)('%s declares no workspace edge outside that set', (worker) => {
     const pkg = manifestOf(worker);
     const edges = Object.keys(pkg.dependencies ?? {}).filter((d) => d.startsWith('@vyra/'));
-    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/database', '@vyra/observability']);
+    expect(edges.sort()).toEqual(EXPECTED_DEPENDENCIES[worker]);
   });
 
   it('FF-04 is green for the worker processes on the current tree', () => {

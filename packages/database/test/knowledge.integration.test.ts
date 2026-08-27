@@ -29,7 +29,7 @@ import {
   startEphemeralPostgres,
   stopEphemeralPostgres,
   uniqueDatabaseName,
-} from './support/ephemeral-postgres-p9';
+} from '../../../test/support/ephemeral-postgres-p9';
 
 /**
  * P9.01 / P9.03 / P9.04 / P9.05 / P9.08 / P9.09 verification gates —

@@ -5,6 +5,7 @@ import type {
   KnowledgeSourceOrigin,
   KnowledgeSourceStatus,
 } from '@vyra/contracts';
+import { writeDomainEvent } from '../outbox';
 import type { TenantTransaction } from '../tenant-context';
 
 /**
@@ -112,6 +113,26 @@ export async function registerSource(
       input.uploadedBy,
     ],
   );
+  return { id };
+}
+
+/**
+ * P9.01 AC-4 — registration and enqueue happen in the same transaction,
+ * through the P7 outbox (ADR-0009): ingestion is never invoked inline, and
+ * an event can never claim a registration the database did not also commit.
+ */
+export async function registerAndEnqueueSource(
+  tx: TenantTransaction,
+  input: RegisterSourceInput,
+  correlationId: string,
+): Promise<{ id: string }> {
+  const { id } = await registerSource(tx, input);
+  await writeDomainEvent(tx, {
+    type: 'KnowledgeSourceReceived',
+    payload: { sourceId: id },
+    correlationId,
+    schemaVersion: 1,
+  });
   return { id };
 }
 

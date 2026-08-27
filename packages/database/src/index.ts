@@ -108,4 +108,34 @@ export {
 
 export * as schema from './schema';
 
-export * as knowledge from './knowledge';
+export {
+  countActiveSources,
+  countChunksForSource,
+  deleteSource,
+  EmbeddingDimensionMismatchError,
+  findActiveSourceByHash,
+  findRetrievalTraceById,
+  findSourceById,
+  insertChunks,
+  linkRetrievalTraceToContentItem,
+  listSourcesByTenant,
+  reassignChunks,
+  recordContentHash,
+  recordRetrievalTrace,
+  registerAndEnqueueSource,
+  registerSource,
+  retrieveChunks,
+  supersedeSource,
+  sumActiveDeclaredBytes,
+  updateSourceStatus,
+  type ChunkToInsert,
+  type KnowledgeSourceRecord,
+  type ListSourcesOptions,
+  type RecordContentHashInput,
+  type RecordRetrievalTraceInput,
+  type RegisterSourceInput,
+  type RetrievalTraceRecord,
+  type RetrievedChunk,
+  type RetrieveChunksInput,
+  type UpdateSourceStatusInput,
+} from './knowledge';

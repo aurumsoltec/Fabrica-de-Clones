@@ -88,11 +88,13 @@ const workerShape = {
  * this is built per-environment rather than declared statically alongside
  * `baseShape`, unlike every other key here.
  *
- * Not yet added to `workerConfigSchema`: no worker process connects to the
- * database at boot yet (`P7.04`'s harness is a library called by a future
- * handler, not wired into `main.ts`), and requiring an unused key would be a
- * placeholder — the story that first wires a worker's consume loop adds it
- * there.
+ * Added to `workerConfigSchema` as **optional** by P9: `apps/worker-ai` is the
+ * first worker to actually open a consume loop against the database
+ * (`knowledge-ingest`), but `worker-media`/`worker-social` still don't at
+ * boot — making the key required here would force them to supply an unused
+ * value. `main.ts` treats its absence as a fail-fast boot error for the one
+ * process that needs it, the same way a required key would, without making
+ * it required for the other two.
  */
 const apiConfigSchema = (environment: AppEnvironment) =>
   z.object({
@@ -100,11 +102,16 @@ const apiConfigSchema = (environment: AppEnvironment) =>
     ...servedShape,
     DATABASE_URL: environmentScopedResource(environment, 'DATABASE_URL'),
   });
-const workerConfigSchema = z.object({ ...baseShape, ...workerShape });
+const workerConfigSchema = (environment: AppEnvironment) =>
+  z.object({
+    ...baseShape,
+    ...workerShape,
+    DATABASE_URL: environmentScopedResource(environment, 'DATABASE_URL').optional(),
+  });
 const webConfigSchema = z.object({ ...baseShape, ...servedShape });
 
 export type ApiConfig = z.infer<ReturnType<typeof apiConfigSchema>>;
-export type WorkerConfig = z.infer<typeof workerConfigSchema>;
+export type WorkerConfig = z.infer<ReturnType<typeof workerConfigSchema>>;
 export type WebConfig = z.infer<typeof webConfigSchema>;
 
 /** Maps a process kind to the configuration shape it loads. */
@@ -134,7 +141,7 @@ export function buildConfigSchema<K extends ProcessKind>(
 
   const schema =
     kind === 'worker'
-      ? workerConfigSchema.extend(pinned)
+      ? workerConfigSchema(environment).extend(pinned)
       : kind === 'web'
         ? webConfigSchema.extend(pinned)
         : apiConfigSchema(environment).extend(pinned);

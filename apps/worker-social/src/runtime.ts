@@ -1,4 +1,4 @@
-import { loadConfigOrExit } from '@vyra/config';
+import { loadConfigOrExit, type WorkerConfig } from '@vyra/config';
 import { createLogger, newCorrelationId, withCorrelation } from '@vyra/observability';
 
 /**
@@ -43,6 +43,13 @@ export interface LivenessSignal {
 }
 
 export interface WorkerHandle {
+  /**
+   * The resolved configuration (P9) — exposed so `main.ts` can wire a real
+   * consume loop (database URL, queue names) without a second
+   * `loadConfigOrExit` call. Unused by `worker-media`/`worker-social` today;
+   * present on all three so `runtime.ts` stays byte-identical across them.
+   */
+  readonly config: WorkerConfig;
   readonly liveness: () => LivenessSignal;
   /** Resolves once the drain completes. Exposed for tests; SIGTERM calls it. */
   readonly shutdown: (signal: string) => Promise<number>;
@@ -164,6 +171,7 @@ export function startWorker(options: StartWorkerOptions): WorkerHandle {
   });
 
   return {
+    config,
     liveness,
     shutdown,
     beginWork,

@@ -5,6 +5,7 @@ export {
   findSourceById,
   listSourcesByTenant,
   recordContentHash,
+  registerAndEnqueueSource,
   registerSource,
   sumActiveDeclaredBytes,
   supersedeSource,
