@@ -1,0 +1,11 @@
+{
+  "knowledge-ingest": { "consumers": ["worker-ai"], "p99HandlerSeconds": 60, "maxReceiveCount": 5 },
+  "content-generate": { "consumers": ["worker-ai"], "p99HandlerSeconds": 120, "maxReceiveCount": 5 },
+  "voice-synthesize": { "consumers": ["worker-media"], "p99HandlerSeconds": 180, "maxReceiveCount": 5 },
+  "video-render": { "consumers": ["worker-media"], "p99HandlerSeconds": 600, "maxReceiveCount": 5 },
+  "media-ingest": { "consumers": ["worker-media"], "p99HandlerSeconds": 120, "maxReceiveCount": 5 },
+  "publish": { "consumers": ["worker-social"], "p99HandlerSeconds": 60, "maxReceiveCount": 5 },
+  "metrics-collect": { "consumers": ["worker-social"], "p99HandlerSeconds": 30, "maxReceiveCount": 5 },
+  "webhook-process": { "consumers": ["worker-media", "worker-social"], "p99HandlerSeconds": 30, "maxReceiveCount": 5 },
+  "notification-send": { "consumers": ["worker-social"], "p99HandlerSeconds": 30, "maxReceiveCount": 5 }
+}
