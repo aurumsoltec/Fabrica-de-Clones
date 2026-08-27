@@ -49,4 +49,72 @@ export {
   type Ff01Violation,
 } from './fitness/ff-01';
 
+export {
+  APPEND_ONLY_TABLES,
+  checkFf11,
+  type Ff11Violation,
+} from './fitness/ff-11';
+
+export {
+  foldUsageBalance,
+  type FoldableLedgerEntry,
+  type LedgerEntryDirection,
+  type LedgerEntryType,
+  type UsageBalanceInput,
+} from './usage/ledger';
+
+export {
+  getUsageBalance,
+  type UsageBalance,
+} from './usage/balance';
+
+export {
+  UsageCommitIsFinalError,
+  adjustUsage,
+  commitUsage,
+  releaseUsage,
+  reserveUsage,
+  type AdjustUsageInput,
+  type AdjustUsageResult,
+  type CommitUsageInput,
+  type CommitUsageResult,
+  type ReleaseUsageInput,
+  type ReleaseUsageResult,
+  type ReserveUsageInput,
+  type ReserveUsageResult,
+  type UsageLedgerEntryRow,
+  type UsageReservationRow,
+} from './usage/operations';
+
+export {
+  recordPlatformProviderCost,
+  recordProviderCost,
+  recordTenantProviderCost,
+  type KnownProviderCostInput,
+  type ProviderCostEntryRow,
+  type RecordProviderCostInput,
+  type RecordProviderCostResult,
+  type UnknownProviderCostInput,
+} from './provider-cost/operations';
+
+export {
+  createSubscription,
+  deriveEntitlement,
+  getActiveBillingCycle,
+  getEntitlement,
+  getPlanByCode,
+  getSubscription,
+  isSubscriptionActiveState,
+  listPlans,
+  openBillingCycle,
+  recordPaymentStatus,
+  type BillingCycleRow,
+  type CreateSubscriptionInput,
+  type EntitlementRow,
+  type OpenBillingCycleInput,
+  type PlanRow,
+  type RecordPaymentStatusInput,
+  type SubscriptionRow,
+} from './subscription/operations';
+
 export * as schema from './schema';
