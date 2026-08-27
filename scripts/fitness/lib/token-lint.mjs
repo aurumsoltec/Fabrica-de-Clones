@@ -23,6 +23,8 @@ export const TOKEN_SOURCE_PATHS = [
   // Control heights and font sizes are deliberately not spacing values.
   'packages/ui/src/tokens/scales.ts',
   'packages/ui/src/tokens/contrast.ts',
+  // The string layer is where user-visible text is *supposed* to live.
+  'packages/ui/src/i18n/strings.ts',
   'packages/ui/styles/tokens.css',
 ];
 
@@ -250,6 +252,27 @@ export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
           });
         }
       });
+
+      // ── P18.03 AC-4 — user-visible strings come from the string layer ──
+      // A JSX text node with real words is a literal that should be a key.
+      // Attribute values are excluded: aria-label in a primitive is supplied by
+      // the caller, and class names are not user-visible.
+      if (/\.tsx$/.test(rel) && !rel.includes('/i18n/')) {
+        for (const m of code.matchAll(/>\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{3,})\s*</g)) {
+          const text = m[1].trim();
+          // Single capitalised identifiers are usually JSX expressions or
+          // component names caught by the surrounding braces, not copy.
+          if (!/\s/.test(text)) continue;
+          const lineNo = code.slice(0, m.index).split('\n').length;
+          violations.push({
+            rule: 'literal-user-string',
+            file: rel,
+            line: lineNo,
+            value: text.slice(0, 40),
+            message: `${rel}:${lineNo} renders the literal "${text.slice(0, 40)}" — user-visible strings come from the i18n layer (§6.4)`,
+          });
+        }
+      }
 
       // AC-5 — the accent budget: at most one accent-solid fill per subtree.
       const accentFills = [...code.matchAll(/accent-solid/g)];

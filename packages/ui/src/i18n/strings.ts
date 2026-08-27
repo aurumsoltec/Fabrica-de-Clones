@@ -1,0 +1,103 @@
+/**
+ * The string layer — §6.4, §14 (P18.03 AC-4).
+ *
+ * Every user-visible string lives here under a locale key. A literal in a
+ * component fails the string-source lint, which is what keeps a second locale
+ * cheap: adding one is a data change, not a sweep through JSX.
+ *
+ * pt-BR is authored (`ASM-P18-03`). `en` exists from day one so the layer is
+ * genuinely multi-locale rather than nominally so — a single-locale "i18n
+ * layer" always turns out to have hard-coded assumptions.
+ */
+
+export const LOCALES = ['pt-BR', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = 'pt-BR';
+
+/**
+ * Keys are dotted and namespaced by surface, so an unused string is findable
+ * and a missing one is obvious.
+ */
+export const STRINGS = {
+  'pt-BR': {
+    'common.loading': 'Carregando…',
+    'common.empty': 'Nada por aqui ainda',
+    'common.error': 'Algo deu errado',
+    'common.retry': 'Tentar novamente',
+    'common.denied': 'Você não tem acesso a este conteúdo',
+    'common.cancel': 'Cancelar',
+    'common.confirm': 'Confirmar',
+    'common.save': 'Salvar',
+    'common.close': 'Fechar',
+    'common.required': 'Obrigatório',
+    'common.optional': 'Opcional',
+    'table.empty': 'Nenhum resultado',
+    'table.loadMore': 'Carregar mais',
+    'table.previous': 'Anterior',
+    'table.next': 'Próxima',
+    'form.invalid': 'Verifique os campos destacados',
+    'time.now': 'agora',
+    'time.minutesAgo': 'há {count} min',
+    'time.hoursAgo': 'há {count} h',
+    'time.daysAgo': 'há {count} d',
+  },
+  en: {
+    'common.loading': 'Loading…',
+    'common.empty': 'Nothing here yet',
+    'common.error': 'Something went wrong',
+    'common.retry': 'Try again',
+    'common.denied': 'You do not have access to this content',
+    'common.cancel': 'Cancel',
+    'common.confirm': 'Confirm',
+    'common.save': 'Save',
+    'common.close': 'Close',
+    'common.required': 'Required',
+    'common.optional': 'Optional',
+    'table.empty': 'No results',
+    'table.loadMore': 'Load more',
+    'table.previous': 'Previous',
+    'table.next': 'Next',
+    'form.invalid': 'Check the highlighted fields',
+    'time.now': 'now',
+    'time.minutesAgo': '{count} min ago',
+    'time.hoursAgo': '{count} h ago',
+    'time.daysAgo': '{count} d ago',
+  },
+} as const;
+
+export type StringKey = keyof (typeof STRINGS)['pt-BR'];
+
+/** Every key must exist in every locale; the test asserts it. */
+export function translate(
+  key: StringKey,
+  locale: Locale = DEFAULT_LOCALE,
+  vars: Record<string, string | number> = {},
+): string {
+  const table = STRINGS[locale] as Record<string, string>;
+  const template = table[key];
+  if (template === undefined) {
+    throw new Error(`missing string "${key}" for locale "${locale}"`);
+  }
+  return template.replace(/\{(\w+)\}/g, (_m, name: string) => String(vars[name] ?? `{${name}}`));
+}
+
+/**
+ * §14.5 — every label region declares a truncation strategy.
+ *
+ * pt-BR runs longer than en; a layout that only ever saw English text breaks
+ * the first time it is translated, so the strategy is declared per region
+ * rather than discovered in production.
+ */
+export const TRUNCATION_STRATEGIES = ['ellipsis', 'wrap', 'two-line-clamp', 'scroll'] as const;
+export type TruncationStrategy = (typeof TRUNCATION_STRATEGIES)[number];
+
+/** Growth headroom the length-stress test applies (AC-5). */
+export const LENGTH_STRESS_RATIO = 1.3;
+
+/** Produce a string 30% longer, preserving word shape, for the stress test. */
+export function stressString(value: string, ratio = LENGTH_STRESS_RATIO): string {
+  const target = Math.ceil(value.length * ratio);
+  let out = value;
+  while (out.length < target) out += out.length % 2 === 0 ? 'a' : 'o';
+  return out;
+}

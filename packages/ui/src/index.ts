@@ -15,3 +15,4 @@ export * from './icons/semantic';
 export * from './primitives/surface';
 export * from './primitives/controls';
 export * from './primitives/combobox';
+export * from './i18n/strings';

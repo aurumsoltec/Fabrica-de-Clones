@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { fontVariables } from './fonts';
 
 /**
  * Root layout — apps/web, architecture.md §2.1 (Next.js App Router, ADR-0003).
@@ -15,7 +16,9 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR">
+    // §6.4 / OQ-PX-01 — pt-BR is authored; the string layer supports a second
+    // locale from day one, so `lang` comes from the resolved locale later.
+    <html lang="pt-BR" className={fontVariables} data-theme="dark">
       <body>{children}</body>
     </html>
   );
