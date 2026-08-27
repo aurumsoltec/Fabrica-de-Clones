@@ -62,7 +62,7 @@ export class WorkflowEngine {
         .update(JSON.stringify({ id: declaration.id, item: params.contentItemId, input: params.input }))
         .digest('hex');
 
-      return withIdempotencyKey(
+      const outcome = await withIdempotencyKey(
         tx,
         { key, actorId, route: declaration.id, requestHash },
         async (): Promise<ContentItemRow> => {
@@ -102,6 +102,16 @@ export class WorkflowEngine {
           return result.item;
         },
       );
+
+      // On a replayed trigger, `outcome` is `withIdempotencyKey`'s cached
+      // `response_snapshot` — round-tripped through jsonb, so `Date` fields
+      // (updatedAt, stateEnteredAt, createdAt) arrive as plain ISO strings,
+      // not `Date` instances. A fresh read of the same row gives every
+      // caller (this method's own return type, controllers calling
+      // `.toISOString()`, tests calling `.getTime()`) a real `ContentItemRow`
+      // either way, at the cost of one extra SELECT only on the replay path.
+      const fresh = await repos.items.findById(params.tenantId, outcome.id);
+      return fresh ?? outcome;
     });
   }
 }

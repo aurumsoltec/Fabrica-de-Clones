@@ -277,20 +277,15 @@ function buildT07(maxScriptRevisions: number): TransitionDeclaration<T07Input> {
     from: ['REVISION_REQUESTED'],
     to: 'SCRIPTING',
     actor: (actor) => actor.kind === 'system',
-    precondition: async (ctx) => {
-      const revisions = await ctx.repos.generation.countScriptVersions(ctx.tx.tenantId, ctx.item!.id);
-      if (revisions >= maxScriptRevisions) {
-        return fail(CONFLICT, `revision count ${revisions} has reached maxScriptRevisions (${maxScriptRevisions})`);
-      }
-      return ok();
-    },
+    // AC-4 / EX-P8-04a: "T07 is triggered, THEN the item moves to BLOCKED
+    // rather than SCRIPTING" — a *successful* transition to a different
+    // destination, not a rejection. The revision-limit check therefore lives
+    // in the effect's own branch, never in the precondition.
+    precondition: async () => ok(),
     effect: async (ctx) => {
       const revisions = await ctx.repos.generation.countScriptVersions(ctx.tx.tenantId, ctx.item!.id);
 
-      // AC-4 — blocks rather than looping once the limit is exceeded. The
-      // precondition already denies a *new* T07 trigger past the limit; this
-      // is the defence-in-depth branch for a race between the check above
-      // and this effect (two concurrent T07s past the threshold together).
+      // AC-4 — blocks rather than looping once the limit is exceeded.
       if (revisions >= maxScriptRevisions) {
         const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, {
           state: 'BLOCKED',
