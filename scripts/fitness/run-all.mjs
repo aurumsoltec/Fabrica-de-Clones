@@ -102,6 +102,12 @@ const CHECKS = [
     story: 'P6.08',
     command: [process.execPath, [join(HERE, 'ff-07-ledger-authority.mjs')]],
   },
+  {
+    id: 'FF-06',
+    title: 'content_item.state changes only via the workflow engine',
+    story: 'P8.11',
+    command: [process.execPath, [join(HERE, 'ff-06-content-item-write-authority.mjs')]],
+  },
 ];
 
 const results = [];

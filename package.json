@@ -23,6 +23,7 @@
     "build": "pnpm -r build",
     "fitness": "node scripts/fitness/run-all.mjs",
     "ff:04": "node scripts/fitness/ff-04-dependency-graph.mjs",
+    "ff:06": "node scripts/fitness/ff-06-content-item-write-authority.mjs",
     "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages",
     "pipeline": "node scripts/ci/run-pipeline.mjs",
     "ff:19": "node scripts/fitness/ff-19-no-committed-secret.mjs",
