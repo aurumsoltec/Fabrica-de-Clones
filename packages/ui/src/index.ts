@@ -13,3 +13,5 @@ export { vyraTailwindPreset } from './tokens/tailwind-preset';
 export * from './icons/icon';
 export * from './icons/semantic';
 export * from './primitives/surface';
+export * from './primitives/controls';
+export * from './primitives/combobox';
