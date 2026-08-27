@@ -18,7 +18,7 @@ import { mapContentError } from './error-mapping';
  * not a bare insert — `workflows-state-machines.md` T01: "create
  * ContentRequest + ContentItem").
  */
-@Controller(API_BASE_PATH)
+@Controller(`${API_BASE_PATH}`)
 export class ContentController {
   constructor(@Inject(ContentService) private readonly content: ContentService) {}
 

@@ -319,6 +319,49 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/digital-twin/status':
       return request(t.server).get('/api/v1/digital-twin/status').set(cookie);
 
+    // ── P8 — content requests/items, workflow transitions ──────────────────
+    case 'GET /api/v1/content-requests':
+      return request(t.server).get('/api/v1/content-requests').set(cookie);
+
+    case 'GET /api/v1/content-requests/:id':
+      return request(t.server).get(`/api/v1/content-requests/${randomUUID()}`).set(cookie);
+
+    case 'GET /api/v1/content-items':
+      return request(t.server).get('/api/v1/content-items').set(cookie);
+
+    case 'GET /api/v1/content-items/:id':
+      return request(t.server).get(`/api/v1/content-items/${randomUUID()}`).set(cookie);
+
+    case 'POST /api/v1/content-requests':
+      return request(t.server)
+        .post('/api/v1/content-requests')
+        .set(cookie)
+        .set(csrf)
+        .send({ objective: 'Matrix test objective', channel: 'instagram' });
+
+    case 'POST /api/v1/content-items/:id/script/approve':
+      return request(t.server).post(`/api/v1/content-items/${randomUUID()}/script/approve`).set(cookie).set(csrf);
+
+    case 'POST /api/v1/content-items/:id/script/reject':
+      return request(t.server)
+        .post(`/api/v1/content-items/${randomUUID()}/script/reject`)
+        .set(cookie)
+        .set(csrf)
+        .send({ reason: 'matrix test' });
+
+    case 'POST /api/v1/content-items/:id/video/approve':
+      return request(t.server).post(`/api/v1/content-items/${randomUUID()}/video/approve`).set(cookie).set(csrf);
+
+    case 'POST /api/v1/content-items/:id/video/reject':
+      return request(t.server)
+        .post(`/api/v1/content-items/${randomUUID()}/video/reject`)
+        .set(cookie)
+        .set(csrf)
+        .send({ reason: 'matrix test' });
+
+    case 'POST /api/v1/content-items/:id/cancel':
+      return request(t.server).post(`/api/v1/content-items/${randomUUID()}/cancel`).set(cookie).set(csrf);
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -370,6 +413,18 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   // denies here, including portal_user. governance/consent-revoke.
   // integration.test.ts covers the positive case with a real identity owner.
   'POST /api/v1/consents/:id/revoke': allFor('deny'),
+
+  // ── P8 — content requests/items, workflow transitions ──────────────────
+  'GET /api/v1/content-requests': onlyFor(['portal_user']),
+  'GET /api/v1/content-requests/:id': onlyFor(['portal_user']),
+  'GET /api/v1/content-items': onlyFor(['portal_user']),
+  'GET /api/v1/content-items/:id': onlyFor(['portal_user']),
+  'POST /api/v1/content-requests': onlyFor(['portal_user', 'CONTENT_STRATEGIST']),
+  'POST /api/v1/content-items/:id/script/approve': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/script/reject': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/video/approve': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/video/reject': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/cancel': onlyFor(['portal_user', 'OPERATIONS_MANAGER']),
 };
 
 interface ManifestRoute {

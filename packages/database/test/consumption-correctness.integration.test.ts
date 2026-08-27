@@ -80,6 +80,61 @@ afterAll(async () => {
 
 const MIN_BILLABLE = 60;
 
+/**
+ * P8's migration (0020) closes two forward references this suite has relied
+ * on since P6: `usage_reservation.content_item_id` now has a real FK to
+ * `content_item`, and `usage_ledger_entry.generation_attempt_id` a real FK
+ * to `generation_attempt`. A bare `randomUUID()` no longer satisfies either.
+ */
+async function seedContentItem(client: Client, tenantId: string): Promise<string> {
+  const userId = randomUUID();
+  await client.query(
+    `INSERT INTO "user" (id, email, password_hash) VALUES ($1, $2, 'x')`,
+    [userId, `consumption-${userId}@fixture.test`],
+  );
+  const requestId = randomUUID();
+  await client.query(
+    `INSERT INTO content_request (id, tenant_id, objective, channel, requested_by)
+     VALUES ($1, $2, 'consumption-correctness fixture', 'instagram', $3)`,
+    [requestId, tenantId, userId],
+  );
+  const itemId = randomUUID();
+  await client.query(
+    `INSERT INTO content_item (id, tenant_id, request_id) VALUES ($1, $2, $3)`,
+    [itemId, tenantId, requestId],
+  );
+  return itemId;
+}
+
+async function seedGenerationAttempt(
+  client: Client,
+  tenantId: string,
+  contentItemId: string,
+  attemptNumber: number,
+): Promise<string> {
+  const id = randomUUID();
+  await client.query(
+    `INSERT INTO generation_attempt (id, tenant_id, content_item_id, attempt_number, kind, idempotency_key)
+     VALUES ($1, $2, $3, $4, 'video', $5)`,
+    [id, tenantId, contentItemId, attemptNumber, `consumption-${id}`],
+  );
+  return id;
+}
+
+/** Sequential, not `Promise.all` — `admin` is a single `pg.Client`, not a pool. */
+async function seedGenerationAttempts(
+  client: Client,
+  tenantId: string,
+  contentItemId: string,
+  count: number,
+): Promise<string[]> {
+  const ids: string[] = [];
+  for (let n = 1; n <= count; n += 1) {
+    ids.push(await seedGenerationAttempt(client, tenantId, contentItemId, n));
+  }
+  return ids;
+}
+
 async function commitCountForAttempt(attemptId: string): Promise<number> {
   const r = await admin.query<{ c: string }>(
     `SELECT count(*)::text AS c FROM usage_ledger_entry
@@ -115,8 +170,8 @@ async function commitCountForContentItem(contentItemId: string): Promise<number>
 
 describe('CASE 1 / AC-1 / EX-P6-01 — three successful generation attempts produce exactly three commits', () => {
   it('regenerating twice after two "rejections" still bills all three completed renders', async () => {
-    const contentItemId = randomUUID();
-    const attempts = [randomUUID(), randomUUID(), randomUUID()];
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attempts = await seedGenerationAttempts(admin, TENANT_A, contentItemId, 3);
 
     for (const attemptId of attempts) {
       await withTenant(appDb, { tenantId: TENANT_A }, async (tx) => {
@@ -146,7 +201,7 @@ describe('CASE 1 / AC-1 / EX-P6-01 — three successful generation attempts prod
 
 describe('CASE 2 / AC-2 / EX-P6-02 — provider terminal failure with no completed generation', () => {
   it('produces zero commits and releases the reservation', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -177,8 +232,8 @@ describe('CASE 2 / AC-2 / EX-P6-02 — provider terminal failure with no complet
 
 describe('CASE 3 / AC-3 / EX-P6-03 — provider render completed, VYRA ingestion failed afterward', () => {
   it('the commit stands, zero releases occur beyond the reserve->commit settlement, and no reversal path exists', async () => {
-    const contentItemId = randomUUID();
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId, 1);
 
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
@@ -227,8 +282,8 @@ describe('CASE 3 / AC-3 / EX-P6-03 — provider render completed, VYRA ingestion
   });
 
   it('AC-4 — an operator ingestion retry still yields exactly one commit (ingestion has no path into the usage ledger)', async () => {
-    const contentItemId = randomUUID();
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId, 1);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -266,7 +321,8 @@ describe('CASE 3 / AC-3 / EX-P6-03 — provider render completed, VYRA ingestion
 describe('CASE 4 / EX-P6-04 — the same generation attempt committed twice: the second is rejected by the DB', () => {
   it('the unique index rejects a raw duplicate INSERT (proves the guarantee is not merely application-side)', async () => {
     const cycleId = fixture.cycleId;
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId, 1);
     await admin.query(
       `INSERT INTO usage_ledger_entry
          (id, tenant_id, cycle_id, entry_type, seconds, direction, generation_attempt_id, reason_code, created_by)
@@ -284,8 +340,8 @@ describe('CASE 4 / EX-P6-04 — the same generation attempt committed twice: the
   });
 
   it('AC-5 — a duplicate webhook delivering the same attempt twice through commitUsage still yields one commit', async () => {
-    const contentItemId = randomUUID();
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId, 1);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -329,8 +385,8 @@ describe('CASE 5 / EX-P6-05 — a mutable balance introduced as authority turns 
 
 describe('AC-6 — approving attempt three does not create a fourth commit', () => {
   it('after three completed attempts on one content item, "approval" (no ledger call) leaves the count at three', async () => {
-    const contentItemId = randomUUID();
-    const attempts = [randomUUID(), randomUUID(), randomUUID()];
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attempts = await seedGenerationAttempts(admin, TENANT_A, contentItemId, 3);
 
     for (const attemptId of attempts) {
       await withTenant(appDb, { tenantId: TENANT_A }, async (tx) => {
@@ -361,8 +417,8 @@ describe('AC-6 — approving attempt three does not create a fourth commit', () 
 
 describe('The balance reflects exactly what CASE 1-4 predict (cross-check against the fold)', () => {
   it('entitlement minus three commits minus zero held reservations', async () => {
-    const contentItemId = randomUUID();
-    const attempts = [randomUUID(), randomUUID(), randomUUID()];
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attempts = await seedGenerationAttempts(admin, TENANT_A, contentItemId, 3);
     const durationEach = 100;
 
     const before = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>

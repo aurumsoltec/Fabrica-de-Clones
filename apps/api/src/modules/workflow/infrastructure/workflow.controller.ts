@@ -36,7 +36,7 @@ import { mapWorkflowError } from './error-mapping';
  * item) are read-only and run outside the engine's own transaction — reading
  * `content_item` is unrestricted; only the `state` write is FF-06's target.
  */
-@Controller(API_BASE_PATH)
+@Controller(`${API_BASE_PATH}`)
 export class WorkflowController {
   constructor(
     @Inject(WorkflowEngine) private readonly engine: WorkflowEngine,

@@ -74,9 +74,49 @@ afterAll(async () => {
 
 const MIN_BILLABLE = 60;
 
+/**
+ * P8's migration (0020) closes the forward reference `usage_reservation`
+ * carried since P6: `content_item_id` now has a real FK to `content_item`.
+ * A bare `randomUUID()` no longer satisfies it, so every reservation in this
+ * suite needs an actual (if minimal) `content_item` row behind it.
+ */
+async function seedContentItem(client: Client, tenantId: string): Promise<string> {
+  const userId = randomUUID();
+  await client.query(
+    `INSERT INTO "user" (id, email, password_hash) VALUES ($1, $2, 'x')`,
+    [userId, `usage-ops-${userId}@fixture.test`],
+  );
+  const requestId = randomUUID();
+  await client.query(
+    `INSERT INTO content_request (id, tenant_id, objective, channel, requested_by)
+     VALUES ($1, $2, 'usage-ops fixture', 'instagram', $3)`,
+    [requestId, tenantId, userId],
+  );
+  const itemId = randomUUID();
+  await client.query(
+    `INSERT INTO content_item (id, tenant_id, request_id) VALUES ($1, $2, $3)`,
+    [itemId, tenantId, requestId],
+  );
+  return itemId;
+}
+
+/**
+ * Likewise, `usage_ledger_entry.generation_attempt_id` now has a real FK to
+ * `generation_attempt` — a `commitUsage` call needs an actual row behind it.
+ */
+async function seedGenerationAttempt(client: Client, tenantId: string, contentItemId: string): Promise<string> {
+  const id = randomUUID();
+  await client.query(
+    `INSERT INTO generation_attempt (id, tenant_id, content_item_id, attempt_number, kind, idempotency_key)
+     VALUES ($1, $2, $3, 1, 'video', $4)`,
+    [id, tenantId, contentItemId, `usage-ops-${id}`],
+  );
+  return id;
+}
+
 describe('P6.03 AC-1 — reserve, commit, release and adjustment exist as distinct operations', () => {
   it('reserve writes a held reservation and a reserve ledger entry', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId,
@@ -98,10 +138,11 @@ describe('P6.03 AC-1 — reserve, commit, release and adjustment exist as distin
   });
 
   it('reserve applies the minimum billable seconds floor', async () => {
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId,
-        contentItemId: randomUUID(),
+        contentItemId,
         estimatedDurationSeconds: 5,
         minimumBillableSeconds: MIN_BILLABLE,
         createdBy: 'system',
@@ -113,8 +154,8 @@ describe('P6.03 AC-1 — reserve, commit, release and adjustment exist as distin
 
 describe('P6.03 AC-2 / AC-3 — commit is final; release only frees a held reservation', () => {
   it('a full reserve -> commit cycle: reservation becomes committed, ledger shows release(settled)+commit', async () => {
-    const contentItemId = randomUUID();
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId);
 
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
@@ -153,8 +194,8 @@ describe('P6.03 AC-2 / AC-3 — commit is final; release only frees a held reser
   });
 
   it('AC-2 / EX-P6-04 — releasing an already-committed reservation throws UsageCommitIsFinalError (no reversal exists)', async () => {
-    const contentItemId = randomUUID();
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -180,7 +221,7 @@ describe('P6.03 AC-2 / AC-3 — commit is final; release only frees a held reser
   });
 
   it('AC-3 — release frees capacity when the provider produced no completed generation', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -204,7 +245,7 @@ describe('P6.03 AC-2 / AC-3 — commit is final; release only frees a held reser
   });
 
   it('releasing an already-released reservation is an idempotent no-op (usage-ledger.md §4)', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -238,8 +279,8 @@ describe('P6.03 AC-2 / AC-3 — commit is final; release only frees a held reser
 
 describe('P6.03 AC-4 / EX-P6-03 — an ingestion failure after a completed generation leaves the commit standing', () => {
   it('commit stands; no release exists for a committed reservation, ever', async () => {
-    const contentItemId = randomUUID();
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -281,7 +322,7 @@ describe('P6.03 AC-4 / EX-P6-03 — an ingestion failure after a completed gener
 
 describe('P6.03 AC-5 / P6.02 AC-4 — every operation is idempotent under its key', () => {
   it('reserve: two concurrent identical attempts yield one row; the loser observes the winner', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const [a, b] = await Promise.all([
       withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
         reserveUsage(tx, {
@@ -307,8 +348,8 @@ describe('P6.03 AC-5 / P6.02 AC-4 — every operation is idempotent under its ke
   });
 
   it('commit: calling it twice sequentially for the same attempt is a no-op the second time', async () => {
-    const contentItemId = randomUUID();
-    const attemptId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -342,17 +383,20 @@ describe('P6.03 AC-5 / P6.02 AC-4 — every operation is idempotent under its ke
   });
 
   it('EX-P6-04 / double-charge impossible — two CONCURRENT commits for the same attempt still yield exactly one commit row', async () => {
-    const attemptId = randomUUID();
+    // Sequential — `admin` is a single `pg.Client`, not a pool.
+    const contentItemId1 = await seedContentItem(admin, TENANT_A);
+    const contentItemId2 = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, contentItemId1);
     const [r1, r2] = await Promise.all([
       withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
         reserveUsage(tx, {
-          cycleId: fixture.cycleId, contentItemId: randomUUID(),
+          cycleId: fixture.cycleId, contentItemId: contentItemId1,
           estimatedDurationSeconds: 60, minimumBillableSeconds: MIN_BILLABLE, createdBy: 'system',
         }),
       ),
       withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
         reserveUsage(tx, {
-          cycleId: fixture.cycleId, contentItemId: randomUUID(),
+          cycleId: fixture.cycleId, contentItemId: contentItemId2,
           estimatedDurationSeconds: 60, minimumBillableSeconds: MIN_BILLABLE, createdBy: 'system',
         }),
       ),
@@ -387,7 +431,7 @@ describe('P6.03 AC-5 / P6.02 AC-4 — every operation is idempotent under its ke
   });
 
   it('release: calling it twice is idempotent (already proven above); confirms via balance stability', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
         cycleId: fixture.cycleId, contentItemId,
@@ -508,9 +552,10 @@ describe('Cross-tenant isolation for the operations layer', () => {
     await admin.query(`INSERT INTO tenant (id, name, slug) VALUES ($1,'B','op-b') ON CONFLICT DO NOTHING`, [
       TENANT_B,
     ]);
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const reserved = await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
       reserveUsage(tx, {
-        cycleId: fixture.cycleId, contentItemId: randomUUID(),
+        cycleId: fixture.cycleId, contentItemId,
         estimatedDurationSeconds: 60, minimumBillableSeconds: MIN_BILLABLE, createdBy: 'system',
       }),
     );
