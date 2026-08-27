@@ -26,3 +26,5 @@ export * from './overlays/overlay';
 export * from './feedback/feedback';
 export * from './forms/error-map';
 export * from './forms/form';
+export * from './states/states';
+export * from './table/table';
