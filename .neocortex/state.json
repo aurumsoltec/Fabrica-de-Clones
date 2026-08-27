@@ -309,7 +309,7 @@
         "P1"
       ],
       "total_stories": 16,
-      "completed_stories": 1
+      "completed_stories": 4
     },
     "P19": {
       "id": "P19",
@@ -675,7 +675,7 @@
       "completed_stories": 0
     }
   },
-  "last_updated": "2026-08-27T10:59:25.611466Z",
+  "last_updated": "2026-08-27T11:27:02.861344Z",
   "stories": {
     "P1.01": {
       "id": "P1.01",
@@ -1924,25 +1924,26 @@
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [],
       "files_to_modify": [],
-      "completed_at": "2026-08-26T20:52:39.959754Z"
+      "completed_at": "2026-08-27T11:27:02.861344Z"
     },
     "P18.02": {
       "id": "P18.02",
       "epic_id": "P18",
       "title": "Theme system: carbon canonical, light remap, contrast conformance",
-      "status": "draft",
+      "status": "blocked",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "blocked_reason": "ACR-003: §4.6 defines no light-theme values for status-*-text or accent-text, and light text-on-accent on lime-700 is 4.43:1 against the §5.5 4.5:1 minimum"
     },
     "P18.03": {
       "id": "P18.03",
       "epic_id": "P18",
       "title": "Typography system, self-hosted variable fonts and the string layer",
-      "status": "draft",
+      "status": "in_progress",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -1954,7 +1955,7 @@
       "id": "P18.04",
       "epic_id": "P18",
       "title": "Spacing, grid, breakpoint and density system",
-      "status": "draft",
+      "status": "in_progress",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -1966,7 +1967,7 @@
       "id": "P18.05",
       "epic_id": "P18",
       "title": "Radius, border and elevation primitives",
-      "status": "draft",
+      "status": "in_progress",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -1978,7 +1979,7 @@
       "id": "P18.06",
       "epic_id": "P18",
       "title": "Motion system and the reduced-motion contract",
-      "status": "draft",
+      "status": "in_progress",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -1990,19 +1991,20 @@
       "id": "P18.07",
       "epic_id": "P18",
       "title": "Iconography layer over Lucide with semantic wrappers",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T11:27:02.861344Z"
     },
     "P18.08": {
       "id": "P18.08",
       "epic_id": "P18",
       "title": "Core control primitives",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -2010,7 +2012,8 @@
         "P18.05",
         "P18.06"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T11:27:02.861344Z"
     },
     "P18.09": {
       "id": "P18.09",
@@ -2028,13 +2031,14 @@
       "id": "P18.10",
       "epic_id": "P18",
       "title": "Surface primitives and the card-nesting rule",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.05"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T11:27:02.861344Z"
     },
     "P18.11": {
       "id": "P18.11",
