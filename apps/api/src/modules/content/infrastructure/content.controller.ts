@@ -1,0 +1,111 @@
+import { Controller, Get, Inject, Param } from '@nestjs/common';
+import {
+  API_BASE_PATH,
+  contentItemSchema,
+  contentRequestSchema,
+  cursorPaginationQuerySchema,
+} from '@vyra/contracts';
+import { authenticatedRoute } from '@vyra/security';
+import { ContractQuery } from '../../../common/pipes/contract';
+import { Guard } from '../../../common/guards/route-guard.decorator';
+import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
+import { ContentService } from '../application/content.service';
+import { mapContentError } from './error-mapping';
+
+/**
+ * `api-contracts.md` §3.1/§3.2 — read routes only. `POST /content-requests`
+ * is T01, wired through `workflow`'s controller (creation is a transition,
+ * not a bare insert — `workflows-state-machines.md` T01: "create
+ * ContentRequest + ContentItem").
+ */
+@Controller(API_BASE_PATH)
+export class ContentController {
+  constructor(@Inject(ContentService) private readonly content: ContentService) {}
+
+  @Get('content-requests')
+  @Guard(authenticatedRoute(['portal_user']))
+  async listRequests(
+    @CurrentActor() actor: CurrentActorType,
+    @ContractQuery(cursorPaginationQuerySchema) query: { cursor?: string; limit: number },
+  ) {
+    const page = await this.content.listRequests(actor.tenantId!, {
+      cursor: query.cursor ?? null,
+      limit: query.limit,
+    });
+    return {
+      data: page.items.map((r) => contentRequestSchema.parse(toRequestView(r))),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  @Get('content-requests/:id')
+  @Guard(authenticatedRoute(['portal_user']))
+  async getRequest(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
+    try {
+      const record = await this.content.getRequest(actor.tenantId!, id);
+      return contentRequestSchema.parse(toRequestView(record));
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  @Get('content-items')
+  @Guard(authenticatedRoute(['portal_user']))
+  async listItems(
+    @CurrentActor() actor: CurrentActorType,
+    @ContractQuery(cursorPaginationQuerySchema) query: { cursor?: string; limit: number },
+  ) {
+    const page = await this.content.listItems(actor.tenantId!, {
+      cursor: query.cursor ?? null,
+      limit: query.limit,
+    });
+    return {
+      data: page.items.map((i) => contentItemSchema.parse(toItemView(i))),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  @Get('content-items/:id')
+  @Guard(authenticatedRoute(['portal_user']))
+  async getItem(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
+    try {
+      const record = await this.content.getItem(actor.tenantId!, id);
+      return contentItemSchema.parse(toItemView(record));
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+}
+
+function toRequestView(r: Awaited<ReturnType<ContentService['getRequest']>>) {
+  return {
+    id: r.id,
+    objective: r.objective,
+    channel: r.channel,
+    subject: r.subject,
+    campaignId: r.campaignId,
+    references: r.references,
+    guidance: r.guidance,
+    format: r.format,
+    priority: r.priority,
+    desiredDate: r.desiredDate,
+    requestedBy: r.requestedBy,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+function toItemView(i: Awaited<ReturnType<ContentService['getItem']>>) {
+  return {
+    id: i.id,
+    requestId: i.requestId,
+    state: i.state,
+    currentScriptId: i.currentScriptId,
+    currentRenderJobId: i.currentRenderJobId,
+    mediaAssetId: i.mediaAssetId,
+    campaignId: i.campaignId,
+    blockedReasonCode: i.blockedReasonCode,
+    stateEnteredAt: i.stateEnteredAt.toISOString(),
+    createdAt: i.createdAt.toISOString(),
+    updatedAt: i.updatedAt.toISOString(),
+  };
+}

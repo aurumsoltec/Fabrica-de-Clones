@@ -1,0 +1,4 @@
+{
+  "name": "workflow",
+  "allowedDependencies": ["governance", "digital-twin", "voice-identity"]
+}

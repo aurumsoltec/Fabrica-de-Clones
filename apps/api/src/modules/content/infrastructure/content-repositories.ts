@@ -1,0 +1,219 @@
+import type { ContentItemBlockedReason, ContentItemState } from '@vyra/contracts';
+import type { PoolClient } from '@vyra/database';
+import type {
+  ContentItemReadRepository,
+  ContentItemRecord,
+  ContentRequestRecord,
+  ContentRequestRepository,
+  GenerationAttemptSummary,
+  Page,
+  ScriptSummary,
+} from '../domain/ports';
+
+/**
+ * `api-contracts.md` §1 — cursor pagination, forward-only, opaque to the
+ * client. The cursor encodes the last row's `(created_at, id)` — the same
+ * pair the `ORDER BY` uses — so paging is stable under concurrent inserts
+ * (ADR-0032 rejects OFFSET for exactly this reason).
+ */
+function encodeCursor(createdAt: Date, id: string): string {
+  return Buffer.from(`${createdAt.toISOString()}|${id}`, 'utf8').toString('base64url');
+}
+
+function decodeCursor(cursor: string): { createdAt: string; id: string } {
+  const [createdAt, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+  if (!createdAt || !id) throw new Error(`malformed cursor: "${cursor}"`);
+  return { createdAt, id };
+}
+
+interface RequestRow {
+  id: string;
+  tenant_id: string;
+  objective: string;
+  subject: string | null;
+  channel: string;
+  campaign_id: string | null;
+  references: string[];
+  guidance: string | null;
+  format: string | null;
+  priority: string | null;
+  desired_date: string | null;
+  requested_by: string;
+  created_at: Date;
+}
+
+const toRequestRecord = (r: RequestRow): ContentRequestRecord => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  objective: r.objective,
+  subject: r.subject,
+  channel: r.channel,
+  campaignId: r.campaign_id,
+  references: r.references,
+  guidance: r.guidance,
+  format: r.format,
+  priority: r.priority,
+  desiredDate: r.desired_date,
+  requestedBy: r.requested_by,
+  createdAt: r.created_at,
+});
+
+export class PgContentRequestRepository implements ContentRequestRepository {
+  constructor(private readonly client: PoolClient) {}
+
+  async findById(tenantId: string, id: string): Promise<ContentRequestRecord | null> {
+    const result = await this.client.query<RequestRow>(
+      'SELECT * FROM content_request WHERE tenant_id = $1 AND id = $2',
+      [tenantId, id],
+    );
+    return result.rows[0] ? toRequestRecord(result.rows[0]) : null;
+  }
+
+  async list(
+    tenantId: string,
+    params: { cursor: string | null; limit: number },
+  ): Promise<Page<ContentRequestRecord>> {
+    const conditions = ['tenant_id = $1'];
+    const values: unknown[] = [tenantId];
+    if (params.cursor) {
+      const { createdAt, id } = decodeCursor(params.cursor);
+      values.push(createdAt, id);
+      conditions.push(`(created_at, id) < ($${values.length - 1}, $${values.length})`);
+    }
+    values.push(params.limit + 1);
+
+    const result = await this.client.query<RequestRow>(
+      `SELECT * FROM content_request WHERE ${conditions.join(' AND ')}
+       ORDER BY created_at DESC, id DESC LIMIT $${values.length}`,
+      values,
+    );
+    const rows = result.rows.slice(0, params.limit).map(toRequestRecord);
+    const hasMore = result.rows.length > params.limit;
+    const last = rows[rows.length - 1];
+    return { items: rows, nextCursor: hasMore && last ? encodeCursor(last.createdAt, last.id) : null };
+  }
+}
+
+interface ItemRow {
+  id: string;
+  tenant_id: string;
+  request_id: string;
+  state: ContentItemState;
+  current_script_id: string | null;
+  current_render_job_id: string | null;
+  media_asset_id: string | null;
+  campaign_id: string | null;
+  blocked_reason_code: ContentItemBlockedReason | null;
+  state_entered_at: Date;
+  created_at: Date;
+  updated_at: Date;
+}
+
+const toItemRecord = (r: ItemRow): ContentItemRecord => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  requestId: r.request_id,
+  state: r.state,
+  currentScriptId: r.current_script_id,
+  currentRenderJobId: r.current_render_job_id,
+  mediaAssetId: r.media_asset_id,
+  campaignId: r.campaign_id,
+  blockedReasonCode: r.blocked_reason_code,
+  stateEnteredAt: r.state_entered_at,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+export class PgContentItemReadRepository implements ContentItemReadRepository {
+  constructor(private readonly client: PoolClient) {}
+
+  async findById(tenantId: string, id: string): Promise<ContentItemRecord | null> {
+    const result = await this.client.query<ItemRow>(
+      'SELECT * FROM content_item WHERE tenant_id = $1 AND id = $2',
+      [tenantId, id],
+    );
+    return result.rows[0] ? toItemRecord(result.rows[0]) : null;
+  }
+
+  async list(
+    tenantId: string,
+    params: { cursor: string | null; limit: number; state?: ContentItemState; campaignId?: string },
+  ): Promise<Page<ContentItemRecord>> {
+    const conditions = ['tenant_id = $1'];
+    const values: unknown[] = [tenantId];
+    if (params.state) {
+      values.push(params.state);
+      conditions.push(`state = $${values.length}`);
+    }
+    if (params.campaignId) {
+      values.push(params.campaignId);
+      conditions.push(`campaign_id = $${values.length}`);
+    }
+    if (params.cursor) {
+      const { createdAt, id } = decodeCursor(params.cursor);
+      values.push(createdAt, id);
+      conditions.push(`(created_at, id) < ($${values.length - 1}, $${values.length})`);
+    }
+    values.push(params.limit + 1);
+
+    const result = await this.client.query<ItemRow>(
+      `SELECT * FROM content_item WHERE ${conditions.join(' AND ')}
+       ORDER BY created_at DESC, id DESC LIMIT $${values.length}`,
+      values,
+    );
+    const rows = result.rows.slice(0, params.limit).map(toItemRecord);
+    const hasMore = result.rows.length > params.limit;
+    const last = rows[rows.length - 1];
+    return { items: rows, nextCursor: hasMore && last ? encodeCursor(last.createdAt, last.id) : null };
+  }
+
+  async listScriptVersions(tenantId: string, contentItemId: string): Promise<ScriptSummary[]> {
+    const result = await this.client.query<{
+      id: string;
+      content_item_id: string;
+      version_number: number;
+      status: 'current' | 'superseded' | 'rejected';
+      word_count: number;
+      estimated_duration_seconds: number;
+      created_at: Date;
+    }>(
+      `SELECT id, content_item_id, version_number, status, word_count, estimated_duration_seconds, created_at
+       FROM script WHERE tenant_id = $1 AND content_item_id = $2 ORDER BY version_number ASC`,
+      [tenantId, contentItemId],
+    );
+    return result.rows.map((r) => ({
+      id: r.id,
+      contentItemId: r.content_item_id,
+      versionNumber: r.version_number,
+      status: r.status,
+      wordCount: r.word_count,
+      estimatedDurationSeconds: r.estimated_duration_seconds,
+      createdAt: r.created_at,
+    }));
+  }
+
+  async listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]> {
+    const result = await this.client.query<{
+      id: string;
+      content_item_id: string;
+      attempt_number: number;
+      kind: 'voice' | 'video';
+      status: 'pending' | 'submitted' | 'completed' | 'failed';
+      started_at: Date;
+      completed_at: Date | null;
+    }>(
+      `SELECT id, content_item_id, attempt_number, kind, status, started_at, completed_at
+       FROM generation_attempt WHERE tenant_id = $1 AND content_item_id = $2 ORDER BY attempt_number ASC`,
+      [tenantId, contentItemId],
+    );
+    return result.rows.map((r) => ({
+      id: r.id,
+      contentItemId: r.content_item_id,
+      attemptNumber: r.attempt_number,
+      kind: r.kind,
+      status: r.status,
+      startedAt: r.started_at,
+      completedAt: r.completed_at,
+    }));
+  }
+}
