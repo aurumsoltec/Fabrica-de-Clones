@@ -15,6 +15,11 @@ export {
 } from './identity';
 
 export {
+  consent,
+  consentPropagationState,
+  identityOwner,
   identityOwnerGrant,
+  type Consent,
+  type IdentityOwner,
   type IdentityOwnerGrant,
 } from './governance';
