@@ -22,6 +22,7 @@
   --vyra-lime-500: #9BD41C;
   --vyra-lime-600: #7FAF14;
   --vyra-lime-700: #5F830F;
+  --vyra-lime-800: #557510;
   --vyra-lime-900: #2E400B;
   --vyra-violet-300: #C6B8FD;
   --vyra-violet-400: #A78BFA;
@@ -52,6 +53,11 @@
   --vyra-light-text-secondary: #4B5359;
   --vyra-light-text-tertiary: #6B747A;
   --vyra-light-text-on-accent: #FFFFFF;
+  --vyra-light-status-success-text: #197E53;
+  --vyra-light-status-warning-text: #976508;
+  --vyra-light-status-danger-text: #E00300;
+  --vyra-light-status-info-text: #006DD7;
+  --vyra-light-status-neutral-text: #647179;
 
   /* ── Semantic tokens — roles. The component-facing contract. ── */
   --vyra-bg-base: var(--vyra-carbon-900);
@@ -118,8 +124,16 @@
   --vyra-text-primary: var(--vyra-light-text-primary);
   --vyra-text-secondary: var(--vyra-light-text-secondary);
   --vyra-text-tertiary: var(--vyra-light-text-tertiary);
-  --vyra-accent-solid: var(--vyra-lime-700);
+  --vyra-accent-solid: var(--vyra-lime-800);
   --vyra-text-on-accent: var(--vyra-light-text-on-accent);
+  --vyra-accent-text: var(--vyra-lime-800);
+  --vyra-status-success-text: var(--vyra-light-status-success-text);
+  --vyra-status-warning-text: var(--vyra-light-status-warning-text);
+  --vyra-status-danger-text: var(--vyra-light-status-danger-text);
+  --vyra-status-info-text: var(--vyra-light-status-info-text);
+  --vyra-status-neutral-text: var(--vyra-light-status-neutral-text);
+  --vyra-status-active-text: var(--vyra-lime-800);
+  --vyra-status-identity-text: var(--vyra-violet-700);
 }
 
 @media (prefers-color-scheme: light) {
@@ -134,7 +148,15 @@
     --vyra-text-primary: var(--vyra-light-text-primary);
     --vyra-text-secondary: var(--vyra-light-text-secondary);
     --vyra-text-tertiary: var(--vyra-light-text-tertiary);
-    --vyra-accent-solid: var(--vyra-lime-700);
+    --vyra-accent-solid: var(--vyra-lime-800);
     --vyra-text-on-accent: var(--vyra-light-text-on-accent);
+    --vyra-accent-text: var(--vyra-lime-800);
+    --vyra-status-success-text: var(--vyra-light-status-success-text);
+    --vyra-status-warning-text: var(--vyra-light-status-warning-text);
+    --vyra-status-danger-text: var(--vyra-light-status-danger-text);
+    --vyra-status-info-text: var(--vyra-light-status-info-text);
+    --vyra-status-neutral-text: var(--vyra-light-status-neutral-text);
+    --vyra-status-active-text: var(--vyra-lime-800);
+    --vyra-status-identity-text: var(--vyra-violet-700);
   }
 }

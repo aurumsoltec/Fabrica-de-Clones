@@ -148,8 +148,19 @@ export const LIGHT_THEME_OVERRIDES: Partial<Record<SemanticTokenName, SemanticTo
   'text-primary': alias('light-text-primary', 'Primary reading text (light)'),
   'text-secondary': alias('light-text-secondary', 'Supporting text (light)'),
   'text-tertiary': alias('light-text-tertiary', 'Meta, timestamps (light)'),
-  'accent-solid': alias('lime-700', 'Accent on light theme fills'),
+  // ACR-003: `lime-700` carried no ink to 4.5:1 (white 4.43, ink-900 4.42), so
+  // the fill itself moves one step to `lime-800` and keeps white on top.
+  'accent-solid': alias('lime-800', 'Accent on light theme fills'),
   'text-on-accent': alias('light-text-on-accent', 'Text over accent-solid (light)'),
+  'accent-text': alias('lime-800', 'Accent text and icons on light surfaces'),
+  // ACR-003 — status ink re-tuned for dark-on-light. Same roles, no new ones.
+  'status-success-text': alias('light-status-success-text', 'Success text and icon (light)'),
+  'status-warning-text': alias('light-status-warning-text', 'Warning text and icon (light)'),
+  'status-danger-text': alias('light-status-danger-text', 'Danger text and icon (light)'),
+  'status-info-text': alias('light-status-info-text', 'Info text and icon (light)'),
+  'status-neutral-text': alias('light-status-neutral-text', 'Neutral text and icon (light)'),
+  'status-active-text': alias('lime-800', 'Active text and icon (light)'),
+  'status-identity-text': alias('violet-700', 'Identity text and icon (light)'),
 };
 
 /** Resolve a semantic token to a concrete CSS value for a theme. */

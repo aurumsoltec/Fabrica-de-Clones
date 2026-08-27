@@ -156,7 +156,10 @@ describe('§4.6 — light is a remap, not a second design', () => {
     ['text-primary', '#0E1012'],
     ['text-secondary', '#4B5359'],
     ['text-tertiary', '#6B747A'],
-    ['accent-solid', '#5F830F'],
+    // ACR-003: moved lime-700 -> lime-800. No ink reached 4.5:1 over lime-700
+    // (white 4.43), so the fill itself had to darken for `text-on-accent` to
+    // clear the §5.5 body-text line. Now 5.33:1 with white.
+    ['accent-solid', '#557510'],
     ['text-on-accent', '#FFFFFF'],
   ])('%s remaps to %s in light', (name, expected) => {
     expect(resolveSemantic(name as SemanticTokenName, 'light')).toBe(expected);

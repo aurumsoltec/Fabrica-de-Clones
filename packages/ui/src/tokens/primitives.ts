@@ -29,6 +29,11 @@ export const LIME = {
   'lime-500': '#9BD41C',
   'lime-600': '#7FAF14',
   'lime-700': '#5F830F',
+  // ACR-003: the light theme needs one lime step darker than `lime-700` before
+  // any ink reaches 4.5:1 over it (white tops out at 4.43 on lime-700). This
+  // fills the gap the scale already left at 800 and serves three light roles:
+  // `accent-solid`, `accent-text` and `status-active-text`.
+  'lime-800': '#557510',
   'lime-900': '#2E400B',
 } as const;
 
@@ -75,6 +80,21 @@ export const LIGHT = {
   'light-text-secondary': '#4B5359',
   'light-text-tertiary': '#6B747A',
   'light-text-on-accent': '#FFFFFF',
+  /**
+   * ACR-003 — light-theme status ink.
+   *
+   * The dark status palette is tuned for light-on-dark and inverts to 1.7–2.4:1
+   * on white. These are the same five hues re-tuned for dark-on-light at the
+   * §5.5 4.5:1 body-text line over both `surface-1` and `surface-2`; hue and
+   * family identity are preserved, only luminosity moves. `status-active-text`
+   * uses `lime-800` and `status-identity-text` reuses the existing `violet-700`,
+   * so no new hue enters the palette.
+   */
+  'light-status-success-text': '#197E53',
+  'light-status-warning-text': '#976508',
+  'light-status-danger-text': '#E00300',
+  'light-status-info-text': '#006DD7',
+  'light-status-neutral-text': '#647179',
 } as const;
 
 /** Every primitive, flattened. The generator emits exactly these. */

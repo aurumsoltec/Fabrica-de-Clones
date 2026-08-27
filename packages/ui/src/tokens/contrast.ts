@@ -103,6 +103,18 @@ export interface ContrastPair {
 
 const SURFACES: SemanticTokenName[] = ['bg-base', 'surface-1', 'surface-2', 'surface-3', 'surface-4'];
 
+/**
+ * §23.x — `prefers-contrast: more` raises every border one step and text one
+ * step (P18.02 AC-5). Declared before the pair list because the raised pairs are
+ * derived from it at module evaluation.
+ */
+export const HIGH_CONTRAST_OVERRIDES: Partial<Record<SemanticTokenName, SemanticTokenName>> = {
+  'border-subtle': 'border-default',
+  'border-default': 'border-strong',
+  'text-tertiary': 'text-secondary',
+  'text-secondary': 'text-primary',
+};
+
 const bodyTextPairs = (): ContrastPair[] =>
   SURFACES.flatMap((background) =>
     (['text-primary', 'text-secondary'] as SemanticTokenName[]).map((foreground) => ({
@@ -133,8 +145,13 @@ const statusPairs = (): ContrastPair[] =>
     (['surface-1', 'surface-2'] as SemanticTokenName[]).map((background) => ({
       foreground,
       background,
-      minimum: CONTRAST_MINIMUMS.iconsAndControlBoundaries,
-      rule: '§5.5 icons and control boundaries',
+      // ACR-003: these are the `-text` roles. A status chip renders a *word*
+      // ("Failed", "Running") next to its icon, so the pair is body text and
+      // takes the 4.5:1 line, not the 3:1 icon line it was previously held to.
+      // The 3:1 line remains correct for the `-fill` roles, which are icon and
+      // state only. Both themes clear 4.5:1 (dark's worst pair is 7.06).
+      minimum: CONTRAST_MINIMUMS.bodyText,
+      rule: '§5.5 body text on any surface',
     })),
   );
 
@@ -148,16 +165,55 @@ const accentPairs = (): ContrastPair[] => [
   {
     foreground: 'accent-text',
     background: 'surface-1',
-    minimum: CONTRAST_MINIMUMS.iconsAndControlBoundaries,
-    rule: '§5.5 icons and control boundaries',
+    // ACR-003: accent text is text. Same reasoning as the status `-text` roles.
+    minimum: CONTRAST_MINIMUMS.bodyText,
+    rule: '§5.5 body text on any surface',
+  },
+  {
+    // ACR-003 pinned `accent-text` on `surface-2` too: the light value is a
+    // fill-grade lime and `surface-2` is the tinted surface it most often sits
+    // on, which is the weaker of the two pairs (4.79 vs 5.33).
+    foreground: 'accent-text',
+    background: 'surface-2',
+    minimum: CONTRAST_MINIMUMS.bodyText,
+    rule: '§5.5 body text on any surface',
   },
 ];
 
-export const CONTRAST_PAIRS: readonly ContrastPair[] = [
+const BASE_PAIRS: readonly ContrastPair[] = [
   ...bodyTextPairs(),
   ...tertiaryPairs(),
   ...statusPairs(),
   ...accentPairs(),
+];
+
+/**
+ * P18.02 AC-5 — the `prefers-contrast: more` set, actually evaluated.
+ *
+ * `HIGH_CONTRAST_OVERRIDES` raises a role one step. AC-5 requires the *raised*
+ * set to be in the contrast test, not merely declared: a raised role that fell
+ * below its minimum would ship a high-contrast mode that is worse than the
+ * default, and nothing would catch it.
+ *
+ * Raising is expected to increase contrast, so these pairs should pass by
+ * construction — which is the point. If one ever fails, the override table is
+ * pointing the wrong way.
+ *
+ * Only foregrounds are substituted: the raised table's other entries are border
+ * roles, and borders are not backgrounds in any enumerated pair. See the note on
+ * border pairs below.
+ */
+const raisedContrastPairs = (): ContrastPair[] =>
+  BASE_PAIRS.flatMap((pair) => {
+    const raised = HIGH_CONTRAST_OVERRIDES[pair.foreground];
+    return raised
+      ? [{ ...pair, foreground: raised, rule: `§23.x prefers-contrast: more — raised from ${pair.foreground}` }]
+      : [];
+  });
+
+export const CONTRAST_PAIRS: readonly ContrastPair[] = [
+  ...BASE_PAIRS,
+  ...raisedContrastPairs(),
 ];
 
 export interface ContrastFailure extends ContrastPair {
@@ -177,12 +233,13 @@ export function checkContrast(theme: 'dark' | 'light'): ContrastFailure[] {
 }
 
 /**
- * §23.x — `prefers-contrast: more` raises every border one step and text one
- * step (P18.02 AC-5). The raised set is included in the contrast check.
+ * Border roles are deliberately **not** enumerated as contrast pairs.
+ *
+ * `border-subtle` is white at 6% — a decorative separator, which WCAG 1.4.11
+ * exempts. Holding it to 3:1 would force a palette change the design never
+ * intended. The boundary that *is* meaningful — an input's rest edge — is
+ * carried by `border-default` plus the control's own fill, and §5.5 does not
+ * enumerate it. Recorded here so the omission reads as a decision rather than
+ * an oversight; revisiting it needs an ACR, not a test edit.
  */
-export const HIGH_CONTRAST_OVERRIDES: Partial<Record<SemanticTokenName, SemanticTokenName>> = {
-  'border-subtle': 'border-default',
-  'border-default': 'border-strong',
-  'text-tertiary': 'text-secondary',
-  'text-secondary': 'text-primary',
-};
+export const BORDER_PAIRS_EXCLUDED = true;

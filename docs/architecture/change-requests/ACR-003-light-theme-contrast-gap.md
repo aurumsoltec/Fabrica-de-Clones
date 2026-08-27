@@ -1,7 +1,7 @@
 # ARCHITECTURE CHANGE REQUEST 003 — the light theme cannot satisfy the §5.5 contrast contract
 
 - **Raised by**: Wave 2 execution, story `P18.02`
-- **Status**: `PROPOSED — pending approval` (blocking)
+- **Status**: `ACCEPTED — applied 2026-08-27`
 - **Raised on**: 2026-08-27
 - **Blocks**: `P18.02` only
 - **Does not block**: every other `P18` story — none depends on `P18.02`
@@ -71,7 +71,7 @@ that the Product Experience is frozen and must not be reinterpreted.
 | Lower the §5.5 minimum for light | Weakens an accessibility contract to make an implementation pass — the opposite of what AC-4 exists to do. |
 | Ship light non-conformant | Contradicts AC-4, and §23 treats accessibility as an architectural requirement rather than later polish. |
 
-## Recommendation (minimal) — PROPOSED, pending approval
+## Recommendation (minimal) — APPROVED, Tier B applied
 
 ### Correction to the original recommendation
 
@@ -184,14 +184,67 @@ eight roles, and P18.02 AC-4 then passes for both themes with no test change.
 3. `P18.02` AC-4 then passes for both themes with no test change: the contrast
    engine already enumerates and checks both.
 
-## Status
+## Resolution
 
-Proposal recorded for approval. **No code, token or document value has been
-changed.** `P18.02` remains blocked.
+Accepted by the coordinator on 2026-08-27 with **Tier B (4.5:1)** exactly as
+proposed. Applied:
+
+1. **`packages/ui/src/tokens/primitives.ts`** — five light-theme status inks
+   added to the `LIGHT` group (`light-status-{success,warning,danger,info,neutral}-text`),
+   plus one lime step, `lime-800: #557510`, filling the gap the scale already
+   left at 800. No other primitive value was touched.
+2. **`packages/ui/src/tokens/semantics.ts`** — `LIGHT_THEME_OVERRIDES` widened to
+   the eight roles. `accent-solid` moved from `lime-700` to `lime-800`;
+   `text-on-accent` stays `#FFFFFF`. **No new semantic role was created** — every
+   entry is a light-theme remap of a role that already existed.
+3. **`packages/ui/src/tokens/contrast.ts`** — the status `-text` pairs and
+   `accent-text` moved from the 3:1 icon line to the **4.5:1 body-text** line,
+   for *both* themes. A status chip renders a word next to its icon, so the body
+   line is the correct rule; the 3:1 line remains right for the `-fill` roles.
+   `accent-text` gained a `surface-2` pair, which is the weaker of the two.
+4. **`packages/ui/test/conformance.dom.test.tsx`** — the placeholder that
+   recorded the gap became a real blocking gate: light must now report **0**
+   failures, and the eight approved values are pinned to the exact ratios this
+   ACR was approved on.
+
+### Applied values
+
+| Role | Light value | vs `surface-1` | vs `surface-2` |
+|---|---|---|---|
+| `status-success-text` | `#197E53` | 5.06:1 | 4.54:1 |
+| `status-warning-text` | `#976508` | 5.02:1 | 4.51:1 |
+| `status-danger-text` | `#E00300` | 5.02:1 | 4.51:1 |
+| `status-info-text` | `#006DD7` | 5.04:1 | 4.52:1 |
+| `status-neutral-text` | `#647179` | 5.02:1 | 4.51:1 |
+| `status-active-text` | `#557510` *(lime-800)* | 5.33:1 | 4.79:1 |
+| `status-identity-text` | `#6D28D9` *(violet-700, existing)* | 7.10:1 | 6.38:1 |
+| `accent-text` | `#557510` *(lime-800)* | 5.33:1 | 4.79:1 |
+| `text-on-accent` `#FFFFFF` on `accent-solid` `#557510` | — | 5.33:1 | — |
+
+### Correction to the original recommendation
+
+The version of this ACR first raised proposed keeping `accent-solid` at
+`lime-700` and changing only the ink over it. That was **wrong**: no ink reaches
+4.5:1 on `lime-700` (white 4.43, `ink-900` 4.42, `ink-950` 4.30, `lime-100`
+4.05). Darkening the fill one step is the only fix that holds, which is why
+`lime-800` exists. The approved table above reflects the correction.
+
+### Dark theme
+
+Unchanged and re-verified: **0 failures**, worst status pair 7.06:1, so raising
+the bar to 4.5:1 cost carbon nothing. The dark values of all eight roles are
+asserted identical to their canonical `SEMANTIC_TOKENS` entries.
+
+### Note on §4.6
+
+`VYRA_PRODUCT_EXPERIENCE.md` §4.6 still tabulates only the foundation roles.
+The token layer is now ahead of it by these eight entries. Recording them in
+§4.6 is the remaining documentation debt; the code is the executable authority
+in the meantime and the contrast gate protects it.
 
 ## Execution state at the time of raising
 
 The contrast engine, the §5.5 pair enumeration and the dark-theme conformance
-are implemented and green (0 failures on carbon). Only the light-theme half is
-stopped. No other `P18` story depends on `P18.02`, so `P18.03`–`P18.16`
-proceed.
+were implemented and green (0 failures on carbon). Only the light-theme half was
+stopped. No other `P18` story depended on `P18.02`, so `P18.03`–`P18.16`
+proceeded while this was pending.

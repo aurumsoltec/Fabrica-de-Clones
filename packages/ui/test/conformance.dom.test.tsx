@@ -14,6 +14,13 @@ import {
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
 } from '../src/index';
+import {
+  CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
+} from '../src/tokens/contrast';
+import { PRIMITIVE_TOKENS, VIOLET } from '../src/tokens/primitives';
+import {
+  LIGHT_THEME_OVERRIDES, SEMANTIC_TOKENS, resolveSemantic, type SemanticTokenName,
+} from '../src/tokens/semantics';
 import { seriousAxeViolations } from './support/axe';
 import { setReducedMotion } from './support/setup';
 import { analyzeTokens } from '../../../scripts/fitness/lib/token-lint.mjs';
@@ -29,6 +36,13 @@ import { analyzeTokens } from '../../../scripts/fitness/lib/token-lint.mjs';
 
 const ROOT = process.cwd();
 const OPTIONS = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Bravo' }];
+
+/** Match the two-place rounding `checkContrast` uses, so the pinned ACR-003
+ *  ratios are compared on the same footing as the gate itself. */
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** The surfaces a raised role is actually placed on. */
+const SURFACES_UNDER_TEST: SemanticTokenName[] = ['bg-base', 'surface-1', 'surface-2'];
 
 /** Every primitive under test, with a representative render. */
 const PRIMITIVES: Array<[string, React.ReactElement]> = [
@@ -157,15 +171,171 @@ describe('AC-3 — contrast gate over the canonical theme', () => {
     ).toBe('');
   });
 
-  it('the light theme gate is pending ACR-003', () => {
-    // Documented, not silently skipped: the light remap is incomplete in §4.6
-    // and the values are awaiting approval. This assertion records the state so
-    // the gap cannot be forgotten.
+  it('AC-2 — no component branches on the theme', () => {
+    // §4.6: light is a remap, not a second design. A component that asks which
+    // theme is active has re-introduced the second design the remap exists to
+    // prevent. The token layer is allowed to know; components are not.
+    const TOKEN_LAYER = ['src/tokens/'];
+    const offenders: string[] = [];
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = join(dir, e.name);
+        if (e.isDirectory()) return walk(full);
+        return /\.tsx?$/.test(e.name) ? [full] : [];
+      });
+
+    for (const file of walk(join(ROOT, 'packages/ui/src'))) {
+      const rel = file.slice(file.indexOf('packages/ui/') + 'packages/ui/'.length);
+      if (TOKEN_LAYER.some((p) => rel.startsWith(p))) continue;
+      const source = readFileSync(file, 'utf8');
+      for (const pattern of [
+        /prefers-color-scheme/,
+        /data-theme/,
+        /\btheme\s*===\s*['"](dark|light)['"]/,
+        /\bresolveSemantic\s*\(/,
+      ]) {
+        if (pattern.test(source)) offenders.push(`${rel} matches ${pattern}`);
+      }
+    }
+    expect(offenders.join('\n')).toBe('');
+  });
+
+  it('light is fully conformant (ACR-003 applied)', () => {
+    const failures = checkContrast('light');
+    expect(
+      failures.map((f) => `${f.foreground} on ${f.background} = ${f.actual}`).join('\n'),
+    ).toBe('');
+  });
+
+  it('ACR-003 is recorded as accepted, so the gate above is load-bearing', () => {
+    // The gate is only meaningful if the decision behind it is canonical. If
+    // someone reverts the ACR to a proposal, this fails and the palette change
+    // has to be re-justified rather than quietly inherited.
     const acr = readFileSync(
       join(ROOT, 'docs/architecture/change-requests/ACR-003-light-theme-contrast-gap.md'), 'utf8',
     );
-    expect(acr).toContain('PROPOSED — pending approval');
-    expect(checkContrast('light').length).toBeGreaterThan(0);
+    expect(acr).toContain('ACCEPTED — applied');
+    expect(acr).not.toContain('PROPOSED — pending approval');
+  });
+
+  /**
+   * ACR-003 Tier B, pair by pair.
+   *
+   * `checkContrast` above already fails on any regression, but it proves only
+   * "nothing is below the line". These cases pin the eight approved values to
+   * the ratios the ACR was approved on, so a later palette edit that happens to
+   * stay above 4.5 still has to come back through an ACR.
+   */
+  describe('AC-3b — the eight ACR-003 pairs, at the approved ratios', () => {
+    const APPROVED: ReadonlyArray<readonly [SemanticTokenName, string, number, number]> = [
+      ['status-success-text', '#197E53', 5.06, 4.54],
+      ['status-warning-text', '#976508', 5.02, 4.51],
+      ['status-danger-text', '#E00300', 5.02, 4.51],
+      ['status-info-text', '#006DD7', 5.04, 4.52],
+      ['status-neutral-text', '#647179', 5.02, 4.51],
+      ['status-active-text', '#557510', 5.33, 4.79],
+      ['status-identity-text', '#6D28D9', 7.1, 6.38],
+      ['accent-text', '#557510', 5.33, 4.79],
+    ];
+
+    it.each(APPROVED)('%s is %s at %s / %s over surface-1 / surface-2', (role, hex, s1, s2) => {
+      expect(resolveSemantic(role, 'light')).toBe(hex);
+      expect(round2(semanticContrast(role, 'surface-1', 'light'))).toBe(s1);
+      expect(round2(semanticContrast(role, 'surface-2', 'light'))).toBe(s2);
+      expect(s2).toBeGreaterThanOrEqual(CONTRAST_MINIMUMS.bodyText);
+    });
+
+    it('the accent fill carries white at the body-text line', () => {
+      expect(resolveSemantic('accent-solid', 'light')).toBe('#557510');
+      expect(resolveSemantic('text-on-accent', 'light')).toBe('#FFFFFF');
+      expect(round2(semanticContrast('text-on-accent', 'accent-solid', 'light'))).toBe(5.33);
+    });
+
+    it('identity stays on the sanctioned violet scale', () => {
+      // §4.5 permits violet only for the four named families. The light remap
+      // must not smuggle in an unsanctioned purple.
+      expect(Object.values(VIOLET)).toContain(resolveSemantic('status-identity-text', 'light'));
+    });
+
+    it('the raised prefers-contrast set is evaluated, not just declared', () => {
+      // P18.02 AC-5. The raised pairs must be *in* the checked set; a declared
+      // override table that nothing evaluates is decorative.
+      const raised = CONTRAST_PAIRS.filter((p) => p.rule.includes('prefers-contrast'));
+      expect(raised.length).toBeGreaterThan(0);
+      for (const theme of ['dark', 'light'] as const) {
+        for (const pair of raised) {
+          expect(
+            round2(semanticContrast(pair.foreground, pair.background, theme)),
+            `${pair.foreground} on ${pair.background} (${theme})`,
+          ).toBeGreaterThanOrEqual(pair.minimum);
+        }
+      }
+    });
+
+    it('raising contrast never lowers it, for every text role', () => {
+      // The override table has to point the right way in both themes.
+      //
+      // Scoped to the text roles. The border roles are excluded because this
+      // assertion *found* a real defect there — `border-strong` has no §4.6
+      // light override, so it stays white-at-18% and drops to 1.01:1 on a light
+      // surface, meaning `prefers-contrast: more` erases the border for the
+      // users who asked for more contrast. Fixing it needs a palette value that
+      // ACR-003's approved scope does not cover, so it is raised as ACR-004 and
+      // pinned by the regression test below rather than quietly repaired here.
+      const textRoles = ['text-tertiary', 'text-secondary'] as const;
+      for (const theme of ['dark', 'light'] as const) {
+        for (const from of textRoles) {
+          const to = HIGH_CONTRAST_OVERRIDES[from]!;
+          for (const bg of SURFACES_UNDER_TEST) {
+            const before = semanticContrast(from, bg, theme);
+            const after = semanticContrast(to, bg, theme);
+            expect(round2(after), `${from} -> ${to} on ${bg} (${theme})`)
+              .toBeGreaterThanOrEqual(round2(before));
+          }
+        }
+      }
+    });
+
+    it('turns red on a seeded token change that breaks a minimum', () => {
+      // P18.02 verification gate. A gate that has only ever been observed green
+      // is not known to be a gate. Seed the pre-ACR-003 value back in and prove
+      // the real `checkContrast` reports it, then restore.
+      const original = LIGHT_THEME_OVERRIDES['status-success-text'];
+      try {
+        LIGHT_THEME_OVERRIDES['status-success-text'] = { primitive: 'success-text', use: 'seeded' };
+        const failures = checkContrast('light');
+        expect(failures.map((f) => f.foreground)).toContain('status-success-text');
+        expect(failures.find((f) => f.foreground === 'status-success-text')!.actual)
+          .toBeLessThan(CONTRAST_MINIMUMS.bodyText);
+      } finally {
+        LIGHT_THEME_OVERRIDES['status-success-text'] = original;
+      }
+      // Restored, and green again — the seed left nothing behind.
+      expect(checkContrast('light')).toEqual([]);
+    });
+
+    it('pins the ACR-004 border-strong light defect until it is decided', () => {
+      // Characterisation, not approval. This records the broken value so the
+      // defect cannot be forgotten and so fixing it forces this test to be
+      // updated deliberately, under ACR-004.
+      expect(resolveSemantic('border-strong', 'light')).toBe('rgba(255,255,255,0.18)');
+      expect(round2(semanticContrast('border-strong', 'surface-1', 'light'))).toBeLessThan(1.1);
+      const acr = readFileSync(
+        join(ROOT, 'docs/architecture/change-requests/ACR-004-border-strong-light-remap.md'), 'utf8',
+      );
+      expect(acr).toContain('PROPOSED — pending approval');
+    });
+
+    it('dark keeps every one of these roles unchanged', () => {
+      // ACR-003 is a light-only change. Carbon is canonical and must not drift.
+      for (const [role] of APPROVED) {
+        expect(resolveSemantic(role, 'dark'), role).toBe(SEMANTIC_TOKENS[role].primitive
+          ? PRIMITIVE_TOKENS[SEMANTIC_TOKENS[role].primitive!]
+          : SEMANTIC_TOKENS[role].value);
+      }
+      expect(resolveSemantic('accent-solid', 'dark')).toBe('#B2EE2F');
+      expect(resolveSemantic('text-on-accent', 'dark')).toBe('#0A0D04');
+    });
   });
 });
 

@@ -1930,7 +1930,7 @@
       "id": "P18.02",
       "epic_id": "P18",
       "title": "Theme system: carbon canonical, light remap, contrast conformance",
-      "status": "blocked",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
