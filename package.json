@@ -28,6 +28,7 @@
     "ff:19": "node scripts/fitness/ff-19-no-committed-secret.mjs",
     "ff:22": "node scripts/fitness/ff-22-no-string-built-sql.mjs",
     "ff:24": "node scripts/fitness/ff-24-webhook-signature-gated.mjs",
+    "ff:28": "node scripts/fitness/ff-28-generation-idempotency-declared.mjs",
     "tokens:lint": "node scripts/fitness/ff-28-token-lint.mjs",
     "ff:18": "node scripts/fitness/ff-18-openapi-matches-contracts.mjs",
     "openapi:generate": "tsx apps/api/src/openapi/generate.ts",

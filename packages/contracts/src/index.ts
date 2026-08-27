@@ -126,6 +126,15 @@ export {
   type ProviderFailure,
 } from './providers/errors';
 
+// Generation-path idempotency declarations — architecture.md §7, FF-28 (P7.09)
+export {
+  GENERATION_IDEMPOTENCY_SURFACES,
+  GENERATION_PATHS,
+  generationIdempotencySurfaceSchema,
+  type GenerationIdempotencySurface,
+  type GenerationPathDeclaration,
+} from './generation/generation-paths';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,
