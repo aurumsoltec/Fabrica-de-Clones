@@ -18,3 +18,8 @@ export {
   domainEvent,
   type DomainEventRow,
 } from './outbox';
+
+export {
+  idempotencyKey,
+  type IdempotencyKeyRow,
+} from './idempotency';

@@ -21,6 +21,10 @@ export const PLATFORM_OWNED_TABLES: ReadonlyArray<{ table: string; reason: strin
   { table: 'model_policy', reason: 'database-schema.md §2 — platform catalogue' },
   { table: 'provider_capability_snapshot', reason: 'database-schema.md §2 — platform catalogue' },
   { table: 'vyra_migration', reason: 'migration ledger; owned by vyra_migrator, not client data' },
+  {
+    table: 'idempotency_key',
+    reason: 'database-schema.md §3.7 (P7.05, ADR-0030) — keyed by actor_id + route, not tenant',
+  },
 ];
 
 /**

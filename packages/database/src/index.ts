@@ -67,6 +67,13 @@ export {
 export * as queue from './queue';
 
 export {
+  DEFAULT_IDEMPOTENCY_TTL_MS,
+  IdempotencyKeyConflictError,
+  withIdempotencyKey,
+  type WithIdempotencyKeyParams,
+} from './idempotency';
+
+export {
   MISSING_TENANT_CONTEXT,
   consumeOnce,
   type ConsumeOnceOptions,
