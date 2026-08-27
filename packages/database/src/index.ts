@@ -64,4 +64,6 @@ export {
   type RelayRunResult,
 } from './outbox-relay';
 
+export * as queue from './queue';
+
 export * as schema from './schema';
