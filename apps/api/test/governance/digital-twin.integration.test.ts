@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { MockAvatarProvider } from '@vyra/providers';
 import { ConsentService } from '../../src/modules/governance/application/consent.service';
 import { DigitalTwinService } from '../../src/modules/digital-twin/application/digital-twin.service';
 import { bootTestApp, stopHarness, type TestApp } from '../identity/support/test-app';
@@ -11,8 +12,8 @@ import { bootTestApp, stopHarness, type TestApp } from '../identity/support/test
  */
 
 let current: TestApp | null = null;
-async function app(): Promise<TestApp> {
-  current = await bootTestApp();
+async function app(avatarProvider?: MockAvatarProvider): Promise<TestApp> {
+  current = await bootTestApp(avatarProvider ? { avatarProvider } : {});
   return current;
 }
 afterEach(async () => {
@@ -186,5 +187,38 @@ describe('Digital Twin lifecycle (P5.04)', () => {
     await expect(
       service.setSuspended(tenantId, { userId: null, type: 'internal' }, twinId, true, null),
     ).rejects.toThrow(/cannot move from "revoked"/);
+  });
+
+  it('AC-1 — provisioning -> failed on a terminal provider error, audited, mapped to provider_unavailable', async () => {
+    const t = await app(new MockAvatarProvider({ scenario: 'unavailable' }));
+    const { tenantId, consentId, cookieHeader, csrf } = await seedConsent(t);
+    const twinId = randomUUID();
+
+    const res = await request(t.server)
+      .post(`/api/v1/studio/digital-twins/${twinId}/provision`)
+      .set('Cookie', cookieHeader)
+      .set('X-CSRF-Token', csrf)
+      .send({ tenantId, consentId, displayName: 'Test Twin' });
+
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('provider_unavailable');
+
+    const row = await t.admin.query('SELECT status FROM digital_twin WHERE id = $1', [twinId]);
+    expect(row.rows[0].status).toBe('failed');
+
+    const audit = await t.admin.query(
+      `SELECT action FROM audit_record WHERE subject_id = $1 AND action = 'twin_provisioning_failed'`,
+      [twinId],
+    );
+    expect(audit.rows).toHaveLength(1);
+
+    // Terminal: retrying provisioning does not move a failed twin anywhere.
+    const retry = await request(t.server)
+      .post(`/api/v1/studio/digital-twins/${twinId}/provision`)
+      .set('Cookie', cookieHeader)
+      .set('X-CSRF-Token', csrf)
+      .send({ tenantId, consentId, displayName: 'Test Twin' });
+    expect(retry.status).toBe(409);
+    expect(retry.body.code).toBe('state_transition_not_allowed');
   });
 });

@@ -76,48 +76,72 @@ export class DigitalTwinService {
       throw new InvalidTwinTransitionError(created.status, 'provisioning');
     }
 
-    return this.uow.run(tenantId, async (repos) => {
-      const consentActive = await repos.twins.isConsentActive(tenantId, params.consentId);
-      if (!consentActive) throw new ConsentNotActiveError();
-      this.assertTransition(created.status, 'provisioning');
+    try {
+      return await this.uow.run(tenantId, async (repos) => {
+        const consentActive = await repos.twins.isConsentActive(tenantId, params.consentId);
+        if (!consentActive) throw new ConsentNotActiveError();
+        this.assertTransition(created.status, 'provisioning');
 
-      const providerRef = await this.avatarProvider.provision({
-        displayName: params.displayName,
-        consentRecordedAt: new Date().toISOString(),
-      });
-      await repos.twins.applyProvisioning(tenantId, created.id, {
-        providerRef,
-        status: 'provisioning',
-      });
+        const providerRef = await this.avatarProvider.provision({
+          displayName: params.displayName,
+          consentRecordedAt: new Date().toISOString(),
+        });
+        await repos.twins.applyProvisioning(tenantId, created.id, {
+          providerRef,
+          status: 'provisioning',
+        });
 
-      // `workflows-state-machines.md` §3 — "provisioning → active | system |
-      // provider ready AND capability snapshot stored." Folded into this call:
-      // the mock resolves synchronously, so there is no async gap to poll.
-      this.assertTransition('provisioning', 'active');
-      const capabilitySet = await this.avatarProvider.getCapabilities(providerRef);
-      const snapshotId = randomUUID();
-      await repos.snapshots.insert({
-        id: snapshotId,
-        providerRef,
-        capabilities: capabilitySet.capabilities,
-      });
-      const engine = capabilitySet.capabilities.find((c) => c.supported)?.name ?? 'unknown';
-      await repos.twins.applyActivation(tenantId, created.id, { engine, capabilitySnapshotId: snapshotId });
+        // `workflows-state-machines.md` §3 — "provisioning → active | system |
+        // provider ready AND capability snapshot stored." Folded into this call:
+        // the mock resolves synchronously, so there is no async gap to poll.
+        this.assertTransition('provisioning', 'active');
+        const capabilitySet = await this.avatarProvider.getCapabilities(providerRef);
+        const snapshotId = randomUUID();
+        await repos.snapshots.insert({
+          id: snapshotId,
+          providerRef,
+          capabilities: capabilitySet.capabilities,
+        });
+        const engine = capabilitySet.capabilities.find((c) => c.supported)?.name ?? 'unknown';
+        await repos.twins.applyActivation(tenantId, created.id, { engine, capabilitySnapshotId: snapshotId });
 
-      await repos.audit.write({
-        tenantId,
-        actorUserId: actor.userId,
-        actorType: actor.type,
-        action: 'twin_activated',
-        subjectId: created.id,
-        correlationId,
-        metadata: { engine, capabilitySnapshotId: snapshotId },
-      });
+        await repos.audit.write({
+          tenantId,
+          actorUserId: actor.userId,
+          actorType: actor.type,
+          action: 'twin_activated',
+          subjectId: created.id,
+          correlationId,
+          metadata: { engine, capabilitySnapshotId: snapshotId },
+        });
 
-      const result = await repos.twins.findById(tenantId, created.id);
-      if (!result) throw new TwinNotFoundError();
-      return result;
-    });
+        const result = await repos.twins.findById(tenantId, created.id);
+        if (!result) throw new TwinNotFoundError();
+        return result;
+      });
+    } catch (error) {
+      if (error instanceof ConsentNotActiveError || error instanceof InvalidTwinTransitionError) throw error;
+
+      // `workflows-state-machines.md` §3 — "provisioning → failed | system |
+      // terminal provider error." A domain-level guard rejection (above) is
+      // never conflated with a real provider failure; only the latter moves
+      // the twin to `failed`. A separate transaction: the one that attempted
+      // provisioning already rolled back its own writes on this error.
+      this.assertTransition('provisioning', 'failed');
+      await this.uow.run(tenantId, async (repos) => {
+        await repos.twins.setStatus(tenantId, created.id, 'failed');
+        await repos.audit.write({
+          tenantId,
+          actorUserId: actor.userId,
+          actorType: actor.type,
+          action: 'twin_provisioning_failed',
+          subjectId: created.id,
+          correlationId,
+          metadata: { errorClass: error instanceof Error ? error.name : 'unknown_error' },
+        });
+      });
+      throw error;
+    }
   }
 
   /** `active → suspended` / `suspended → active` — ADMIN (AC-4: distinct recovery path). */
