@@ -28,6 +28,7 @@ paths = [
   '''^scripts/fitness/ff-19-no-committed-secret\.mjs$''',
   '''^test/security/ff-19\.test\.mjs$''',
   '''^\.gitleaks\.toml$''',
+  '''^\.gitleaksignore$''',
 ]
 
 regexes = [

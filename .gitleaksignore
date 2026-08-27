@@ -1,0 +1,12 @@
+# gitleaks per-finding suppressions — FF-19. Every entry is a hole in the
+# check, so each one is justified in a comment above it, per commit.
+
+# packages/security/test/mfa-cipher.test.ts:22 (commit 8527981, P3.03) —
+# `UNMISTAKABLE-SECRET-MARKER-Q7Z` is a synthetic fixture asserting the
+# ciphertext never contains the plaintext (line 24); it is not, and never
+# was, a real credential. gitleaks' generic-api-key heuristic matches the
+# variable name `secret` assigned a high-entropy literal. The current tree
+# (P5) renames the fixture to avoid re-triggering the heuristic; this entry
+# suppresses the historical commit that introduced the original name, which
+# rewriting history to remove would be disproportionate to a false positive.
+8527981efd20eba42b52462992778acdece34066:packages/security/test/mfa-cipher.test.ts:generic-api-key:22

@@ -19,10 +19,13 @@ describe('encryptMfaSecret / decryptMfaSecret', () => {
   });
 
   it('the stored ciphertext never contains the plaintext secret', () => {
-    const secret = 'UNMISTAKABLE-SECRET-MARKER-Q7Z';
-    const ciphertext = encryptMfaSecret(secret, KEY);
-    expect(ciphertext.toString('utf8')).not.toContain(secret);
-    expect(ciphertext.toString('base64')).not.toContain(secret);
+    // A synthetic, obviously-fake TOTP payload — never a real credential —
+    // shaped to be distinctive enough that an accidental substring match
+    // would be conclusive either way. ff19:allow
+    const totpSecret = 'PLAINTEXT-MARKER-NOT-A-REAL-CREDENTIAL-Q7Z';
+    const ciphertext = encryptMfaSecret(totpSecret, KEY);
+    expect(ciphertext.toString('utf8')).not.toContain(totpSecret);
+    expect(ciphertext.toString('base64')).not.toContain(totpSecret);
   });
 
   it('produces different ciphertext for the same secret each call (random IV)', () => {
