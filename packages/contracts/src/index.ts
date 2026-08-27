@@ -158,6 +158,62 @@ export {
   type SessionInfo,
 } from './auth/requests';
 
+// Governance and identity assets — domain-model.md §2, §3, §4 (P5)
+export {
+  CONSENT_PROPAGATION_STATES,
+  consentPropagationStateSchema,
+  consentProhibitedUsesSchema,
+  consentScopeSchema,
+  consentStatusSchema,
+  createIdentityOwnerRequestSchema,
+  grantConsentRequestSchema,
+  revokeConsentRequestSchema,
+  type ConsentPropagationState,
+  type ConsentProhibitedUses,
+  type ConsentScope,
+  type ConsentStatus,
+  type CreateIdentityOwnerRequest,
+  type GrantConsentRequest,
+  type RevokeConsentRequest,
+} from './governance/consent';
+
+export {
+  IDENTITY_ELEMENTS,
+  identityElementSchema,
+  identityVersionSchema,
+  setIdentityVersionRequestSchema,
+  type IdentityElement,
+  type IdentityVersionView,
+  type SetIdentityVersionRequest,
+} from './governance/digital-identity';
+
+export {
+  DIGITAL_TWIN_STATUSES,
+  digitalTwinStatusSchema,
+  provisionDigitalTwinRequestSchema,
+  type DigitalTwinStatus,
+  type ProvisionDigitalTwinRequest,
+} from './governance/digital-twin';
+
+export {
+  VOICE_CLONE_KINDS,
+  VOICE_CLONE_STATUSES,
+  VOICE_VERIFICATION_STATES,
+  createVoiceCloneRequestSchema,
+  voiceCloneKindSchema,
+  voiceCloneStatusSchema,
+  voiceVerificationStateSchema,
+  type CreateVoiceCloneRequest,
+  type VoiceCloneKind,
+  type VoiceCloneStatus,
+  type VoiceVerificationState,
+} from './governance/voice-clone';
+
+export {
+  digitalTwinAndVoiceStatusSchema,
+  type DigitalTwinAndVoiceStatus,
+} from './governance/status';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,
