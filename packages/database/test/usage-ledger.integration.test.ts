@@ -33,6 +33,50 @@ let admin: Client;
 let fixtureA: CommercialFixture;
 let fixtureB: CommercialFixture;
 
+/**
+ * P8's migration (0020) closes two forward references this suite relied on:
+ * `usage_reservation.content_item_id` and `usage_ledger_entry.
+ * generation_attempt_id` now have real FKs (to `content_item` and
+ * `generation_attempt` respectively). A bare `randomUUID()` no longer
+ * satisfies either, so every row below needs a real one behind it — same
+ * pattern as `usage-operations.integration.test.ts`'s own helpers.
+ */
+async function seedContentItem(client: Client, tenantId: string): Promise<string> {
+  const userId = randomUUID();
+  await client.query(`INSERT INTO "user" (id, email, password_hash) VALUES ($1, $2, 'x')`, [
+    userId,
+    `usage-ledger-${userId}@fixture.test`,
+  ]);
+  const requestId = randomUUID();
+  await client.query(
+    `INSERT INTO content_request (id, tenant_id, objective, channel, requested_by)
+     VALUES ($1, $2, 'usage-ledger fixture', 'instagram', $3)`,
+    [requestId, tenantId, userId],
+  );
+  const itemId = randomUUID();
+  await client.query(`INSERT INTO content_item (id, tenant_id, request_id) VALUES ($1, $2, $3)`, [
+    itemId,
+    tenantId,
+    requestId,
+  ]);
+  return itemId;
+}
+
+async function seedGenerationAttempt(
+  client: Client,
+  tenantId: string,
+  contentItemId: string,
+  attemptNumber = 1,
+): Promise<string> {
+  const id = randomUUID();
+  await client.query(
+    `INSERT INTO generation_attempt (id, tenant_id, content_item_id, attempt_number, kind, idempotency_key)
+     VALUES ($1, $2, $3, $4, 'video', $5)`,
+    [id, tenantId, contentItemId, attemptNumber, `usage-ledger-${id}`],
+  );
+  return id;
+}
+
 async function asApp<T>(tenantId: string | null, fn: (c: Client) => Promise<T>): Promise<T> {
   await admin.query('BEGIN');
   try {
@@ -200,7 +244,8 @@ describe('P6.01 AC-3 — tenant-scoped and covered by FF-01', () => {
 describe('P6.01 / ADR-0018 — the decisive constraint: usage_commit_once', () => {
   it('a second commit for the same generation_attempt_id violates the unique index', async () => {
     const cycleId = fixtureA.cycleId;
-    const attemptId = randomUUID();
+    const itemId = await seedContentItem(admin, TENANT_A);
+    const attemptId = await seedGenerationAttempt(admin, TENANT_A, itemId);
     await admin.query(
       `INSERT INTO usage_ledger_entry
          (id, tenant_id, cycle_id, entry_type, seconds, direction, generation_attempt_id, reason_code, created_by)
@@ -220,35 +265,50 @@ describe('P6.01 / ADR-0018 — the decisive constraint: usage_commit_once', () =
 
   it('two different attempts may each commit once', async () => {
     const cycleId = fixtureA.cycleId;
+    const itemId = await seedContentItem(admin, TENANT_A);
+    const attempt1 = await seedGenerationAttempt(admin, TENANT_A, itemId, 1);
+    const attempt2 = await seedGenerationAttempt(admin, TENANT_A, itemId, 2);
     const r1 = await admin.query(
       `INSERT INTO usage_ledger_entry
          (id, tenant_id, cycle_id, entry_type, seconds, direction, generation_attempt_id, reason_code, created_by)
        VALUES ($1, $2, $3, 'commit', 60, 'debit', $4, 'render_completed', 'system')`,
-      [randomUUID(), TENANT_A, cycleId, randomUUID()],
+      [randomUUID(), TENANT_A, cycleId, attempt1],
     );
     const r2 = await admin.query(
       `INSERT INTO usage_ledger_entry
          (id, tenant_id, cycle_id, entry_type, seconds, direction, generation_attempt_id, reason_code, created_by)
        VALUES ($1, $2, $3, 'commit', 60, 'debit', $4, 'render_completed', 'system')`,
-      [randomUUID(), TENANT_A, cycleId, randomUUID()],
+      [randomUUID(), TENANT_A, cycleId, attempt2],
     );
     expect(r1.rowCount).toBe(1);
     expect(r2.rowCount).toBe(1);
   });
 
-  it('the same generation_attempt_id may commit once per DIFFERENT tenant (the key includes tenant_id)', async () => {
-    const attemptId = randomUUID();
+  it('the unique index is scoped by (tenant_id, generation_attempt_id), not generation_attempt_id alone', async () => {
+    // `generation_attempt.id` is itself a global primary key (0020), so two
+    // *different* tenants' attempts can no longer share one id — that half
+    // of the original scenario is now enforced structurally, one layer
+    // earlier, by the FK this test seeds through. What the composite unique
+    // index on usage_ledger_entry still must prove: each tenant's own,
+    // genuinely distinct attempt commits independently — a bug that
+    // collapsed the index to generation_attempt_id alone would make the
+    // *second* insert below collide with some other tenant's commit instead
+    // of succeeding on its own account.
+    const itemA = await seedContentItem(admin, TENANT_A);
+    const itemB = await seedContentItem(admin, TENANT_B);
+    const attemptA = await seedGenerationAttempt(admin, TENANT_A, itemA);
+    const attemptB = await seedGenerationAttempt(admin, TENANT_B, itemB);
     const r1 = await admin.query(
       `INSERT INTO usage_ledger_entry
          (id, tenant_id, cycle_id, entry_type, seconds, direction, generation_attempt_id, reason_code, created_by)
        VALUES ($1, $2, $3, 'commit', 60, 'debit', $4, 'render_completed', 'system')`,
-      [randomUUID(), TENANT_A, fixtureA.cycleId, attemptId],
+      [randomUUID(), TENANT_A, fixtureA.cycleId, attemptA],
     );
     const r2 = await admin.query(
       `INSERT INTO usage_ledger_entry
          (id, tenant_id, cycle_id, entry_type, seconds, direction, generation_attempt_id, reason_code, created_by)
        VALUES ($1, $2, $3, 'commit', 60, 'debit', $4, 'render_completed', 'system')`,
-      [randomUUID(), TENANT_B, fixtureB.cycleId, attemptId],
+      [randomUUID(), TENANT_B, fixtureB.cycleId, attemptB],
     );
     expect(r1.rowCount).toBe(1);
     expect(r2.rowCount).toBe(1);
@@ -268,20 +328,22 @@ describe('P6.02 AC-1/AC-2 — usage_reservation carries the idempotency key and 
     const key = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
     // 64 lowercase hex chars, the exact shape of a sha256 digest.
     expect(key).toHaveLength(64);
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const r = await admin.query(
       `INSERT INTO usage_reservation (id, tenant_id, cycle_id, content_item_id, seconds, idempotency_key)
        VALUES ($1, $2, $3, $4, 60, $5) RETURNING idempotency_key`,
-      [randomUUID(), TENANT_A, fixtureA.cycleId, randomUUID(), key],
+      [randomUUID(), TENANT_A, fixtureA.cycleId, contentItemId, key],
     );
     expect(r.rows[0]!.idempotency_key).toBe(key);
   });
 
   it('a malformed idempotency_key is rejected by the CHECK constraint', async () => {
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     await expect(
       admin.query(
         `INSERT INTO usage_reservation (id, tenant_id, cycle_id, content_item_id, seconds, idempotency_key)
          VALUES ($1, $2, $3, $4, 60, 'not-a-sha256')`,
-        [randomUUID(), TENANT_A, fixtureA.cycleId, randomUUID()],
+        [randomUUID(), TENANT_A, fixtureA.cycleId, contentItemId],
       ),
     ).rejects.toThrow(/check constraint|violates/i);
   });
@@ -289,7 +351,7 @@ describe('P6.02 AC-1/AC-2 — usage_reservation carries the idempotency key and 
 
 describe('P6.02 AC-1 / usage-ledger.md §3 — the decisive constraint: usage_reservation_live', () => {
   it('a second held reservation for the same content item violates the unique index', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     await admin.query(
       `INSERT INTO usage_reservation (id, tenant_id, cycle_id, content_item_id, seconds)
        VALUES ($1, $2, $3, $4, 60)`,
@@ -305,7 +367,7 @@ describe('P6.02 AC-1 / usage-ledger.md §3 — the decisive constraint: usage_re
   });
 
   it('a RELEASED reservation does not block a new held reservation for the same content item', async () => {
-    const contentItemId = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     const first = await admin.query<{ id: string }>(
       `INSERT INTO usage_reservation (id, tenant_id, cycle_id, content_item_id, seconds)
        VALUES ($1, $2, $3, $4, 60) RETURNING id`,
@@ -326,10 +388,11 @@ describe('P6.02 AC-1 / usage-ledger.md §3 — the decisive constraint: usage_re
 describe('P6.02 — usage_reservation is mutable (status transitions), unlike the ledger', () => {
   it('vyra_app may UPDATE status', async () => {
     const id = randomUUID();
+    const contentItemId = await seedContentItem(admin, TENANT_A);
     await admin.query(
       `INSERT INTO usage_reservation (id, tenant_id, cycle_id, content_item_id, seconds)
        VALUES ($1, $2, $3, $4, 60)`,
-      [id, TENANT_A, fixtureA.cycleId, randomUUID()],
+      [id, TENANT_A, fixtureA.cycleId, contentItemId],
     );
     const updated = await asApp(TENANT_A, async (c) => {
       const r = await c.query(`UPDATE usage_reservation SET status = 'released' WHERE id = $1`, [id]);
