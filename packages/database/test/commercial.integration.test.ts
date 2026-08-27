@@ -57,8 +57,10 @@ beforeAll(async () => {
   await runMigrations(admin as never, MIGRATIONS_DIR);
 
   await admin.query(`INSERT INTO tenant (id, name, slug) VALUES ($1,'A','cm-a')`, [TENANT_A]);
+  // P3.06's user_internal_role_matches_type constraint requires internal_role
+  // set for every type='internal' row.
   await admin.query(
-    `INSERT INTO "user" (id, email, password_hash, type) VALUES ($1,'admin@example.test','argon2id$dummy','internal')`,
+    `INSERT INTO "user" (id, email, password_hash, type, internal_role) VALUES ($1,'admin@example.test','argon2id$dummy','internal','ADMIN')`,
     [USER_ADMIN],
   );
   appDb = createDatabase({ url: dbUrl, role: 'vyra_app' });

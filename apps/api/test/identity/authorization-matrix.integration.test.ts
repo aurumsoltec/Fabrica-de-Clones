@@ -379,8 +379,15 @@ interface ManifestRoute {
 
 describe('class 6 — authorization matrix, driven by the FF-17 manifest', () => {
   const { routes } = analyzeApiRoutes(process.cwd()) as { routes: ManifestRoute[] };
+  // login and the webhook intake are both 'public' and role-invariant by
+  // construction (every caller reaches the same guard-independent outcome
+  // regardless of session identity) — each is proven directly, not per-role,
+  // in its own suite (login.integration.test.ts; webhooks.integration.test.ts,
+  // P7.06). Folding either into this per-role matrix would conflate the
+  // route's own credential/signature-validation failure with a guard denial.
+  const EXCLUDED_FROM_MATRIX = new Set(['POST /api/v1/auth/login', 'POST /api/v1/webhooks/:provider']);
   const manifestKeys: string[] = [...new Set(routes.map((r) => `${r.method} ${r.path}`))].filter(
-    (key: string) => key !== 'POST /api/v1/auth/login',
+    (key: string) => !EXCLUDED_FROM_MATRIX.has(key),
   );
 
   it('AC-2 — every manifest route has an explicit expectation row (an unspecified cell fails the suite)', () => {
