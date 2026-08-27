@@ -521,7 +521,7 @@
     "P4": {
       "id": "P4",
       "title": "Provider framework",
-      "status": "in_progress",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "merged_at": "2026-08-26T15:46:42.831Z",
@@ -542,7 +542,7 @@
         "P1"
       ],
       "total_stories": 11,
-      "completed_stories": 4
+      "completed_stories": 11
     },
     "P5": {
       "id": "P5",
@@ -675,7 +675,7 @@
       "completed_stories": 0
     }
   },
-  "last_updated": "2026-08-27T10:43:16.694134Z",
+  "last_updated": "2026-08-27T10:59:25.611466Z",
   "stories": {
     "P1.01": {
       "id": "P1.01",
@@ -3081,86 +3081,93 @@
       "id": "P4.05",
       "epic_id": "P4",
       "title": "Mock adapters with success and failure fixtures",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P4.03",
         "P4.04"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T10:59:25.611466Z"
     },
     "P4.06": {
       "id": "P4.06",
       "epic_id": "P4",
       "title": "PROVIDER_MODE switching",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P4.05"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T10:59:25.611466Z"
     },
     "P4.07": {
       "id": "P4.07",
       "epic_id": "P4",
       "title": "FF-02 and FF-03 provider isolation checks",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P4.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T10:59:25.611466Z"
     },
     "P4.08": {
       "id": "P4.08",
       "epic_id": "P4",
       "title": "FF-13 provider limits as configuration",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P4.03"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T10:59:25.611466Z"
     },
     "P4.09": {
       "id": "P4.09",
       "epic_id": "P4",
       "title": "FF-08 no billable provider call in CI",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P4.06"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T10:59:25.611466Z"
     },
     "P4.10": {
       "id": "P4.10",
       "epic_id": "P4",
       "title": "Adapter test harness (class 4)",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P4.05"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T10:59:25.611466Z"
     },
     "P4.11": {
       "id": "P4.11",
       "epic_id": "P4",
       "title": "Runtime credential resolver and FF-14 (Secrets Manager)",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P4.06"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T10:59:25.611466Z"
     },
     "P5.01": {
       "id": "P5.01",
