@@ -176,6 +176,25 @@ describe('P6.01 AC-3 — tenant-scoped and covered by FF-01', () => {
     });
     expect(count).toBe(0);
   });
+
+  it('EX-P6-01a-negative — FF-11 turns RED when UPDATE is (mistakenly) granted to vyra_app', async () => {
+    // A check that has never been observed failing is not a check: seed the
+    // exact violation FF-11 exists to catch, on the real table, then restore
+    // the append-only grant so the rest of this suite is unaffected.
+    await admin.query('GRANT UPDATE ON usage_ledger_entry TO vyra_app');
+    try {
+      const violations = (await checkFf11(admin as never)).filter(
+        (v) => v.table === 'usage_ledger_entry',
+      );
+      expect(violations.length).toBeGreaterThan(0);
+      expect(violations[0]!.message).toMatch(/UPDATE/);
+    } finally {
+      await admin.query('REVOKE UPDATE ON usage_ledger_entry FROM vyra_app');
+    }
+    // Confirm restoration: green again.
+    const restored = (await checkFf11(admin as never)).filter((v) => v.table === 'usage_ledger_entry');
+    expect(restored).toEqual([]);
+  });
 });
 
 describe('P6.01 / ADR-0018 — the decisive constraint: usage_commit_once', () => {
