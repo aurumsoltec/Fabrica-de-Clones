@@ -41,18 +41,37 @@ export const SANCTIONED_WRITER =
   'apps/api/src/modules/workflow/infrastructure/content-item-repository.ts';
 
 /** A raw `UPDATE content_item ... SET ... state = ...` — SQL is free-form and multi-line, so this scans whole-file text, not per-line. */
-const RAW_SQL_STATE_WRITE = /UPDATE\s+content_item\b[\s\S]{0,300}?\bSET\b[\s\S]{0,300}?\bstate\s*=/i;
+const RAW_SQL_STATE_WRITE = /UPDATE\s+content_item\b[\s\S]{0,300}?\bSET\b[\s\S]{0,300}?\bstate\s*=/gi;
 
 /** A Drizzle-style `.update(contentItem)...set({ ... state ... })`. */
-const DRIZZLE_STATE_WRITE = /\.update\(\s*contentItem\s*\)[\s\S]{0,300}?\.set\(\s*\{[\s\S]{0,300}?\bstate\s*[:=]/;
+const DRIZZLE_STATE_WRITE = /\.update\(\s*contentItem\s*\)[\s\S]{0,300}?\.set\(\s*\{[\s\S]{0,300}?\bstate\s*[:=]/g;
+
+/**
+ * The one sanctioned escape hatch: a *test* fixture deliberately seeding an
+ * otherwise-unreachable state directly (bypassing the engine on purpose, to
+ * isolate a single precondition/guard in a class-5 test — an established
+ * pattern in this codebase, mirroring `seedBareContentItem`). A line
+ * claiming the exemption must say so within a few lines of the write, and
+ * only test files may claim it at all — production code has no legitimate
+ * reason to bypass the engine, marker or not.
+ */
+const TEST_FIXTURE_MARKER = /FF-06:\s*test fixture/i;
+const TEST_PATH = /(^|\/)test\//;
 
 function isSanctioned(relPath) {
   return relPath.replace(/\\/g, '/').endsWith(SANCTIONED_WRITER);
 }
 
+function isExempted(relPath, text, matchIndex) {
+  if (!TEST_PATH.test(relPath.replace(/\\/g, '/'))) return false;
+  const windowStart = Math.max(0, matchIndex - 200);
+  return TEST_FIXTURE_MARKER.test(text.slice(windowStart, matchIndex));
+}
+
 /**
  * The FF-06 static check: no source file other than the sanctioned writer
- * may issue a raw SQL or Drizzle write to `content_item.state`.
+ * may issue a raw SQL or Drizzle write to `content_item.state`, except a
+ * test file that explicitly marks the write as a deliberate fixture.
  */
 export function checkContentItemWriteAuthority(root, areas = ['apps', 'packages']) {
   const violations = [];
@@ -62,13 +81,13 @@ export function checkContentItemWriteAuthority(root, areas = ['apps', 'packages'
       if (isSanctioned(rel)) continue;
 
       const text = readFileSync(file, 'utf8');
-      const rawMatch = RAW_SQL_STATE_WRITE.exec(text);
-      if (rawMatch) {
+
+      for (const rawMatch of text.matchAll(RAW_SQL_STATE_WRITE)) {
+        if (isExempted(rel, text, rawMatch.index)) continue;
         violations.push(violation(rel, text, rawMatch.index, 'raw-sql-content-item-state-write'));
-        continue;
       }
-      const drizzleMatch = DRIZZLE_STATE_WRITE.exec(text);
-      if (drizzleMatch) {
+      for (const drizzleMatch of text.matchAll(DRIZZLE_STATE_WRITE)) {
+        if (isExempted(rel, text, drizzleMatch.index)) continue;
         violations.push(violation(rel, text, drizzleMatch.index, 'drizzle-content-item-state-write'));
       }
     }
@@ -85,6 +104,8 @@ function violation(rel, text, index, rule) {
     message:
       `${rel}:${line} writes content_item.state outside ${SANCTIONED_WRITER} — I-CT1 requires ` +
       `every state change to go through the workflow engine's transition executor ` +
-      `(workflows-state-machines.md §1). Route this write through WorkflowEngine.trigger(...) instead.`,
+      `(workflows-state-machines.md §1). Route this write through WorkflowEngine.trigger(...) instead, ` +
+      `or, in a test file only, mark a deliberate fixture write with "FF-06: test fixture" within a ` +
+      `few lines above it.`,
   };
 }

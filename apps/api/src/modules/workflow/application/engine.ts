@@ -58,8 +58,17 @@ export class WorkflowEngine {
 
       const actorId = params.actor.kind === 'user' ? params.actor.userId : 'system';
       const key = declaration.idempotencyKey(params.input, item);
+      // A plain `JSON.stringify` throws on a `bigint` (T11's `cost.amountMicros`,
+      // ADR-0018 style), so every T11 call would fail before ever reaching its
+      // precondition — the replacer stringifies it instead, which is fine: this
+      // hash only detects "same key, different request", never parsed back.
       const requestHash = createHash('sha256')
-        .update(JSON.stringify({ id: declaration.id, item: params.contentItemId, input: params.input }))
+        .update(
+          JSON.stringify(
+            { id: declaration.id, item: params.contentItemId, input: params.input },
+            (_key, value) => (typeof value === 'bigint' ? value.toString() : value),
+          ),
+        )
         .digest('hex');
 
       const outcome = await withIdempotencyKey(

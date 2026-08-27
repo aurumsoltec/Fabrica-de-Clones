@@ -221,16 +221,18 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
     effect: async (ctx) => {
       const providerJobId = randomUUID(); // stand-in for the provider's own job id (P11 supplies the real one).
       await ctx.repos.generation.markGenerationAttemptSubmitted(ctx.tx.tenantId, ctx.input.videoAttemptId, providerJobId);
-      await ctx.repos.generation.insertRenderJob({
+      const renderJob = await ctx.repos.generation.insertRenderJob({
         id: randomUUID(),
         tenantId: ctx.tx.tenantId,
         attemptId: ctx.input.videoAttemptId,
         providerRef: { vendor: 'mock', externalId: providerJobId },
         engine: ctx.input.engine,
       });
+      // `content_item.current_render_job_id` FKs to render_job, not to the
+      // generation_attempt it was submitted from — a distinct id.
       const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, {
         state: 'RENDERING',
-        currentRenderJobId: ctx.input.videoAttemptId,
+        currentRenderJobId: renderJob.id,
       });
       return { item, data: { providerJobId } };
     },
@@ -295,7 +297,10 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
       const cost = await recordTenantProviderCost(ctx.tx, costInput);
 
       const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'INGESTING' });
-      return { item, data: { reservationId, amountMicros: cost.entry.amountMicros ?? null, currency: cost.entry.currency } };
+      // A domain event payload is JSON (writeDomainEvent stringifies it) —
+      // a raw `bigint` (what `recordTenantProviderCost` returns) throws
+      // there, so it is carried through as a decimal string instead.
+      return { item, data: { reservationId, amountMicros: cost.entry.amountMicros?.toString() ?? null, currency: cost.entry.currency } };
     },
     events: (ctx, result) => [
       { type: 'RenderCompleted', payload: { contentItemId: ctx.item!.id, attemptId: ctx.input.attemptId, producedDurationSeconds: ctx.input.producedDurationSeconds } },

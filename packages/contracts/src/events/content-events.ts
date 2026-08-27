@@ -67,7 +67,8 @@ declare module './domain-event' {
     ProviderCostRecorded: {
       generationAttemptId: string;
       provider: string;
-      amountMicros: number;
+      /** A decimal string, never a JS number — never a `bigint` either (JSON has neither). */
+      amountMicros: string | null;
       currency: string;
     };
     RenderFailed: {

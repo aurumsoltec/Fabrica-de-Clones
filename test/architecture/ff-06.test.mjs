@@ -155,3 +155,42 @@ export interface ContentItemRepository {
     expect(checkContentItemWriteAuthority(root)).toEqual([]);
   });
 });
+
+describe('the "FF-06: test fixture" marker', () => {
+  it('exempts a marked direct write inside a test/ file', () => {
+    const root = seedRepo({
+      'apps/api/test/workflow/precondition.class5.integration.test.ts': `
+it('precondition violation', async () => {
+  // FF-06: test fixture — bypass the engine to isolate the precondition from the state guard.
+  await admin.query(\`UPDATE content_item SET state = 'RENDERING' WHERE id = $1\`, [item.id]);
+});
+`,
+    });
+    expect(checkContentItemWriteAuthority(root)).toEqual([]);
+  });
+
+  it('still flags an unmarked direct write inside a test/ file', () => {
+    const root = seedRepo({
+      'apps/api/test/workflow/sloppy.class5.integration.test.ts': `
+it('precondition violation', async () => {
+  await admin.query(\`UPDATE content_item SET state = 'RENDERING' WHERE id = $1\`, [item.id]);
+});
+`,
+    });
+    const violations = checkContentItemWriteAuthority(root);
+    expect(violations.map((v) => v.rule)).toContain('raw-sql-content-item-state-write');
+  });
+
+  it('does not exempt a marked write outside a test/ path — the marker is not a general escape hatch', () => {
+    const root = seedRepo({
+      'apps/api/src/modules/content/infrastructure/rogue-repository.ts': `
+export async function shortcut(client, tenantId, id) {
+  // FF-06: test fixture — this is not actually a test file.
+  await client.query(\`UPDATE content_item SET state = 'READY' WHERE tenant_id = $1 AND id = $2\`, [tenantId, id]);
+}
+`,
+    });
+    const violations = checkContentItemWriteAuthority(root);
+    expect(violations.map((v) => v.rule)).toContain('raw-sql-content-item-state-write');
+  });
+});
