@@ -121,6 +121,7 @@
   --vyra-surface-4: var(--vyra-light-surface-4);
   --vyra-border-subtle: rgba(8,9,10,0.08);
   --vyra-border-default: rgba(8,9,10,0.14);
+  --vyra-border-strong: rgba(8,9,10,0.45);
   --vyra-text-primary: var(--vyra-light-text-primary);
   --vyra-text-secondary: var(--vyra-light-text-secondary);
   --vyra-text-tertiary: var(--vyra-light-text-tertiary);
@@ -145,6 +146,7 @@
     --vyra-surface-4: var(--vyra-light-surface-4);
     --vyra-border-subtle: rgba(8,9,10,0.08);
     --vyra-border-default: rgba(8,9,10,0.14);
+    --vyra-border-strong: rgba(8,9,10,0.45);
     --vyra-text-primary: var(--vyra-light-text-primary);
     --vyra-text-secondary: var(--vyra-light-text-secondary);
     --vyra-text-tertiary: var(--vyra-light-text-tertiary);

@@ -51,13 +51,35 @@ function containerRunning(): boolean {
   return out.stdout.trim() === CONTAINER;
 }
 
+/**
+ * Wait for the *real* server, not the initdb one.
+ *
+ * The postgres entrypoint boots a temporary server to run initdb and any init
+ * scripts, then shuts it down and starts the real one. That temporary server is
+ * deliberately started with `listen_addresses=''`, so it accepts Unix-socket
+ * connections only.
+ *
+ * `pg_isready` defaults to the Unix socket, so it reports ready against the
+ * temporary server — after which the restart drops whatever connected in the
+ * meantime with "Connection terminated unexpectedly". The failure is
+ * load-dependent, which makes it look like flakiness rather than a race.
+ *
+ * Probing over TCP (`-h 127.0.0.1`) is the fix: it cannot succeed until the
+ * real server is listening, which is also the only server the tests can reach.
+ */
 function waitReady(user: string, database: string, timeoutMs = 60_000): boolean {
   const deadline = Date.now() + timeoutMs;
+  let consecutive = 0;
   while (Date.now() < deadline) {
-    const ready = spawnSync('docker', ['exec', CONTAINER, 'pg_isready', '-U', user, '-d', database], {
-      stdio: 'ignore',
-    });
-    if (ready.status === 0) return true;
+    const ready = spawnSync(
+      'docker',
+      ['exec', CONTAINER, 'pg_isready', '-h', '127.0.0.1', '-U', user, '-d', database],
+      { stdio: 'ignore' },
+    );
+    // Require two consecutive successes: the restart window is narrow, and a
+    // single probe can land either side of it.
+    consecutive = ready.status === 0 ? consecutive + 1 : 0;
+    if (consecutive >= 2) return true;
     spawnSync('sleep', ['1']);
   }
   return false;

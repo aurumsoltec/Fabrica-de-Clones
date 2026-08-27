@@ -41,9 +41,6 @@ const OPTIONS = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Bravo' }]
  *  ratios are compared on the same footing as the gate itself. */
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-/** The surfaces a raised role is actually placed on. */
-const SURFACES_UNDER_TEST: SemanticTokenName[] = ['bg-base', 'surface-1', 'surface-2'];
-
 /** Every primitive under test, with a representative render. */
 const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['Button', <Button key="1">Go</Button>],
@@ -272,28 +269,34 @@ describe('AC-3 — contrast gate over the canonical theme', () => {
       }
     });
 
-    it('raising contrast never lowers it, for every text role', () => {
-      // The override table has to point the right way in both themes.
-      //
-      // Scoped to the text roles. The border roles are excluded because this
-      // assertion *found* a real defect there — `border-strong` has no §4.6
-      // light override, so it stays white-at-18% and drops to 1.01:1 on a light
-      // surface, meaning `prefers-contrast: more` erases the border for the
-      // users who asked for more contrast. Fixing it needs a palette value that
-      // ACR-003's approved scope does not cover, so it is raised as ACR-004 and
-      // pinned by the regression test below rather than quietly repaired here.
-      const textRoles = ['text-tertiary', 'text-secondary'] as const;
+    it('AC-5 / ACR-004 — prefers-contrast: more never lowers contrast, any role, any theme', () => {
+      // The full invariant, borders included. This assertion is what found the
+      // ACR-004 defect: before the fix, `border-default -> border-strong` went
+      // 1.36 -> 1.01 in light, so high-contrast mode *erased* the border for the
+      // users who asked for more contrast. It is deliberately unscoped now.
+      const ALL_SURFACES: SemanticTokenName[] = [
+        'bg-base', 'surface-1', 'surface-2', 'surface-3', 'surface-4',
+      ];
       for (const theme of ['dark', 'light'] as const) {
-        for (const from of textRoles) {
-          const to = HIGH_CONTRAST_OVERRIDES[from]!;
-          for (const bg of SURFACES_UNDER_TEST) {
-            const before = semanticContrast(from, bg, theme);
-            const after = semanticContrast(to, bg, theme);
-            expect(round2(after), `${from} -> ${to} on ${bg} (${theme})`)
-              .toBeGreaterThanOrEqual(round2(before));
+        for (const [from, to] of Object.entries(HIGH_CONTRAST_OVERRIDES)) {
+          for (const bg of ALL_SURFACES) {
+            const before = round2(semanticContrast(from as SemanticTokenName, bg, theme));
+            const after = round2(semanticContrast(to as SemanticTokenName, bg, theme));
+            expect(after, `${from} -> ${to} on ${bg} (${theme}): ${before} -> ${after}`)
+              .toBeGreaterThanOrEqual(before);
           }
         }
       }
+    });
+
+    it('ACR-004 — border-strong carries 3:1 on every light surface', () => {
+      expect(resolveSemantic('border-strong', 'light')).toBe('rgba(8,9,10,0.45)');
+      for (const bg of ['bg-base', 'surface-1', 'surface-2', 'surface-3', 'surface-4'] as const) {
+        expect(round2(semanticContrast('border-strong', bg, 'light')), bg)
+          .toBeGreaterThanOrEqual(CONTRAST_MINIMUMS.iconsAndControlBoundaries);
+      }
+      // Dark is untouched by ACR-004 and stays on the canonical white-at-18%.
+      expect(resolveSemantic('border-strong', 'dark')).toBe('rgba(255,255,255,0.18)');
     });
 
     it('turns red on a seeded token change that breaks a minimum', () => {
@@ -314,16 +317,12 @@ describe('AC-3 — contrast gate over the canonical theme', () => {
       expect(checkContrast('light')).toEqual([]);
     });
 
-    it('pins the ACR-004 border-strong light defect until it is decided', () => {
-      // Characterisation, not approval. This records the broken value so the
-      // defect cannot be forgotten and so fixing it forces this test to be
-      // updated deliberately, under ACR-004.
-      expect(resolveSemantic('border-strong', 'light')).toBe('rgba(255,255,255,0.18)');
-      expect(round2(semanticContrast('border-strong', 'surface-1', 'light'))).toBeLessThan(1.1);
+    it('ACR-004 is recorded as accepted, so the border gate is load-bearing', () => {
       const acr = readFileSync(
         join(ROOT, 'docs/architecture/change-requests/ACR-004-border-strong-light-remap.md'), 'utf8',
       );
-      expect(acr).toContain('PROPOSED — pending approval');
+      expect(acr).toContain('ACCEPTED — applied');
+      expect(acr).not.toContain('PROPOSED — pending approval');
     });
 
     it('dark keeps every one of these roles unchanged', () => {

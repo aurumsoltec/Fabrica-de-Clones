@@ -99,6 +99,14 @@ export interface ContrastPair {
   readonly background: SemanticTokenName;
   readonly minimum: number;
   readonly rule: string;
+  /**
+   * Themes this pair applies to. Omitted means both.
+   *
+   * Used only where a role's obligation genuinely differs per theme — see the
+   * `border-strong` pairs, where ACR-004 fixed light to 3:1 and deliberately
+   * left canonical dark alone.
+   */
+  readonly themes?: readonly ('dark' | 'light')[];
 }
 
 const SURFACES: SemanticTokenName[] = ['bg-base', 'surface-1', 'surface-2', 'surface-3', 'surface-4'];
@@ -180,11 +188,33 @@ const accentPairs = (): ContrastPair[] => [
   },
 ];
 
+/**
+ * `border-strong` — the one border role that carries a 3:1 obligation (ACR-004).
+ *
+ * §4.3 assigns it to hover, dragging and emphasis: states where the border *is*
+ * the thing identifying the component or its state, which is exactly WCAG
+ * 1.4.11's non-text contrast case. `border-subtle` and `border-default` remain
+ * unenumerated — a 6%/8% separator is decorative and 1.4.11 exempts it.
+ *
+ * Light only. Canonical dark sits at 1.62–1.79:1 and ACR-004's approved scope
+ * was explicitly the light theme, so raising dark would be an unrequested change
+ * to the canonical palette. Recorded in ACR-004 as the residual item.
+ */
+const borderPairs = (): ContrastPair[] =>
+  SURFACES.map((background) => ({
+    foreground: 'border-strong' as SemanticTokenName,
+    background,
+    minimum: CONTRAST_MINIMUMS.iconsAndControlBoundaries,
+    rule: '§5.5 icons and control boundaries (WCAG 1.4.11, ACR-004)',
+    themes: ['light'] as const,
+  }));
+
 const BASE_PAIRS: readonly ContrastPair[] = [
   ...bodyTextPairs(),
   ...tertiaryPairs(),
   ...statusPairs(),
   ...accentPairs(),
+  ...borderPairs(),
 ];
 
 /**
@@ -224,6 +254,7 @@ export interface ContrastFailure extends ContrastPair {
 /** Evaluate every §5.5 pair in a theme. */
 export function checkContrast(theme: 'dark' | 'light'): ContrastFailure[] {
   return CONTRAST_PAIRS.flatMap((pair) => {
+    if (pair.themes && !pair.themes.includes(theme)) return [];
     const actual = semanticContrast(pair.foreground, pair.background, theme);
     // Round to two places: a 4.4999 failure is a rounding artefact, not a
     // design decision.
@@ -232,14 +263,3 @@ export function checkContrast(theme: 'dark' | 'light'): ContrastFailure[] {
   });
 }
 
-/**
- * Border roles are deliberately **not** enumerated as contrast pairs.
- *
- * `border-subtle` is white at 6% — a decorative separator, which WCAG 1.4.11
- * exempts. Holding it to 3:1 would force a palette change the design never
- * intended. The boundary that *is* meaningful — an input's rest edge — is
- * carried by `border-default` plus the control's own fill, and §5.5 does not
- * enumerate it. Recorded here so the omission reads as a decision rather than
- * an oversight; revisiting it needs an ACR, not a test edit.
- */
-export const BORDER_PAIRS_EXCLUDED = true;

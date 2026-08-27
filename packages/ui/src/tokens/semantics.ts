@@ -145,6 +145,12 @@ export const LIGHT_THEME_OVERRIDES: Partial<Record<SemanticTokenName, SemanticTo
   'surface-4': alias('light-surface-4', 'Popover, dropdown, drawer (light) + shadow-3'),
   'border-subtle': literal('rgba(8,9,10,0.08)', 'Default separator (light)'),
   'border-default': literal('rgba(8,9,10,0.14)', 'Input rest, table outer (light)'),
+  // ACR-004: §4.6 omitted this role, so light inherited the dark white-at-18%
+  // value and rendered white-on-white (1.00:1) — invisible, and *lower* than
+  // `border-default`, so `prefers-contrast: more` erased the border it was
+  // supposed to strengthen. 0.45 is the minimum alpha reaching WCAG 1.4.11's
+  // 3:1 on every light surface (worst: 3.07 on `surface-3`).
+  'border-strong': literal('rgba(8,9,10,0.45)', 'Hover, dragging, emphasis (light)'),
   'text-primary': alias('light-text-primary', 'Primary reading text (light)'),
   'text-secondary': alias('light-text-secondary', 'Supporting text (light)'),
   'text-tertiary': alias('light-text-tertiary', 'Meta, timestamps (light)'),

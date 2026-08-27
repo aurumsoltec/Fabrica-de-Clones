@@ -356,11 +356,47 @@ preference). It is a remap of the same semantic tokens; no component changes.
 | `surface-4` | `#24282C` | `#FFFFFF` + `shadow-3` |
 | `border-subtle` | `rgba(255,255,255,.06)` | `rgba(8,9,10,.08)` |
 | `border-default` | `rgba(255,255,255,.10)` | `rgba(8,9,10,.14)` |
+| `border-strong` | `rgba(255,255,255,.18)` | `rgba(8,9,10,.45)` |
 | `text-primary` | `#F3F6F7` | `#0E1012` |
 | `text-secondary` | `#A9B2B8` | `#4B5359` |
 | `text-tertiary` | `#727C83` | `#6B747A` |
-| `accent-solid` | `lime-400` | `lime-700` |
+| `accent-solid` | `lime-400` | `lime-800` |
 | `text-on-accent` | `#0A0D04` | `#FFFFFF` |
+
+`border-strong` was added by **ACR-004**. The table originally omitted it, so
+light inherited the dark white-at-18% value and rendered white-on-white
+(1.00:1) — invisible, and *below* `border-default`, which meant
+`prefers-contrast: more` erased the very border it was supposed to strengthen.
+`.45` is the minimum alpha reaching WCAG 1.4.11's 3:1 on every light surface
+(worst case 3.07:1 on `surface-3`).
+
+`accent-solid` moved `lime-700` → `lime-800` under **ACR-003**: no ink reached
+4.5:1 over `lime-700` (white 4.43, `ink-900` 4.42), so the fill itself had to
+darken for `text-on-accent` to clear the §5.5 body-text line. It is now 5.33:1
+with white.
+
+#### 4.6.1 Status and accent ink in light (ACR-003)
+
+The dark status palette (§5.1) is tuned for light-on-dark and inverts to
+1.7–2.4:1 on white, so these roles are remapped too. Same hues, luminosity only.
+
+| Semantic | Dark | Light | vs `surface-1` | vs `surface-2` |
+|---|---|---|---|---|
+| `status-success-text` | `#4FDCA0` | `#197E53` | 5.06:1 | 4.54:1 |
+| `status-warning-text` | `#F7C465` | `#976508` | 5.02:1 | 4.51:1 |
+| `status-danger-text` | `#FF7A78` | `#E00300` | 5.02:1 | 4.51:1 |
+| `status-info-text` | `#7FC0FF` | `#006DD7` | 5.04:1 | 4.52:1 |
+| `status-neutral-text` | `#A9B2B8` | `#647179` | 5.02:1 | 4.51:1 |
+| `status-active-text` | `lime-300` | `lime-800` `#557510` | 5.33:1 | 4.79:1 |
+| `status-identity-text` | `violet-300` | `violet-700` `#6D28D9` | 7.10:1 | 6.38:1 |
+| `accent-text` | `lime-300` | `lime-800` `#557510` | 5.33:1 | 4.79:1 |
+
+`lime-800` `#557510` is the one primitive ACR-003 added, filling the gap the
+lime scale already left at 800; it serves `accent-solid`, `accent-text` and
+`status-active-text`. `status-identity-text` reuses the existing `violet-700`,
+so violet keeps its four sanctioned families (§4.5) and no new hue enters the
+palette. No new semantic role was created: every entry above remaps a role that
+already existed in dark.
 
 Theme resolution order: explicit user choice → `prefers-color-scheme` → dark.
 The choice is stored server-side on the user profile so it survives devices.
