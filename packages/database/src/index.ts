@@ -56,4 +56,12 @@ export {
   type WriteDomainEventInput,
 } from './outbox';
 
+export {
+  runRelayOnce,
+  type OutboxPublisher,
+  type PublishableDomainEvent,
+  type RelayRunOptions,
+  type RelayRunResult,
+} from './outbox-relay';
+
 export * as schema from './schema';
