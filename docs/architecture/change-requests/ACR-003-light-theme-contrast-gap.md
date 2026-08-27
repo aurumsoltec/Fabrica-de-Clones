@@ -1,7 +1,7 @@
 # ARCHITECTURE CHANGE REQUEST 003 — the light theme cannot satisfy the §5.5 contrast contract
 
 - **Raised by**: Wave 2 execution, story `P18.02`
-- **Status**: `OPEN — blocking`
+- **Status**: `PROPOSED — pending approval` (blocking)
 - **Raised on**: 2026-08-27
 - **Blocks**: `P18.02` only
 - **Does not block**: every other `P18` story — none depends on `P18.02`
@@ -71,20 +71,110 @@ that the Product Experience is frozen and must not be reinterpreted.
 | Lower the §5.5 minimum for light | Weakens an accessibility contract to make an implementation pass — the opposite of what AC-4 exists to do. |
 | Ship light non-conformant | Contradicts AC-4, and §23 treats accessibility as an architectural requirement rather than later polish. |
 
-## Recommendation (minimal)
+## Recommendation (minimal) — PROPOSED, pending approval
 
-Extend §4.6's remap table with the roles it currently omits, and adjust the one
-marginal pair:
+### Correction to the original recommendation
 
-1. Add light-theme values for the seven `status-*-text` roles and for
-   `accent-text`, each meeting 3:1 on `surface-1` **and** `surface-2`. In
-   practice this means the `-700`/`-800` end of each status ramp rather than the
-   `-300`/`-400` end used on dark.
-2. Either set light `text-on-accent` to a dark ink (which reaches ~9:1 on
-   `lime-700`) **or** define a light `accent-solid` one step darker. The first
-   is smaller and keeps §4.5's ramp untouched.
+The first draft of this ACR suggested swapping light `text-on-accent` to a dark
+ink, claiming it would reach ~9:1. **That is wrong.** Measured against
+`lime-700` (`#5F830F`):
 
-Both are additive to §4.6 and change nothing about the canonical dark theme.
+| Ink on light `accent-solid` `#5F830F` | Ratio |
+|---|---|
+| `#FFFFFF` (current, §4.6) | 4.43:1 |
+| `ink-900` `#0A0D04` | 4.42:1 |
+| `ink-950` `#0E1012` | 4.30:1 |
+| `lime-100` `#EAFCC4` | 4.05:1 |
+
+`lime-700` sits almost exactly at the worst point of the curve: **no ink
+reaches 4.5:1**, because darkening the text improves nothing that lightening
+does not undo. The fill itself has to move.
+
+### Principle applied
+
+Hue and saturation are held **fixed**; only lightness moves, and only as far as
+the gate requires. Where the palette already defines a light-theme step
+(§4.5 names `lime-700` "Accent on light theme fills" and `violet-700` "Violet on
+light theme"), that existing step is reused rather than a new colour invented.
+No new token roles are introduced — every value below fills a role that already
+exists in `semantics.ts`.
+
+### Which minimum applies
+
+§5.5 sets 4.5:1 for body text and 3:1 for icons and control boundaries. A status
+chip is not an icon: §5.2 requires that "the label always accompanies it", so
+the chip renders **text**. Both tiers are therefore given below, and **Tier B
+(4.5:1) is the recommended one** because it is valid whether the token is used
+as a label or as an icon.
+
+---
+
+### Tier B — recommended (4.5:1, valid as text)
+
+| Semantic role | Dark (unchanged) | Proposed light | vs `surface-1` `#FFFFFF` | vs `surface-2` `#F1F3F3` |
+|---|---|---|---|---|
+| `status-success-text` | `#4FDCA0` | **`#197E53`** | 5.06:1 | 4.54:1 |
+| `status-warning-text` | `#F7C465` | **`#976508`** | 5.02:1 | 4.51:1 |
+| `status-danger-text` | `#FF7A78` | **`#E00300`** | 5.02:1 | 4.51:1 |
+| `status-info-text` | `#7FC0FF` | **`#006DD7`** | 5.04:1 | 4.52:1 |
+| `status-neutral-text` | `#A9B2B8` | **`#647179`** | 5.02:1 | 4.51:1 |
+| `status-active-text` | `#C4F55B` | **`#557510`** | 5.33:1 | 4.79:1 |
+| `status-identity-text` | `#C6B8FD` | **`#6D28D9`** *(violet-700, existing)* | 7.10:1 | 6.38:1 |
+| `accent-text` | `#C4F55B` | **`#557510`** | 5.33:1 | 4.79:1 |
+
+### The accent fill pair
+
+| Token | Current light | Proposed light | Result |
+|---|---|---|---|
+| `accent-solid` | `lime-700` `#5F830F` | **`#557510`** | — |
+| `text-on-accent` | `#FFFFFF` | **`#FFFFFF`** (unchanged) | **5.33:1** ✅ |
+
+`#557510` is `lime-700` darkened by roughly 7% lightness at the same hue (79°)
+and the same saturation. It sits between `lime-700` (`#5F830F`) and `lime-900`
+(`#2E400B`) on the existing ramp, and **one value serves three roles** —
+`accent-solid`, `accent-text` and `status-active-text` — so the light theme
+gains exactly one new lime step rather than three.
+
+§4.6's `text-on-accent: #FFFFFF` is kept exactly as written.
+
+---
+
+### Tier A — alternative (3:1, icon/large-text only)
+
+Preserves the palette more closely, but is only defensible if a status token is
+never used as a text label — which §5.2 makes unlikely.
+
+| Role | Proposed light | vs `surface-1` | vs `surface-2` |
+|---|---|---|---|
+| `status-success-text` | `#209F69` | 3.37:1 | 3.03:1 |
+| `status-warning-text` | `#BE7F0A` | 3.37:1 | 3.03:1 |
+| `status-danger-text` | `#FF4845` | 3.35:1 | 3.01:1 |
+| `status-info-text` | `#168CFF` | 3.37:1 | 3.03:1 |
+| `status-neutral-text` | `#818E97` | 3.36:1 | 3.02:1 |
+| `status-active-text` | `#5F830F` *(lime-700, existing)* | 4.43:1 | 3.98:1 |
+| `status-identity-text` | `#6D28D9` *(violet-700, existing)* | 7.10:1 | 6.38:1 |
+| `accent-text` | `#5F830F` *(lime-700, existing)* | 4.43:1 | 3.98:1 |
+
+Tier A still does **not** fix the `accent-solid` / `text-on-accent` pair; that
+change is required under either tier.
+
+### Identity impact
+
+- **lime remains the primary accent** — one darker step is added for light only;
+  the dark theme, which §4.2 makes canonical, is untouched.
+- **violet keeps its four sanctioned families** and reuses the `violet-700` step
+  the document already defines for light.
+- Every status hue is preserved to the degree: 154° success, 39° warning, 1°
+  danger, 210° info, 204° neutral, 79° active, 252° identity.
+- **No new token role** is created. Nothing outside §4.6's remap table changes.
+
+### Verification
+
+All ratios above are computed by `packages/ui/src/tokens/contrast.ts`, the same
+engine the P18.02 gate uses, compositing over the light `surface-1` and
+`surface-2` values §4.6 already defines. On approval, the change is data only:
+`LIGHT_THEME_OVERRIDES` in `semantics.ts` is already structured to take these
+eight roles, and P18.02 AC-4 then passes for both themes with no test change.
 
 ## Required to unblock
 
@@ -93,6 +183,11 @@ Both are additive to §4.6 and change nothing about the canonical dark theme.
    match — it is already structured to take them, so this is a data change.
 3. `P18.02` AC-4 then passes for both themes with no test change: the contrast
    engine already enumerates and checks both.
+
+## Status
+
+Proposal recorded for approval. **No code, token or document value has been
+changed.** `P18.02` remains blocked.
 
 ## Execution state at the time of raising
 
