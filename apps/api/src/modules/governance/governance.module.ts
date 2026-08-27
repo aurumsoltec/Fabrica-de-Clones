@@ -33,16 +33,38 @@ export interface GovernanceModuleOptions {
  * services for the FF-30 guard and the revocation cascade without any
  * cross-module `infrastructure/`/`domain/` import (architecture.md §4.1
  * rule 2) and without a duplicate-registration hazard.
+ *
+ * `digital-twin`/`voice-identity` are re-exported *as modules* (P8.08) so
+ * `workflow` — which needs `DigitalTwinService`/`VoiceCloneService` for G-3
+ * and T08's voice-readiness check — can inject them by importing *this*
+ * module's already-built instance (`AppModule` constructs
+ * `GovernanceModule.register(...)` once and passes the same object to
+ * `WorkflowModule`), rather than registering `digital-twin`/`voice-identity`
+ * a second time itself. NestJS only lets a module re-export a provider it
+ * imported by re-exporting the *module* that provides it — `exports:
+ * [DigitalTwinService]` alone throws `UnknownExportException` at bootstrap
+ * ("Nest cannot export a provider that is not part of the currently
+ * processed module") — so the built module instances are named here rather
+ * than inlined directly into `imports`.
  */
 @Module({})
 export class GovernanceModule {
   static register(options: GovernanceModuleOptions): DynamicModule {
+    const digitalTwinModule = DigitalTwinModule.register({
+      database: options.database,
+      avatarProvider: options.avatarProvider,
+    });
+    const voiceIdentityModule = VoiceIdentityModule.register({
+      database: options.database,
+      voiceProvider: options.voiceProvider,
+    });
+
     return {
       module: GovernanceModule,
       imports: [
         DigitalIdentityModule.register({ database: options.database }),
-        DigitalTwinModule.register({ database: options.database, avatarProvider: options.avatarProvider }),
-        VoiceIdentityModule.register({ database: options.database, voiceProvider: options.voiceProvider }),
+        digitalTwinModule,
+        voiceIdentityModule,
       ],
       controllers: [StudioGovernanceController, ControlGovernanceController, PortalGovernanceController],
       providers: [
@@ -52,7 +74,7 @@ export class GovernanceModule {
         RevocationService,
         GenerationConsentGuard,
       ],
-      exports: [ConsentService, RevocationService, GenerationConsentGuard],
+      exports: [ConsentService, RevocationService, GenerationConsentGuard, digitalTwinModule, voiceIdentityModule],
     };
   }
 }

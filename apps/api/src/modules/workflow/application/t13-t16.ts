@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { ErrorCode } from '@vyra/contracts';
 import { videoApprovalActorAllowed } from './approval-actor';
-import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from '../domain/transition';
+import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from './transition-types';
 
 /**
  * T13-T16 — QA and approval (P8.06). §2.5's two distinct gates: VYRA QA
@@ -12,6 +13,11 @@ import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclarati
  * record explicitly (AC-4), as defence in depth against a future edge added
  * carelessly to this catalog.
  */
+
+/** Every precondition failure below resolves to one of these — a typo'd code fails to compile. */
+const CONFLICT: ErrorCode = 'conflict';
+const VALIDATION_FAILED: ErrorCode = 'validation_failed';
+const STATE_TRANSITION_NOT_ALLOWED: ErrorCode = 'state_transition_not_allowed';
 
 export interface T13Input {
   attemptId: string;
@@ -40,7 +46,7 @@ const T13: TransitionDeclaration<T13Input> = {
   precondition: async (ctx) => {
     const existing = await ctx.repos.generation.findQaRecordByAttempt(ctx.tx.tenantId, ctx.input.attemptId);
     if (existing && existing.verdict === 'fail') {
-      return fail('conflict', 'this attempt already has a recorded fail verdict');
+      return fail(CONFLICT, 'this attempt already has a recorded fail verdict');
     }
     return ok();
   },
@@ -71,7 +77,7 @@ const T14: TransitionDeclaration<T14Input> = {
   from: ['QA'],
   to: 'REVISION_REQUESTED',
   actor: (actor) => actor.kind === 'user' && actor.roles.includes('QA_REVIEWER'),
-  precondition: async (ctx) => (ctx.input.reason.trim().length > 0 ? ok() : fail('validation_failed', 'reason is required')),
+  precondition: async (ctx) => (ctx.input.reason.trim().length > 0 ? ok() : fail(VALIDATION_FAILED, 'reason is required')),
   effect: async (ctx) => {
     const reviewerId = ctx.actor.kind === 'user' ? ctx.actor.userId : 'system';
     await ctx.repos.generation.insertQaRecord({
@@ -101,13 +107,13 @@ const T15: TransitionDeclaration<T15Input> = {
   // "portal user; or system when policy = AUTO" (P8.09).
   actor: (actor, ctx) => videoApprovalActorAllowed(actor, ctx.tx),
   precondition: async (ctx) => {
-    if (!ctx.item!.mediaAssetId) return fail('conflict', 'video asset is not present');
+    if (!ctx.item!.mediaAssetId) return fail(CONFLICT, 'video asset is not present');
     // AC-4 — no path allows T15 to fire without T13 having occurred,
     // regardless of tenant policy: re-verified explicitly, not only implied
     // by VIDEO_REVIEW being reachable solely through T13.
     const qa = await ctx.repos.generation.findQaRecordByAttempt(ctx.tx.tenantId, ctx.input.attemptId);
     if (!qa || qa.verdict !== 'pass') {
-      return fail('state_transition_not_allowed', 'no passing human QA verdict (T13) exists for this attempt');
+      return fail(STATE_TRANSITION_NOT_ALLOWED, 'no passing human QA verdict (T13) exists for this attempt');
     }
     return ok();
   },
@@ -128,7 +134,7 @@ const T16: TransitionDeclaration<T16Input> = {
   from: ['VIDEO_REVIEW'],
   to: 'REVISION_REQUESTED',
   actor: (actor) => actor.kind === 'user' && actor.roles.includes('portal_user'),
-  precondition: async (ctx) => (ctx.input.reason.trim().length > 0 ? ok() : fail('validation_failed', 'reason is required')),
+  precondition: async (ctx) => (ctx.input.reason.trim().length > 0 ? ok() : fail(VALIDATION_FAILED, 'reason is required')),
   effect: async (ctx) => {
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'REVISION_REQUESTED' });
     return { item };

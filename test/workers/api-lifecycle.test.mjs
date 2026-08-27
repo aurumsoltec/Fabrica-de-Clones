@@ -290,29 +290,37 @@ describe('AC-2 — the module layout has a single, still-honoured registration p
    * ahead of the epic that owns it — true of wave 1 as a historical fact, and
    * still true today: no module is registered ahead of its epic. `identity`
    * (module 1) is P3's; `digital-identity`, `digital-twin`, `voice-identity`
-   * and `governance` (modules 4, 5, 6, 21) are P5's — not a sixth, not a
-   * placeholder, not a module some other epic owns.
+   * and `governance` (modules 4, 5, 6, 21) are P5's; `content` and `workflow`
+   * (modules 8, 10) are P8's — not a placeholder, not a module some other
+   * epic owns.
    *
-   * `identity` and `governance` both need a live `VyraDatabase` at boot, so
-   * neither sits in the static, options-free `DOMAIN_MODULES` array a later
-   * options-free module still would; `app.module.ts` documents why.
-   * `digital-identity`, `digital-twin` and `voice-identity` are registered
-   * only nested inside `governance`'s own `imports` (its declared
-   * `allowedDependencies`), never a second time at `AppModule`'s top level —
-   * that is what keeps each of their controllers bound exactly once.
-   * `DOMAIN_MODULES` itself stays empty, which is what the first assertion
+   * `identity`, `governance`, `content` and `workflow` all need a live
+   * `VyraDatabase` at boot, so none sits in the static, options-free
+   * `DOMAIN_MODULES` array a later options-free module still would;
+   * `app.module.ts` documents why. `digital-identity`, `digital-twin` and
+   * `voice-identity` are registered only nested inside `governance`'s own
+   * `imports` (its declared `allowedDependencies`), never a second time at
+   * `AppModule`'s top level — that is what keeps each of their controllers
+   * bound exactly once; `workflow` reuses that same built `governance`
+   * instance rather than importing `digital-twin`/`voice-identity` itself
+   * (P8.08's `WorkflowModuleOptions.governanceModule` doc comment). `
+   * DOMAIN_MODULES` itself stays empty, which is what the first assertion
    * below still pins.
    */
-  it('registers exactly the modules the current epic state owns (P3: identity; P5: governance + its dependencies)', () => {
+  it('registers exactly the modules the current epic state owns (P3: identity; P5: governance + its dependencies; P8: content, workflow)', () => {
     const appModule = readFileSync(join(API, 'src', 'app.module.ts'), 'utf8');
     expect(appModule).toMatch(/DOMAIN_MODULES[^=]*=\s*\[\s*\]/);
     expect(appModule).toContain('IdentityModule');
     expect(appModule).toContain('GovernanceModule');
+    expect(appModule).toContain('ContentModule');
+    expect(appModule).toContain('WorkflowModule');
 
     const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
-    expect(modules).toEqual(['digital-identity', 'digital-twin', 'governance', 'identity', 'voice-identity']);
+    expect(modules).toEqual([
+      'content', 'digital-identity', 'digital-twin', 'governance', 'identity', 'voice-identity', 'workflow',
+    ]);
   });
 });

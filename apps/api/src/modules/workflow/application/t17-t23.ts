@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { releaseUsage, type TenantTransaction } from '@vyra/database';
-import type { ContentItemBlockedReason } from '@vyra/contracts';
-import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from '../domain/transition';
+import type { ContentItemBlockedReason, ErrorCode } from '@vyra/contracts';
+import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from './transition-types';
 
 /**
  * T17-T23 — scheduling, publication and terminal states (P8.07). "channel
@@ -10,6 +10,12 @@ import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclarati
  * asserted booleans on the trigger input, the same stand-in shape T04/T05
  * use for a precondition whose real implementation belongs to a later epic.
  */
+
+/** Every precondition failure below resolves to one of these — a typo'd code fails to compile. */
+const CONNECTION_INVALID: ErrorCode = 'connection_invalid';
+const VALIDATION_FAILED: ErrorCode = 'validation_failed';
+const CONFLICT: ErrorCode = 'conflict';
+const NOT_FOUND: ErrorCode = 'not_found';
 
 export interface T17Input {
   channelId: string;
@@ -58,12 +64,12 @@ const T17: TransitionDeclaration<T17Input> = {
   actor: (actor) =>
     actor.kind === 'user' && (actor.roles.includes('portal_user') || actor.roles.includes('PUBLISHER')),
   precondition: async (ctx) => {
-    if (!ctx.input.channelConnected) return fail('connection_invalid', 'channel is not connected');
+    if (!ctx.input.channelConnected) return fail(CONNECTION_INVALID, 'channel is not connected');
     if (new Date(ctx.input.scheduledFor).getTime() <= Date.now()) {
-      return fail('validation_failed', 'scheduledFor must be in the future');
+      return fail(VALIDATION_FAILED, 'scheduledFor must be in the future');
     }
     const live = await ctx.repos.publication.findLiveByItemAndChannel(ctx.tx.tenantId, ctx.item!.id, ctx.input.channelId);
-    if (live) return fail('conflict', 'a live schedule already exists for this item and channel');
+    if (live) return fail(CONFLICT, 'a live schedule already exists for this item and channel');
     return ok();
   },
   effect: async (ctx) => {
@@ -93,9 +99,9 @@ const T18: TransitionDeclaration<T18Input> = {
   actor: (actor) => actor.kind === 'system',
   precondition: async (ctx) => {
     const publication = await ctx.repos.publication.findById(ctx.tx.tenantId, ctx.input.publicationId);
-    if (!publication) return fail('not_found', 'scheduled publication not found');
-    if (publication.scheduledFor.getTime() > Date.now()) return fail('conflict', 'schedule is not yet due');
-    if (!ctx.input.tokenValid) return fail('connection_invalid', 'social connection token is not valid');
+    if (!publication) return fail(NOT_FOUND, 'scheduled publication not found');
+    if (publication.scheduledFor.getTime() > Date.now()) return fail(CONFLICT, 'schedule is not yet due');
+    if (!ctx.input.tokenValid) return fail(CONNECTION_INVALID, 'social connection token is not valid');
     return ok();
   },
   effect: async (ctx) => {
@@ -116,7 +122,7 @@ const T19: TransitionDeclaration<T19Input> = {
   actor: (actor) => actor.kind === 'system',
   precondition: async (ctx) => {
     const publication = await ctx.repos.publication.findById(ctx.tx.tenantId, ctx.input.publicationId);
-    if (!publication) return fail('not_found', 'scheduled publication not found');
+    if (!publication) return fail(NOT_FOUND, 'scheduled publication not found');
     return ok();
   },
   effect: async (ctx) => {
@@ -140,7 +146,7 @@ const T20: TransitionDeclaration<T20Input> = {
   actor: (actor) => actor.kind === 'system',
   precondition: async (ctx) => {
     const publication = await ctx.repos.publication.findById(ctx.tx.tenantId, ctx.input.publicationId);
-    if (!publication) return fail('not_found', 'scheduled publication not found');
+    if (!publication) return fail(NOT_FOUND, 'scheduled publication not found');
     return ok();
   },
   effect: async (ctx) => {
@@ -162,7 +168,7 @@ const T21: TransitionDeclaration<T21Input> = {
   to: 'CANCELLED',
   actor: (actor) =>
     (actor.kind === 'user' && (actor.roles.includes('portal_user') || actor.roles.includes('OPERATIONS_MANAGER'))),
-  precondition: async (ctx) => (ctx.item!.state === 'PUBLISHED' ? fail('conflict', 'a published item cannot be cancelled') : ok()),
+  precondition: async (ctx) => (ctx.item!.state === 'PUBLISHED' ? fail(CONFLICT, 'a published item cannot be cancelled') : ok()),
   effect: async (ctx) => {
     await releaseHeldReservationIfAny(ctx.tx, ctx.item!.id, 'cancelled');
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'CANCELLED' });
@@ -213,7 +219,7 @@ function buildT23(options: BuildT23Options): TransitionDeclaration<T23Input> {
     precondition: async (ctx) => {
       const elapsedMs = Date.now() - ctx.item!.stateEnteredAt.getTime();
       const retentionMs = options.retentionDays * 24 * 60 * 60 * 1000;
-      if (elapsedMs < retentionMs) return fail('conflict', `retention window (${options.retentionDays}d) has not elapsed`);
+      if (elapsedMs < retentionMs) return fail(CONFLICT, `retention window (${options.retentionDays}d) has not elapsed`);
       return ok();
     },
     effect: async (ctx) => {

@@ -12,6 +12,8 @@ import { HealthController } from './health/health.controller';
 import { COMMIT_SHA } from './health/health.tokens';
 import { GovernanceModule, type GovernanceModuleOptions } from './modules/governance/governance.module';
 import { IdentityModule, type IdentityModuleOptions } from './modules/identity/identity.module';
+import { ContentModule, type ContentModuleOptions } from './modules/content/content.module';
+import { WorkflowModule, type WorkflowModuleOptions } from './modules/workflow/workflow.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 
 /**
@@ -55,6 +57,18 @@ export interface AppModuleOptions {
    */
   governance?: GovernanceModuleOptions;
   /**
+   * `content` (module 8, P8.01) needs the same live `VyraDatabase`.
+   */
+  content?: ContentModuleOptions;
+  /**
+   * `workflow` (module 10, P8.03) needs `governance` present too — G-1/G-3
+   * (`WorkflowGuards`) inject `GenerationConsentGuard`/`DigitalTwinService`/
+   * `VoiceCloneService`, all of which only exist once `governanceModule` is
+   * built. `catalog` is required within it (no default retention/revision-
+   * limit/ingestion-budget literal — FF-13).
+   */
+  workflow?: Omit<WorkflowModuleOptions, 'database' | 'governanceModule'>;
+  /**
    * The webhook intake's connection (P7.06). Required: unlike `commitSha`,
    * there is no meaningful default — a process that cannot reach the
    * database should fail to boot, not boot with a route that will fail on
@@ -75,6 +89,15 @@ export class AppModule implements NestModule {
   static register(options: AppModuleOptions): DynamicModule {
     const identityModule = options.identity ? IdentityModule.register(options.identity) : null;
     const governanceModule = options.governance ? GovernanceModule.register(options.governance) : null;
+    const contentModule = options.content ? ContentModule.register(options.content) : null;
+    // `workflow` reuses the *same* `governanceModule` instance passed into
+    // `imports` below — see `WorkflowModuleOptions.governanceModule`'s doc
+    // comment for why a second `GovernanceModule.register(...)` call would
+    // double-bind governance's own controllers.
+    const workflowModule =
+      options.workflow && governanceModule
+        ? WorkflowModule.register({ ...options.workflow, database: options.database, governanceModule })
+        : null;
 
     return {
       module: AppModule,
@@ -82,6 +105,8 @@ export class AppModule implements NestModule {
         ...DOMAIN_MODULES,
         ...(identityModule ? [identityModule] : []),
         ...(governanceModule ? [governanceModule] : []),
+        ...(contentModule ? [contentModule] : []),
+        ...(workflowModule ? [workflowModule] : []),
         // Platform infrastructure, not a domain module — see WebhooksModule's
         // own doc comment.
         WebhooksModule.register({

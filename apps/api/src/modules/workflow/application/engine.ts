@@ -8,8 +8,13 @@ import {
   TransitionPreconditionFailedError,
   TransitionStateMismatchError,
 } from '../domain/errors';
-import type { TransitionContext, TransitionDeclaration, TransitionEffectResult } from '../domain/transition';
-import { WORKFLOW_UNIT_OF_WORK, type WorkflowUnitOfWork } from '../domain/ports';
+import { WORKFLOW_UNIT_OF_WORK } from '../domain/ports';
+import type {
+  TransitionContext,
+  TransitionDeclaration,
+  TransitionEffectResult,
+  WorkflowUnitOfWorkWithTx,
+} from './transition-types';
 
 /**
  * The transition engine core (P8.03) — `workflows-state-machines.md` §1.
@@ -40,7 +45,7 @@ export interface TriggerParams<TInput> {
 
 @Injectable()
 export class WorkflowEngine {
-  constructor(@Inject(WORKFLOW_UNIT_OF_WORK) private readonly uow: WorkflowUnitOfWork) {}
+  constructor(@Inject(WORKFLOW_UNIT_OF_WORK) private readonly uow: WorkflowUnitOfWorkWithTx) {}
 
   async trigger<TInput>(
     declaration: TransitionDeclaration<TInput>,

@@ -84,6 +84,14 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
       commitSha: config.COMMIT_SHA,
       identity: { database, config, secrets: identitySecrets },
       governance: { database, avatarProvider, voiceProvider },
+      content: { database },
+      workflow: {
+        catalog: {
+          maxScriptRevisions: config.MAX_SCRIPT_REVISIONS,
+          ingestionRetryBudget: config.INGESTION_RETRY_BUDGET,
+          retentionDays: config.CONTENT_ITEM_RETENTION_DAYS,
+        },
+      },
       database,
     }),
     {

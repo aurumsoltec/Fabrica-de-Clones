@@ -11,8 +11,9 @@ import {
   reserveUsage,
   type TenantTransaction,
 } from '@vyra/database';
+import type { ErrorCode } from '@vyra/contracts';
 import { WorkflowGuards } from './guards';
-import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from '../domain/transition';
+import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from './transition-types';
 
 /**
  * T08-T12 — generation and ingestion (P8.05). The consumption rule
@@ -22,6 +23,12 @@ import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclarati
  * caller (a future P11 adapter, or a test fixture standing in for one), the
  * same boundary `provider-architecture.md`'s "attempts vs. execution" draws.
  */
+
+/** Every precondition failure below resolves to one of these — a typo'd code fails to compile. */
+const ENTITLEMENT_EXHAUSTED: ErrorCode = 'entitlement_exhausted';
+const NOT_FOUND: ErrorCode = 'not_found';
+const CONFLICT: ErrorCode = 'conflict';
+const STATE_TRANSITION_NOT_ALLOWED: ErrorCode = 'state_transition_not_allowed';
 
 export interface T08Input {
   scriptVersionId: string;
@@ -116,12 +123,12 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
       if (!consent.ok) return consent;
 
       const cycleId = await findActiveCycleId(ctx.tx);
-      if (!cycleId) return fail('entitlement_exhausted', 'no active subscription/billing cycle');
+      if (!cycleId) return fail(ENTITLEMENT_EXHAUSTED, 'no active subscription/billing cycle');
       const entitlement = await getEntitlement(ctx.tx, cycleId);
-      if (!entitlement) return fail('entitlement_exhausted', 'entitlement not yet derived for this cycle');
+      if (!entitlement) return fail(ENTITLEMENT_EXHAUSTED, 'entitlement not yet derived for this cycle');
       const balance = await getUsageBalance(ctx.tx, cycleId);
       if (!balance || balance.remainingSeconds < ctx.input.estimatedDurationSeconds) {
-        return fail('entitlement_exhausted', 'insufficient remaining capacity');
+        return fail(ENTITLEMENT_EXHAUSTED, 'insufficient remaining capacity');
       }
 
       // G-2 — the reservation itself, written here so precondition failure and the
@@ -171,12 +178,12 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
     actor: (actor) => actor.kind === 'system',
     precondition: async (ctx) => {
       const attempt = await ctx.repos.generation.findGenerationAttempt(ctx.tx.tenantId, ctx.input.voiceAttemptId);
-      if (!attempt || attempt.kind !== 'voice') return fail('not_found', 'voice attempt not found');
+      if (!attempt || attempt.kind !== 'voice') return fail(NOT_FOUND, 'voice attempt not found');
       // "audio asset ingested to S3" — the voice attempt reports a completed,
       // asset-referenced generation (P8 has no separate audio-ingestion
       // sub-machine; the video path's INGESTING/T11a is what §2.1 names).
       if (attempt.status !== 'completed' || !attempt.providerAssetRef) {
-        return fail('conflict', 'voice attempt has no ingested audio asset yet');
+        return fail(CONFLICT, 'voice attempt has no ingested audio asset yet');
       }
       return ok();
     },
@@ -242,9 +249,9 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
     actor: (actor) => actor.kind === 'system',
     precondition: async (ctx) => {
       const attempt = await ctx.repos.generation.findGenerationAttempt(ctx.tx.tenantId, ctx.input.attemptId);
-      if (!attempt) return fail('not_found', 'generation attempt not found');
+      if (!attempt) return fail(NOT_FOUND, 'generation attempt not found');
       if (attempt.status === 'completed') return ok(); // replay — idempotency key handles the no-op.
-      if (attempt.status !== 'submitted') return fail('conflict', `attempt is ${attempt.status}, not submitted`);
+      if (attempt.status !== 'submitted') return fail(CONFLICT, `attempt is ${attempt.status}, not submitted`);
       return ok();
     },
     effect: async (ctx) => {
@@ -307,7 +314,7 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
     actor: (actor) => actor.kind === 'system',
     precondition: async (ctx) => {
       const attempt = await ctx.repos.generation.findGenerationAttempt(ctx.tx.tenantId, ctx.input.attemptId);
-      if (!attempt || attempt.status !== 'completed') return fail('conflict', 'attempt is not a completed billable generation');
+      if (!attempt || attempt.status !== 'completed') return fail(CONFLICT, 'attempt is not a completed billable generation');
       // "asset copied into VYRA-owned S3 and checksum verified" — asserted by the caller (P11's ingestion worker).
       return ok();
     },
@@ -354,7 +361,7 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
       const ingestion = await ctx.repos.generation.findAssetIngestionByAttempt(ctx.tx.tenantId, ctx.input.attemptId);
       const attempts = ingestion?.attempts ?? 0;
       if (attempts < options.ingestionRetryBudget) {
-        return fail('conflict', `ingestion retry budget (${options.ingestionRetryBudget}) not yet exhausted (${attempts} so far)`);
+        return fail(CONFLICT, `ingestion retry budget (${options.ingestionRetryBudget}) not yet exhausted (${attempts} so far)`);
       }
       return ok();
     },
@@ -390,7 +397,7 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
     actor: (actor) => actor.kind === 'user' && actor.roles.includes('OPERATIONS_MANAGER'),
     precondition: async (ctx) => {
       if (ctx.item!.blockedReasonCode !== 'ingestion_failed') {
-        return fail('state_transition_not_allowed', 'T11c only retries an ingestion_failed block');
+        return fail(STATE_TRANSITION_NOT_ALLOWED, 'T11c only retries an ingestion_failed block');
       }
       return ok();
     },
@@ -417,9 +424,9 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
     actor: (actor) => actor.kind === 'system',
     precondition: async (ctx) => {
       const attempt = await ctx.repos.generation.findGenerationAttempt(ctx.tx.tenantId, ctx.input.attemptId);
-      if (!attempt) return fail('not_found', 'generation attempt not found');
+      if (!attempt) return fail(NOT_FOUND, 'generation attempt not found');
       if (attempt.status === 'completed') {
-        return fail('conflict', 'attempt already reported a completed billable generation — use T11, never T12');
+        return fail(CONFLICT, 'attempt already reported a completed billable generation — use T11, never T12');
       }
       return ok();
     },

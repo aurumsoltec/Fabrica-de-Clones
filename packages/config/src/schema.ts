@@ -96,6 +96,12 @@ const authShape = {
   TOTP_STEP_SECONDS: z.coerce.number().int().min(15).default(30),
   TOTP_WINDOW_STEPS: z.coerce.number().int().min(0).max(2).default(1),
   TOTP_DIGITS: z.coerce.number().int().min(6).max(8).default(6),
+
+  // workflow engine (P8.04, P8.05, P8.07) — FF-13: configuration, never a
+  // literal in `packages/providers` or `modules/workflow`.
+  MAX_SCRIPT_REVISIONS: z.coerce.number().int().min(1).default(5),
+  INGESTION_RETRY_BUDGET: z.coerce.number().int().min(1).default(5),
+  CONTENT_ITEM_RETENTION_DAYS: z.coerce.number().int().min(1).default(90),
 } as const;
 
 /**

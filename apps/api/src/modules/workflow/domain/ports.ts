@@ -3,22 +3,17 @@ import type {
   ContentItemState,
   ProviderRef,
 } from '@vyra/contracts';
-import type { TenantTransaction } from '@vyra/database';
 import type { ContentItemRow } from './content-item';
 
 /**
  * Repository ports for `workflow` (module 10) — every table T01-T23 touch
- * besides `content_request` (owned by `content`, module 8). No raw driver
- * import (`pg`, `drizzle-orm`) here — the one exception `architecture.md`
- * §4.2's "domain/ imports contracts only" does not quite anticipate:
- * `workflow`'s whole charter is transactional orchestration across P6's
- * usage operations, P7's idempotency and outbox primitives, and this
- * module's own repositories, all of which are `@vyra/database` functions
- * keyed on the *same* `TenantTransaction` (`workflows-state-machines.md` §1
- * rule 2 — one transaction covers guard, state write, side effects and the
- * outbox insert). `TenantTransaction` is a typed handle from that package,
- * not a driver import — `dependency-cruiser`'s `domain-is-pure` rule bans
- * `pg`/`drizzle-orm`/`aws-sdk` specifically, and this passes it.
+ * besides `content_request` (owned by `content`, module 8). Pure: no `pg`,
+ * `drizzle-orm` or `@vyra/database` import (FF-04's `domain-is-pure` check).
+ * Every method here takes primitive ids, never a `TenantTransaction` — the
+ * one place that needs the raw transaction handle (the engine itself, to
+ * call P6/P7's transactional primitives alongside these repositories) is
+ * `application/transition-types.ts`'s `WorkflowUnitOfWorkWithTx`, not this
+ * file.
  */
 
 // ── content_item — the ONLY write path, FF-06's target (P8.11) ────────────
@@ -268,16 +263,8 @@ export interface WorkflowRepositories {
 }
 
 export const WORKFLOW_UNIT_OF_WORK = Symbol('WORKFLOW_UNIT_OF_WORK');
+export const WORKFLOW_CATALOG_OPTIONS = Symbol('WORKFLOW_CATALOG_OPTIONS');
 
 export interface WorkflowUnitOfWork {
   run<T>(tenantId: string, fn: (repos: WorkflowRepositories) => Promise<T>): Promise<T>;
-  /**
-   * The engine (`application/engine.ts`) needs the raw `TenantTransaction`
-   * itself — not only the repositories — for `withIdempotencyKey` (P7.05) and
-   * `writeDomainEvent` (P7.01), both of which take `tx` directly.
-   */
-  runWithTx<T>(
-    tenantId: string,
-    fn: (tx: TenantTransaction, repos: WorkflowRepositories) => Promise<T>,
-  ): Promise<T>;
 }

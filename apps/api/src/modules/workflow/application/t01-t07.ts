@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { getSubscription, isSubscriptionActiveState, type TenantTransaction } from '@vyra/database';
+import type { ErrorCode } from '@vyra/contracts';
 import { scriptApprovalActorAllowed } from './approval-actor';
-import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from '../domain/transition';
+import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclaration } from './transition-types';
 
 /**
  * T01-T07 — request to script review (P8.04). `workflows-state-machines.md`
@@ -9,6 +10,13 @@ import { assertTransitionDeclarationComplete, fail, ok, type TransitionDeclarati
  * `Pg*` repository directly (`application/` may not import `infrastructure/`,
  * `architecture.md` §4.2).
  */
+
+/** Every precondition failure below resolves to one of these — a typo'd code fails to compile. */
+const ENTITLEMENT_EXHAUSTED: ErrorCode = 'entitlement_exhausted';
+const CONSENT_REVOKED: ErrorCode = 'consent_revoked';
+const NOT_FOUND: ErrorCode = 'not_found';
+const VALIDATION_FAILED: ErrorCode = 'validation_failed';
+const CONFLICT: ErrorCode = 'conflict';
 
 export interface T01Input {
   objective: string;
@@ -92,8 +100,8 @@ const T01: TransitionDeclaration<T01Input> = {
   actor: (actor) =>
     actor.kind === 'user' && (actor.roles.includes('portal_user') || actor.roles.includes('CONTENT_STRATEGIST')),
   precondition: async (ctx) => {
-    if (!(await checkSubscriptionActive(ctx.tx))) return fail('entitlement_exhausted', 'subscription is not active');
-    if (!(await checkAnyConsentActive(ctx.tx))) return fail('consent_revoked', 'no active consent on file for this tenant');
+    if (!(await checkSubscriptionActive(ctx.tx))) return fail(ENTITLEMENT_EXHAUSTED, 'subscription is not active');
+    if (!(await checkAnyConsentActive(ctx.tx))) return fail(CONSENT_REVOKED, 'no active consent on file for this tenant');
     return ok();
   },
   effect: async (ctx) => {
@@ -159,7 +167,7 @@ const T03: TransitionDeclaration<T03Input> = {
   precondition: async (ctx) => {
     // "briefing persisted" — P10 already wrote this row; T03 only checks it exists.
     const briefing = await ctx.repos.generation.findBriefing(ctx.tx.tenantId, ctx.input.briefingId);
-    return briefing ? ok() : fail('not_found', 'briefing not persisted');
+    return briefing ? ok() : fail(NOT_FOUND, 'briefing not persisted');
   },
   effect: async (ctx) => {
     // "enqueue script job" — same shape as T02: state transition only.
@@ -185,9 +193,9 @@ const T04: TransitionDeclaration<T04Input> = {
   precondition: async (ctx) => {
     // "script v_n persisted" — P10 already wrote it; T04 only checks it exists.
     const script = await ctx.repos.generation.findScript(ctx.tx.tenantId, ctx.input.scriptId);
-    if (!script) return fail('not_found', 'script not persisted');
+    if (!script) return fail(NOT_FOUND, 'script not persisted');
     // AC-3 — the OutputValidator itself arrives in P10.04; the precondition exists now.
-    if (!ctx.input.outputValidatorPassed) return fail('validation_failed', 'OutputValidator did not pass');
+    if (!ctx.input.outputValidatorPassed) return fail(VALIDATION_FAILED, 'OutputValidator did not pass');
     return ok();
   },
   effect: async (ctx) => {
@@ -218,10 +226,10 @@ const T05: TransitionDeclaration<T05Input> = {
   actor: (actor, ctx) => scriptApprovalActorAllowed(actor, ctx.tx),
   precondition: async (ctx) => {
     const script = await ctx.repos.generation.findScript(ctx.tx.tenantId, ctx.input.scriptId);
-    if (!script || script.status !== 'current') return fail('conflict', 'script is not the current version');
+    if (!script || script.status !== 'current') return fail(CONFLICT, 'script is not the current version');
     // G-4 — AUTO never skips brand-compliance: a system actor must carry a passed check.
     if (ctx.actor.kind === 'system' && ctx.input.brandCompliancePassed !== true) {
-      return fail('validation_failed', 'AUTO script approval requires brand compliance to have passed');
+      return fail(VALIDATION_FAILED, 'AUTO script approval requires brand compliance to have passed');
     }
     return ok();
   },
@@ -249,7 +257,7 @@ const T06: TransitionDeclaration<T06Input> = {
   from: ['SCRIPT_REVIEW'],
   to: 'REVISION_REQUESTED',
   actor: (actor) => actor.kind === 'user' && actor.roles.includes('portal_user'),
-  precondition: async (ctx) => (ctx.input.reason.trim().length > 0 ? ok() : fail('validation_failed', 'reason is required')),
+  precondition: async (ctx) => (ctx.input.reason.trim().length > 0 ? ok() : fail(VALIDATION_FAILED, 'reason is required')),
   effect: async (ctx) => {
     await ctx.repos.generation.supersedeScript(ctx.tx.tenantId, ctx.input.scriptId, 'rejected');
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'REVISION_REQUESTED' });
@@ -272,7 +280,7 @@ function buildT07(maxScriptRevisions: number): TransitionDeclaration<T07Input> {
     precondition: async (ctx) => {
       const revisions = await ctx.repos.generation.countScriptVersions(ctx.tx.tenantId, ctx.item!.id);
       if (revisions >= maxScriptRevisions) {
-        return fail('conflict', `revision count ${revisions} has reached maxScriptRevisions (${maxScriptRevisions})`);
+        return fail(CONFLICT, `revision count ${revisions} has reached maxScriptRevisions (${maxScriptRevisions})`);
       }
       return ok();
     },

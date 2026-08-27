@@ -1,8 +1,25 @@
 import type { ContentItemState, DomainEventName, ErrorCode } from '@vyra/contracts';
 import type { TenantTransaction } from '@vyra/database';
-import type { TransitionActor } from './actor';
-import type { ContentItemRow } from './content-item';
-import type { WorkflowRepositories } from './ports';
+import type { TransitionActor } from '../domain/actor';
+import type { ContentItemRow } from '../domain/content-item';
+import type { WorkflowRepositories, WorkflowUnitOfWork } from '../domain/ports';
+
+/**
+ * The engine (`engine.ts`) needs the raw `TenantTransaction` itself — not
+ * only the repositories — for `withIdempotencyKey` (P7.05) and
+ * `writeDomainEvent` (P7.01), both of which take `tx` directly. This extends
+ * the pure domain `WorkflowUnitOfWork` (`run` only) rather than living on it,
+ * since `TenantTransaction` is a `@vyra/database` type and `domain/` may not
+ * import that package (FF-04's `domain-is-pure` check) — `PgWorkflowUnitOfWork`
+ * (`infrastructure/`) implements both; the engine injects the same
+ * `WORKFLOW_UNIT_OF_WORK` token, typed at this richer shape.
+ */
+export interface WorkflowUnitOfWorkWithTx extends WorkflowUnitOfWork {
+  runWithTx<T>(
+    tenantId: string,
+    fn: (tx: TenantTransaction, repos: WorkflowRepositories) => Promise<T>,
+  ): Promise<T>;
+}
 
 /**
  * The transition engine's core structural contract — `workflows-state-machines.md`

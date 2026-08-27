@@ -242,6 +242,11 @@ export {
   type ContentItemView,
 } from './content/content-item';
 
+export {
+  rejectRequestSchema,
+  type RejectRequest,
+} from './content/workflow-actions';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,

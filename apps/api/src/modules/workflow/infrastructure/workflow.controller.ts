@@ -1,0 +1,257 @@
+import { Controller, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import {
+  API_BASE_PATH,
+  contentItemSchema,
+  contentRequestSchema,
+  createContentRequestSchema,
+  rejectRequestSchema,
+  type ContentItemView,
+  type ContentRequestView,
+  type CreateContentRequest,
+  type RejectRequest,
+} from '@vyra/contracts';
+import { currentCorrelationId } from '@vyra/observability';
+import { authenticatedRoute } from '@vyra/security';
+import { withTenant, type VyraDatabase } from '@vyra/database';
+import { ContractBody } from '../../../common/pipes/contract';
+import { Guard } from '../../../common/guards/route-guard.decorator';
+import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
+import { DATABASE } from '../../../common/database/database.tokens';
+import { WorkflowEngine } from '../application/engine';
+import { WorkflowCatalog } from '../application/catalog';
+import type { T01Input, T05Input, T06Input } from '../application/t01-t07';
+import type { T15Input, T16Input } from '../application/t13-t16';
+import type { T21Input } from '../application/t17-t23';
+import type { TransitionActor } from '../domain/actor';
+import type { ContentItemRow } from '../domain/content-item';
+import { AppError } from '../../../common/errors/app-error';
+import { mapWorkflowError } from './error-mapping';
+
+/**
+ * `api-contracts.md` §3.1/§3.2 — the resource sub-action routes. Each maps to
+ * exactly one state-machine transition, triggered through `WorkflowEngine`
+ * (never a bare repository write — that is the whole point of P8).
+ *
+ * The small pre-lookups below (which script/attempt "current" means for this
+ * item) are read-only and run outside the engine's own transaction — reading
+ * `content_item` is unrestricted; only the `state` write is FF-06's target.
+ */
+@Controller(API_BASE_PATH)
+export class WorkflowController {
+  constructor(
+    @Inject(WorkflowEngine) private readonly engine: WorkflowEngine,
+    @Inject(WorkflowCatalog) private readonly catalog: WorkflowCatalog,
+    @Inject(DATABASE) private readonly database: VyraDatabase,
+  ) {}
+
+  @Post('content-requests')
+  @HttpCode(201)
+  @Guard(authenticatedRoute(['portal_user', 'CONTENT_STRATEGIST'], { note: 'T01 — request + item creation.' }))
+  async createRequest(
+    @CurrentActor() actor: CurrentActorType,
+    @ContractBody(createContentRequestSchema) body: CreateContentRequest,
+  ): Promise<ContentRequestView> {
+    try {
+      const correlationId = currentCorrelationId() ?? 'unknown';
+      const item = await this.engine.trigger<T01Input>(this.catalog.get('T01'), {
+        tenantId: actor.tenantId!,
+        actor: toTransitionActor(actor),
+        contentItemId: null,
+        correlationId,
+        input: {
+          objective: body.objective,
+          channel: body.channel,
+          subject: body.subject,
+          campaignId: body.campaignId,
+          references: body.references,
+          guidance: body.guidance,
+          format: body.format,
+          priority: body.priority,
+          desiredDate: body.desiredDate,
+          requestedBy: actor.userId,
+          idempotencyKeyHeader: correlationId,
+        },
+      });
+      const request = await this.loadRequestView(actor.tenantId!, item.requestId);
+      return contentRequestSchema.parse(request);
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  @Post('content-items/:id/script/approve')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['portal_user'], { note: 'T05.' }))
+  async approveScript(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
+    return this.runScriptDecision('T05', actor, id, { scriptId: await this.currentScriptId(actor.tenantId!, id) });
+  }
+
+  @Post('content-items/:id/script/reject')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['portal_user'], { note: 'T06.' }))
+  async rejectScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(rejectRequestSchema) body: RejectRequest,
+  ) {
+    const scriptId = await this.currentScriptId(actor.tenantId!, id);
+    return this.runScriptDecision('T06', actor, id, { scriptId, reason: body.reason });
+  }
+
+  @Post('content-items/:id/video/approve')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['portal_user'], { note: 'T15.' }))
+  async approveVideo(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
+    const attemptId = await this.currentVideoAttemptId(actor.tenantId!, id);
+    return this.runVideoDecision('T15', actor, id, { attemptId });
+  }
+
+  @Post('content-items/:id/video/reject')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['portal_user'], { note: 'T16.' }))
+  async rejectVideo(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(rejectRequestSchema) body: RejectRequest,
+  ) {
+    const attemptId = await this.currentVideoAttemptId(actor.tenantId!, id);
+    return this.runVideoDecision('T16', actor, id, { attemptId, reason: body.reason });
+  }
+
+  @Post('content-items/:id/cancel')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['portal_user', 'OPERATIONS_MANAGER'], { note: 'T21.' }))
+  async cancel(@CurrentActor() actor: CurrentActorType, @Param('id') id: string): Promise<ContentItemView> {
+    try {
+      const item = await this.engine.trigger<T21Input>(this.catalog.get('T21'), {
+        tenantId: actor.tenantId!,
+        actor: toTransitionActor(actor),
+        contentItemId: id,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input: {},
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  private async runScriptDecision(
+    transitionId: 'T05' | 'T06',
+    actor: CurrentActorType,
+    contentItemId: string,
+    input: T05Input | T06Input,
+  ): Promise<ContentItemView> {
+    try {
+      const item = await this.engine.trigger(this.catalog.get(transitionId), {
+        tenantId: actor.tenantId!,
+        actor: toTransitionActor(actor),
+        contentItemId,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input,
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  private async runVideoDecision(
+    transitionId: 'T15' | 'T16',
+    actor: CurrentActorType,
+    contentItemId: string,
+    input: T15Input | T16Input,
+  ): Promise<ContentItemView> {
+    try {
+      const item = await this.engine.trigger(this.catalog.get(transitionId), {
+        tenantId: actor.tenantId!,
+        actor: toTransitionActor(actor),
+        contentItemId,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input,
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  private async currentScriptId(tenantId: string, contentItemId: string): Promise<string> {
+    return withTenant(this.database, { tenantId }, async (tx) => {
+      const result = await tx.client.query<{ current_script_id: string | null }>(
+        'SELECT current_script_id FROM content_item WHERE tenant_id = $1 AND id = $2',
+        [tenantId, contentItemId],
+      );
+      const scriptId = result.rows[0]?.current_script_id;
+      if (!scriptId) throw AppError.notFound('the item has no current script');
+      return scriptId;
+    });
+  }
+
+  private async currentVideoAttemptId(tenantId: string, contentItemId: string): Promise<string> {
+    return withTenant(this.database, { tenantId }, async (tx) => {
+      const result = await tx.client.query<{ id: string }>(
+        `SELECT id FROM generation_attempt
+          WHERE tenant_id = $1 AND content_item_id = $2 AND kind = 'video'
+          ORDER BY attempt_number DESC LIMIT 1`,
+        [tenantId, contentItemId],
+      );
+      const attemptId = result.rows[0]?.id;
+      if (!attemptId) throw AppError.notFound('the item has no video generation attempt');
+      return attemptId;
+    });
+  }
+
+  private async loadRequestView(tenantId: string, requestId: string): Promise<ContentRequestView> {
+    return withTenant(this.database, { tenantId }, async (tx) => {
+      const result = await tx.client.query<{
+        id: string; objective: string; channel: string; subject: string | null;
+        campaign_id: string | null; references: string[]; guidance: string | null;
+        format: string | null; priority: string | null; desired_date: string | null;
+        requested_by: string; created_at: Date;
+      }>('SELECT * FROM content_request WHERE tenant_id = $1 AND id = $2', [tenantId, requestId]);
+      const row = result.rows[0];
+      if (!row) throw AppError.notFound();
+      return {
+        id: row.id,
+        objective: row.objective,
+        channel: row.channel,
+        subject: row.subject,
+        campaignId: row.campaign_id,
+        references: row.references,
+        guidance: row.guidance,
+        format: row.format,
+        priority: row.priority,
+        desiredDate: row.desired_date,
+        requestedBy: row.requested_by,
+        createdAt: row.created_at.toISOString(),
+      };
+    });
+  }
+}
+
+function toTransitionActor(actor: CurrentActorType): TransitionActor {
+  return {
+    kind: 'user',
+    userId: actor.userId,
+    type: actor.type,
+    roles: actor.roles,
+    tenantId: actor.tenantId,
+  };
+}
+
+function toItemView(i: ContentItemRow) {
+  return {
+    id: i.id,
+    requestId: i.requestId,
+    state: i.state,
+    currentScriptId: i.currentScriptId,
+    currentRenderJobId: i.currentRenderJobId,
+    mediaAssetId: i.mediaAssetId,
+    campaignId: i.campaignId,
+    blockedReasonCode: i.blockedReasonCode,
+    stateEnteredAt: i.stateEnteredAt.toISOString(),
+    createdAt: i.createdAt.toISOString(),
+    updatedAt: i.updatedAt.toISOString(),
+  };
+}

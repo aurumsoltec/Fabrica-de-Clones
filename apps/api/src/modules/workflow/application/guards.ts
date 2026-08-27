@@ -1,18 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  getActiveBillingCycle,
-  getEntitlement,
-  getSubscription,
-  getUsageBalance,
-  isSubscriptionActiveState,
-  reserveUsage,
-  type TenantTransaction,
-} from '@vyra/database';
+import type { ErrorCode } from '@vyra/contracts';
 import { CAPABILITY_UNSUPPORTED_REASON } from '@vyra/providers';
 import { DigitalTwinService } from '../../digital-twin/application/digital-twin.service';
 import { VoiceCloneService } from '../../voice-identity/application/voice-clone.service';
 import { GenerationConsentGuard, type GenerationKind } from '../../governance/application/generation-consent-guard';
-import { fail, ok, type PreconditionResult } from '../domain/transition';
+import { fail, ok, type PreconditionResult } from './transition-types';
+
+/** G-1..G-4 (below) each resolve to one of these — kept explicit so a typo'd code fails to compile. */
+const CONSENT_REVOKED: ErrorCode = 'consent_revoked';
+const CAPABILITY_UNSUPPORTED: ErrorCode = 'capability_unsupported';
 
 /**
  * Guards G-1 to G-4 — `workflows-state-machines.md` §2.3 (P8.08). Each is
@@ -51,48 +47,8 @@ export class WorkflowGuards {
       // rejection from the sanctioned primitive is G-1 failing — the reason
       // string still carries the specific cause via `error.message`.
       const reason = error instanceof Error ? error.message : 'consent guard rejected the request';
-      return fail('consent_revoked', reason);
+      return fail(CONSENT_REVOKED, reason);
     }
-  }
-
-  /**
-   * G-2 — entitlement guard. T08 acquires a usage reservation or diverts to
-   * T22 (`entitlement_exhausted`). Resolves the active subscription and
-   * billing cycle first — an inactive subscription is a distinct failure
-   * from an exhausted balance, both surfaced with their own stable code.
-   */
-  async checkEntitlementAndReserve(
-    tx: TenantTransaction,
-    params: { contentItemId: string; estimatedDurationSeconds: number; createdBy: string },
-  ): Promise<
-    | { ok: true; reservationId: string; cycleId: string }
-    | { ok: false; code: 'entitlement_exhausted' | 'conflict'; reason: string }
-  > {
-    const subscription = await this.findTenantSubscription(tx);
-    if (!subscription) return { ok: false, code: 'conflict', reason: 'no subscription on file' };
-    if (!isSubscriptionActiveState(subscription)) {
-      return { ok: false, code: 'entitlement_exhausted', reason: `subscription is ${subscription.paymentStatus}` };
-    }
-
-    const cycle = await getActiveBillingCycle(tx, subscription.id);
-    if (!cycle) return { ok: false, code: 'entitlement_exhausted', reason: 'no active billing cycle' };
-
-    const entitlement = await getEntitlement(tx, cycle.id);
-    if (!entitlement) return { ok: false, code: 'entitlement_exhausted', reason: 'entitlement not yet derived for this cycle' };
-
-    const balance = await getUsageBalance(tx, cycle.id);
-    if (!balance || balance.remainingSeconds < params.estimatedDurationSeconds) {
-      return { ok: false, code: 'entitlement_exhausted', reason: 'insufficient remaining capacity' };
-    }
-
-    const { reservation } = await reserveUsage(tx, {
-      cycleId: cycle.id,
-      contentItemId: params.contentItemId,
-      estimatedDurationSeconds: params.estimatedDurationSeconds,
-      minimumBillableSeconds: 1,
-      createdBy: params.createdBy,
-    });
-    return { ok: true, reservationId: reservation.id, cycleId: cycle.id };
   }
 
   /**
@@ -102,25 +58,14 @@ export class WorkflowGuards {
    */
   async checkCapability(tenantId: string, requirement: string): Promise<PreconditionResult> {
     const result = await this.digitalTwin.assertSupportsCapability(tenantId, requirement);
-    if (!result.ok) return fail('capability_unsupported', result.reason ?? CAPABILITY_UNSUPPORTED_REASON);
+    if (!result.ok) return fail(CAPABILITY_UNSUPPORTED, result.reason ?? CAPABILITY_UNSUPPORTED_REASON);
     return ok();
   }
 
   /** T08's "voice clone ready" precondition half — reuses P5.05's own readiness check. */
   async checkVoiceCloneReady(tenantId: string): Promise<PreconditionResult> {
     const result = await this.voiceClone.assertReadyForGeneration(tenantId);
-    if (!result.ok) return fail('capability_unsupported', result.reason ?? 'voice clone not ready');
+    if (!result.ok) return fail(CAPABILITY_UNSUPPORTED, result.reason ?? 'voice clone not ready');
     return ok();
-  }
-
-  private async findTenantSubscription(tx: TenantTransaction) {
-    // `subscription` is one row per tenant in MVP (brief §21) — no listing
-    // primitive exists because none is needed; read it directly.
-    const result = await tx.client.query<{ id: string }>(
-      'SELECT id FROM subscription WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 1',
-      [tx.tenantId],
-    );
-    const id = result.rows[0]?.id;
-    return id ? getSubscription(tx, id) : null;
   }
 }
