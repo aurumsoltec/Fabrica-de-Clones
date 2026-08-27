@@ -516,7 +516,7 @@
         "P2"
       ],
       "total_stories": 10,
-      "completed_stories": 0
+      "completed_stories": 10
     },
     "P4": {
       "id": "P4",
@@ -2911,7 +2911,7 @@
       "id": "P3.01",
       "epic_id": "P3",
       "title": "Argon2id credential storage and password policy",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [],
@@ -2921,7 +2921,7 @@
       "id": "P3.02",
       "epic_id": "P3",
       "title": "Opaque server-side sessions with revocation",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -2933,7 +2933,7 @@
       "id": "P3.03",
       "epic_id": "P3",
       "title": "TOTP MFA enrolment and challenge",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -2945,7 +2945,7 @@
       "id": "P3.04",
       "epic_id": "P3",
       "title": "Brute-force lockout and rate limiting",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -2957,7 +2957,7 @@
       "id": "P3.05",
       "epic_id": "P3",
       "title": "CSRF protection",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -2969,7 +2969,7 @@
       "id": "P3.06",
       "epic_id": "P3",
       "title": "RBAC guards and the role model",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -2981,7 +2981,7 @@
       "id": "P3.07",
       "epic_id": "P3",
       "title": "Route manifest and FF-17",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -2993,7 +2993,7 @@
       "id": "P3.08",
       "epic_id": "P3",
       "title": "Audit writes on sensitive actions",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -3006,7 +3006,7 @@
       "id": "P3.09",
       "epic_id": "P3",
       "title": "Authorization matrix tests (class 6)",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
@@ -3018,7 +3018,7 @@
       "id": "P3.10",
       "epic_id": "P3",
       "title": "FF-23 authentication hardening check",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
