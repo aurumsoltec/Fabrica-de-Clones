@@ -22,6 +22,11 @@ const env = (extra = {}) => ({
   LOG_LEVEL: 'info',
   PORT: String(PORT),
   HOST: '127.0.0.1',
+  // P3 — the identity module needs a live VyraDatabase; NFR-12 environment
+  // scoping requires the URL to name "development". pg.Pool is lazy (no
+  // connection attempt until a query runs), so no reachable PostgreSQL is
+  // needed for this suite, which never calls an identity route.
+  DATABASE_URL: 'postgres://vyra_app:x@127.0.0.1:5432/vyra_development',
   ...extra,
 });
 
@@ -133,28 +138,36 @@ describe('AC-4 — the health route returns the running commit SHA over HTTP', (
   }, 90_000);
 });
 
-describe('AC-5 — apps/api depends only on contracts, config and observability', () => {
+describe('AC-5 — apps/api\'s dependency edges are exactly what P1 and P3 declare', () => {
+  /**
+   * Wave 1 (P1.08) shipped exactly `config`, `contracts`, `observability` —
+   * that snapshot is history now, verifiable in the P1 commits, not a live
+   * invariant: `architecture.md` §2.2 always intended `apps/api` to gain
+   * `database` and `security` once a real domain module needed them, and P3's
+   * `identity` module (module 1, architecture.md §4) is that module. What
+   * remains invariant is that the edge set is *exactly* declared — no
+   * undeclared or accidental dependency — which these tests still check
+   * against the current, wider, equally exact set.
+   */
+  const EXPECTED_EDGES = ['@vyra/config', '@vyra/contracts', '@vyra/database', '@vyra/observability', '@vyra/security'];
+
   it('declares exactly that set', () => {
     const pkg = JSON.parse(readFileSync(join(API, 'package.json'), 'utf8'));
-    expect([...pkg.vyra.allowedDependencies].sort()).toEqual([
-      '@vyra/config',
-      '@vyra/contracts',
-      '@vyra/observability',
-    ]);
+    expect([...pkg.vyra.allowedDependencies].sort()).toEqual(EXPECTED_EDGES);
   });
 
   it('has no workspace edge outside that set', () => {
     const pkg = JSON.parse(readFileSync(join(API, 'package.json'), 'utf8'));
     const edges = Object.keys(pkg.dependencies).filter((d) => d.startsWith('@vyra/'));
-    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/contracts', '@vyra/observability']);
+    expect(edges.sort()).toEqual(EXPECTED_EDGES);
   });
 
-  it('imports neither packages/database nor packages/providers — they do not exist yet', () => {
+  it('imports @vyra/database (P3\'s identity module) but never @vyra/providers — providers stay worker-only', () => {
     const source = readdirSync(join(API, 'src'), { recursive: true })
       .filter((f) => typeof f === 'string' && f.endsWith('.ts'))
       .map((f) => readFileSync(join(API, 'src', f), 'utf8'))
       .join('\n');
-    expect(source).not.toContain('@vyra/database');
+    expect(source).toContain('@vyra/database');
     expect(source).not.toContain('@vyra/providers');
   });
 
@@ -239,20 +252,34 @@ describe('AC-6 — apps/api is stateless (NFR-11, precursor to FF-21)', () => {
   });
 });
 
-describe('AC-2 — the module layout is declared and empty', () => {
+describe('AC-2 — the module layout has a single, still-honoured registration point', () => {
   it('has a single documented domain-module registration point', () => {
     const appModule = readFileSync(join(API, 'src', 'app.module.ts'), 'utf8');
     expect(appModule).toContain('DOMAIN_MODULES');
     expect(existsSync(join(API, 'src', 'modules', 'README.md'))).toBe(true);
   });
 
-  it('registers no domain module in wave 1 (epic P1 NG1)', () => {
+  /**
+   * Epic P1 NG1 forbade shipping any of `architecture.md` §4's 23 modules
+   * ahead of the epic that owns it — true of wave 1 as a historical fact, and
+   * still true today: no module is registered ahead of its epic. `identity`
+   * (module 1) is P3's, and P3 registers exactly it — not two, not a
+   * placeholder, not a module some other epic owns.
+   *
+   * `identity` needs a live `VyraDatabase` at boot, so it cannot sit in the
+   * static, options-free `DOMAIN_MODULES` array a later options-free module
+   * still would; `app.module.ts` documents why. `DOMAIN_MODULES` itself stays
+   * empty, which is what the first assertion below still pins.
+   */
+  it('registers exactly the modules the current epic state owns (P3: identity only)', () => {
     const appModule = readFileSync(join(API, 'src', 'app.module.ts'), 'utf8');
     expect(appModule).toMatch(/DOMAIN_MODULES[^=]*=\s*\[\s*\]/);
+    expect(appModule).toContain('IdentityModule');
 
-    const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true }).filter((e) =>
-      e.isDirectory(),
-    );
-    expect(modules).toEqual([]);
+    const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+    expect(modules).toEqual(['identity']);
   });
 });

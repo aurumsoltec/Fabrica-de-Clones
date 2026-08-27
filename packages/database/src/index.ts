@@ -17,6 +17,13 @@ export {
 
 export { createDatabase, withClient, type VyraDatabase, type VyraDrizzle } from './pool';
 
+/**
+ * Re-exported so a consumer (e.g. `apps/api`'s repositories) can type a
+ * transaction client without taking its own dependency on `pg` — this
+ * package is the sole sanctioned driver owner (architecture.md §2.2).
+ */
+export type { PoolClient } from 'pg';
+
 export {
   MIGRATIONS_TABLE,
   checksumOf,

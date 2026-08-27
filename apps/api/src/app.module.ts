@@ -8,6 +8,7 @@ import {
 import { CorrelationMiddleware } from './common/correlation/correlation.middleware';
 import { HealthController } from './health/health.controller';
 import { COMMIT_SHA } from './health/health.tokens';
+import { IdentityModule, type IdentityModuleOptions } from './modules/identity/identity.module';
 
 /**
  * The root module (P1.08 AC-2).
@@ -22,24 +23,37 @@ import { COMMIT_SHA } from './health/health.tokens';
  */
 
 /**
- * Domain modules, in registration order.
+ * Domain modules that need no runtime options, in registration order.
  *
- * Empty in wave 1. `architecture.md` §4 lists 23 modules; each arrives with the
- * epic that owns it, and epic P1 NG1 forbids shipping any of them here.
+ * Empty from wave 1. `architecture.md` §4 lists 23 modules; each arrives with
+ * the epic that owns it, and epic P1 NG1 forbids shipping any of them here
+ * ahead of its epic.
  */
 export const DOMAIN_MODULES: Array<Type<unknown> | DynamicModule> = [];
 
 export interface AppModuleOptions {
   /** cicd.md §3 — surfaced by the health route. */
   commitSha: string;
+  /**
+   * `identity` (module 1, P3) needs a live `VyraDatabase` and resolved
+   * secrets, so it cannot sit in the static `DOMAIN_MODULES` array the way a
+   * options-free module can — those are constructed once at import time, and
+   * a database connection is a per-process runtime value. `startApi` always
+   * supplies this; it is optional only so pre-P3 fixture suites
+   * (`pipeline.test.ts`, `validation-pipeline.test.ts`) that build `AppModule`
+   * directly, with no database, keep working unchanged.
+   */
+  identity?: IdentityModuleOptions;
 }
 
 @Module({})
 export class AppModule implements NestModule {
   static register(options: AppModuleOptions): DynamicModule {
+    const identityModule = options.identity ? IdentityModule.register(options.identity) : null;
+
     return {
       module: AppModule,
-      imports: [...DOMAIN_MODULES],
+      imports: [...DOMAIN_MODULES, ...(identityModule ? [identityModule] : [])],
       controllers: [HealthController],
       providers: [{ provide: COMMIT_SHA, useValue: options.commitSha }],
     };

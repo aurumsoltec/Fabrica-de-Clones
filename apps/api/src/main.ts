@@ -1,17 +1,23 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
-import { loadConfigOrExit } from '@vyra/config';
+import { loadConfigOrExit, SecretResolver } from '@vyra/config';
+import { createDatabase, type VyraDatabase } from '@vyra/database';
 import { createLogger, type Logger } from '@vyra/observability';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
+import { resolveIdentitySecrets } from './modules/identity/infrastructure/secrets';
 
 /**
  * apps/api — NestJS modular HTTP API (architecture.md §2.1, ADR-0004).
  *
- * Command/query entry point; owns transactions. Wave 1 ships the process, the
- * module layout and the request pipeline — no product route, no guard, no
- * domain module (epic P1 NG4).
+ * Command/query entry point; owns transactions. Wave 1 shipped the process,
+ * the module layout and the request pipeline with no domain module (epic P1
+ * NG4). P3 adds the first one: `identity` needs a live `VyraDatabase`
+ * (`database-schema.md` §2, role `vyra_app` — never the migrator, never a
+ * superuser) and two resolved secrets (CSRF signing key, MFA encryption key),
+ * both constructed once here, before the framework is touched, alongside
+ * configuration itself.
  */
 
 export interface ApiHandle {
@@ -37,10 +43,28 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
     options.logger ??
     createLogger({ service: 'api', level: config.LOG_LEVEL, commitSha: config.COMMIT_SHA });
 
-  const app = await NestFactory.create(AppModule.register({ commitSha: config.COMMIT_SHA }), {
-    // Nest's own logger would emit unstructured text alongside our JSON lines.
-    logger: false,
-  });
+  // vyra_app only — RLS then applies to every statement this process issues
+  // (database-schema.md §2). Not connected yet: `pg.Pool` is lazy, so a
+  // misconfigured or unreachable DATABASE_URL surfaces on the first real
+  // query, not here.
+  const database: VyraDatabase = createDatabase({ url: config.DATABASE_URL, role: 'vyra_app' });
+
+  // ADR-0022 — never a literal, never a direct process.env read (FF-14). No
+  // live Secrets Manager backend exists yet (P17); every environment resolves
+  // in `mock` mode until that lands, matching PROVIDER_MODE's own default.
+  const secretResolver = new SecretResolver({ environment: config.APP_ENV, mode: 'mock' });
+  const identitySecrets = await resolveIdentitySecrets(secretResolver);
+
+  const app = await NestFactory.create(
+    AppModule.register({
+      commitSha: config.COMMIT_SHA,
+      identity: { database, config, secrets: identitySecrets },
+    }),
+    {
+      // Nest's own logger would emit unstructured text alongside our JSON lines.
+      logger: false,
+    },
+  );
 
   // AC-3 — one renderer for every failure, bound globally so no handler can
   // return an ad-hoc error shape.
@@ -71,6 +95,7 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
     closing = (async () => {
       logger.info('shutdown requested', { signal });
       await app.close();
+      await database.close();
       logger.info('shutdown complete', { signal, drained: true });
       return 0;
     })();
