@@ -1,0 +1,210 @@
+import type { StatusKind } from '../icons/semantic';
+
+/**
+ * The status language — §21 (P18.13).
+ *
+ * **One table** keyed by the canonical state value. Every label, tone and
+ * indicator in the product comes from here; a literal state string anywhere
+ * else fails the string-source test (AC-3). That is what makes a state rename a
+ * one-line change instead of a hunt.
+ */
+
+/** `workflows-state-machines.md` §2.1 — the 21 ContentItem states. */
+export const CONTENT_ITEM_STATES = [
+  'REQUESTED', 'BRIEFING', 'SCRIPTING', 'SCRIPT_REVIEW', 'SCRIPT_APPROVED',
+  'VOICE_GENERATION', 'RENDER_QUEUED', 'RENDERING', 'INGESTING', 'QA',
+  'VIDEO_REVIEW', 'READY', 'SCHEDULED', 'PUBLISHING', 'PUBLISHED', 'ARCHIVED',
+  'REVISION_REQUESTED', 'REJECTED', 'FAILED', 'CANCELLED', 'BLOCKED',
+] as const;
+export type ContentItemState = (typeof CONTENT_ITEM_STATES)[number];
+
+/**
+ * §5.2 — the indicator class, which fixes the *shape*.
+ *
+ * Shape is the non-colour channel: it survives greyscale and colour-blindness,
+ * which is why WCAG 1.4.1 is satisfied structurally rather than by adding a
+ * colour-contrast note.
+ */
+export type IndicatorClass = 'terminal' | 'in_flight' | 'waiting_human' | 'blocked' | 'failed';
+
+/** Semantic tone. Only `SCRIPT_REVIEW` and `VIDEO_REVIEW` may be `active` (AC-4). */
+export type StatusTone = 'neutral' | 'active' | 'success' | 'warning' | 'danger' | 'info';
+
+export interface StatusEntry {
+  readonly state: string;
+  readonly tone: StatusTone;
+  readonly indicator: IndicatorClass;
+  /** Icon shape kind, resolved from the indicator class. */
+  readonly iconKind: StatusKind;
+  /** pt-BR label. The single source of the words. */
+  readonly label: string;
+}
+
+const INDICATOR_TO_ICON: Record<IndicatorClass, StatusKind> = {
+  terminal: 'terminal',
+  in_flight: 'in_flight',
+  waiting_human: 'waiting_human',
+  blocked: 'blocked',
+  failed: 'failed',
+};
+
+const entry = (
+  state: string, tone: StatusTone, indicator: IndicatorClass, label: string,
+): StatusEntry => ({ state, tone, indicator, iconKind: INDICATOR_TO_ICON[indicator], label });
+
+/**
+ * §21.2 — the ContentItem vocabulary.
+ *
+ * `SCRIPT_REVIEW` and `VIDEO_REVIEW` are the **only** Portal states that use
+ * lime: they are the two moments the product is waiting on the client, and
+ * spending the accent anywhere else would stop it meaning "your turn".
+ */
+export const CONTENT_ITEM_STATUS: Readonly<Record<ContentItemState, StatusEntry>> = {
+  REQUESTED: entry('REQUESTED', 'neutral', 'in_flight', 'Solicitado'),
+  BRIEFING: entry('BRIEFING', 'neutral', 'in_flight', 'Em briefing'),
+  SCRIPTING: entry('SCRIPTING', 'neutral', 'in_flight', 'Escrevendo roteiro'),
+  SCRIPT_REVIEW: entry('SCRIPT_REVIEW', 'active', 'waiting_human', 'Roteiro para aprovação'),
+  SCRIPT_APPROVED: entry('SCRIPT_APPROVED', 'success', 'terminal', 'Roteiro aprovado'),
+  VOICE_GENERATION: entry('VOICE_GENERATION', 'neutral', 'in_flight', 'Gerando voz'),
+  RENDER_QUEUED: entry('RENDER_QUEUED', 'neutral', 'in_flight', 'Na fila de renderização'),
+  RENDERING: entry('RENDERING', 'neutral', 'in_flight', 'Renderizando'),
+  INGESTING: entry('INGESTING', 'neutral', 'in_flight', 'Finalizando vídeo'),
+  QA: entry('QA', 'neutral', 'in_flight', 'Em verificação'),
+  VIDEO_REVIEW: entry('VIDEO_REVIEW', 'active', 'waiting_human', 'Vídeo para aprovação'),
+  READY: entry('READY', 'success', 'terminal', 'Pronto'),
+  SCHEDULED: entry('SCHEDULED', 'info', 'terminal', 'Agendado'),
+  PUBLISHING: entry('PUBLISHING', 'neutral', 'in_flight', 'Publicando'),
+  PUBLISHED: entry('PUBLISHED', 'success', 'terminal', 'Publicado'),
+  ARCHIVED: entry('ARCHIVED', 'neutral', 'terminal', 'Arquivado'),
+  REVISION_REQUESTED: entry('REVISION_REQUESTED', 'warning', 'waiting_human', 'Revisão solicitada'),
+  REJECTED: entry('REJECTED', 'danger', 'terminal', 'Rejeitado'),
+  FAILED: entry('FAILED', 'danger', 'failed', 'Falhou'),
+  CANCELLED: entry('CANCELLED', 'neutral', 'terminal', 'Cancelado'),
+  BLOCKED: entry('BLOCKED', 'danger', 'blocked', 'Bloqueado'),
+};
+
+/** §21.2 — the only two states permitted the lime `active` tone. */
+export const LIME_STATES: readonly ContentItemState[] = ['SCRIPT_REVIEW', 'VIDEO_REVIEW'];
+
+/** §21.3 — the closed set of BLOCKED reasons, each with its next action. */
+export const BLOCKED_REASONS = [
+  'consent_revoked', 'twin_revoked', 'voice_revoked', 'subscription_suspended',
+  'entitlement_exhausted', 'ingestion_failed', 'provider_balance_depleted',
+] as const;
+export type BlockedReason = (typeof BLOCKED_REASONS)[number];
+
+export interface BlockedReasonEntry {
+  readonly reason: BlockedReason;
+  readonly message: string;
+  readonly nextAction: string | null;
+  /** `provider_balance_depleted` is internal only — never shown in Portal. */
+  readonly portalVisible: boolean;
+}
+
+export const BLOCKED_REASON_TABLE: Readonly<Record<BlockedReason, BlockedReasonEntry>> = {
+  consent_revoked: {
+    reason: 'consent_revoked',
+    message: 'O consentimento para esta identidade foi revogado',
+    nextAction: 'Revisar consentimento',
+    portalVisible: true,
+  },
+  twin_revoked: {
+    reason: 'twin_revoked',
+    message: 'O Digital Twin ou a voz não está mais disponível',
+    nextAction: 'Falar com a VYRA',
+    portalVisible: true,
+  },
+  voice_revoked: {
+    reason: 'voice_revoked',
+    message: 'O Digital Twin ou a voz não está mais disponível',
+    nextAction: 'Falar com a VYRA',
+    portalVisible: true,
+  },
+  subscription_suspended: {
+    reason: 'subscription_suspended',
+    message: 'A assinatura está suspensa',
+    nextAction: 'Resolver pagamento',
+    portalVisible: true,
+  },
+  entitlement_exhausted: {
+    reason: 'entitlement_exhausted',
+    message: 'A capacidade do plano para o período foi utilizada',
+    nextAction: 'Ver plano',
+    portalVisible: true,
+  },
+  ingestion_failed: {
+    reason: 'ingestion_failed',
+    // ADR-0034 / FF-32: usage stays committed and nothing is re-billed. Saying
+    // so is the point — silence is what makes this state feel like a bug.
+    message:
+      'A finalização do vídeo não foi concluída. A VYRA está recuperando; ' +
+      'a geração já está contabilizada e não será cobrada novamente',
+    nextAction: null,
+    portalVisible: true,
+  },
+  provider_balance_depleted: {
+    reason: 'provider_balance_depleted',
+    message: 'Saldo do provedor esgotado',
+    nextAction: 'Control: saldo do provedor',
+    portalVisible: false,
+  },
+};
+
+/** §21.4 — the five secondary vocabularies, same table, same guarantees. */
+export const TWIN_STATES = ['absent', 'provisioning', 'active', 'suspended', 'revoked'] as const;
+export const KNOWLEDGE_STATES = ['uploaded', 'processing', 'indexed', 'partial', 'failed'] as const;
+export const PUBLICATION_STATES = ['scheduled', 'publishing', 'published', 'failed', 'restricted'] as const;
+export const PROVIDER_STATES = ['healthy', 'degraded', 'unavailable', 'balance_low', 'balance_depleted'] as const;
+export const SUBSCRIPTION_STATES = ['active', 'past_due', 'suspended', 'cancelled'] as const;
+
+const table = (rows: Array<[string, StatusTone, IndicatorClass, string]>) =>
+  Object.fromEntries(rows.map(([s, t, i, l]) => [s, entry(s, t, i, l)])) as Record<string, StatusEntry>;
+
+export const TWIN_STATUS = table([
+  ['absent', 'neutral', 'terminal', 'Não configurado'],
+  ['provisioning', 'neutral', 'in_flight', 'Provisionando'],
+  ['active', 'success', 'terminal', 'Ativo'],
+  ['suspended', 'warning', 'blocked', 'Suspenso'],
+  ['revoked', 'danger', 'terminal', 'Revogado'],
+]);
+
+export const KNOWLEDGE_STATUS = table([
+  ['uploaded', 'neutral', 'terminal', 'Enviado'],
+  ['processing', 'neutral', 'in_flight', 'Processando'],
+  ['indexed', 'success', 'terminal', 'Indexado'],
+  ['partial', 'warning', 'terminal', 'Parcial'],
+  ['failed', 'danger', 'failed', 'Falhou'],
+]);
+
+export const PUBLICATION_STATUS = table([
+  ['scheduled', 'info', 'terminal', 'Agendado'],
+  ['publishing', 'neutral', 'in_flight', 'Publicando'],
+  ['published', 'success', 'terminal', 'Publicado'],
+  ['failed', 'danger', 'failed', 'Falhou'],
+  ['restricted', 'warning', 'blocked', 'Restrito'],
+]);
+
+export const PROVIDER_STATUS = table([
+  ['healthy', 'success', 'terminal', 'Saudável'],
+  ['degraded', 'warning', 'blocked', 'Degradado'],
+  ['unavailable', 'danger', 'failed', 'Indisponível'],
+  ['balance_low', 'warning', 'blocked', 'Saldo baixo'],
+  ['balance_depleted', 'danger', 'blocked', 'Saldo esgotado'],
+]);
+
+export const SUBSCRIPTION_STATUS = table([
+  ['active', 'success', 'terminal', 'Ativa'],
+  ['past_due', 'warning', 'blocked', 'Em atraso'],
+  ['suspended', 'danger', 'blocked', 'Suspensa'],
+  ['cancelled', 'neutral', 'terminal', 'Cancelada'],
+]);
+
+/** Every vocabulary, for the completeness and string-source tests. */
+export const STATUS_VOCABULARIES = {
+  contentItem: CONTENT_ITEM_STATUS as Record<string, StatusEntry>,
+  twin: TWIN_STATUS,
+  knowledge: KNOWLEDGE_STATUS,
+  publication: PUBLICATION_STATUS,
+  provider: PROVIDER_STATUS,
+  subscription: SUBSCRIPTION_STATUS,
+} as const;

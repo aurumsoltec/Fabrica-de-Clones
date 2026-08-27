@@ -19,3 +19,6 @@ export * from './i18n/strings';
 export * from './motion/motion';
 export * from './layout/layout';
 export * from './primitives/live-indicator';
+export * from './status/status-table';
+export * from './status/status-chip';
+export * from './status/time';
