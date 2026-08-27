@@ -233,6 +233,9 @@ export type GlowTokenName = keyof typeof GLOW_TOKENS;
 /** The only animated glow, capped at one per viewport region. */
 export const ANIMATED_GLOW: GlowTokenName = 'glow-live';
 
+/** §16.7 — the modal scrim. A design value, so it lives with the tokens. */
+export const SCRIM_COLOUR = 'rgba(4,5,6,.72)';
+
 /** §9.5 — backdrop blur, exactly two call sites, capped at 8px. */
 export const BLUR_MAX_PX = 8;
 export const SANCTIONED_BLUR_SITES = ['modal-scrim', 'media-control-scrim'] as const;

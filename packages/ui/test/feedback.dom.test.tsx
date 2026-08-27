@@ -168,7 +168,7 @@ describe('AC-4 — the live-region service (§17.4)', () => {
   });
 
   it('an error always announces, regardless of the window', async () => {
-    let clock = 0;
+    const clock = 0;
     const h = harness(() => clock);
     act(() => {
       h.api.push({ tone: 'neutral', message: 'one' });

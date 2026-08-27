@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -53,6 +53,55 @@ describe('AC-1 — five primitives with the §16.1 widths', () => {
       </OverlayProvider>,
     );
     expect(screen.getByRole('dialog')).toHaveAttribute('data-width', '720');
+  });
+});
+
+describe('AC-2 — no stacking: replace and restore', () => {
+  function StackHarness() {
+    const [drawer, setDrawer] = useState(true);
+    const [dialog, setDialog] = useState(false);
+    return (
+      <OverlayProvider>
+        <Overlay kind="drawer" open={drawer} onClose={() => setDrawer(false)} title="Item drawer">
+          <Button onClick={() => setDialog(true)}>Escalate</Button>
+        </Overlay>
+        <Overlay kind="dialog" open={dialog} onClose={() => setDialog(false)} title="Confirm escalation"
+          footer={<Button onClick={() => setDialog(false)}>Done</Button>} />
+      </OverlayProvider>
+    );
+  }
+
+  it('a dialog opened from a drawer REPLACES it', async () => {
+    const user = userEvent.setup();
+    render(<StackHarness />);
+    expect(screen.getByRole('dialog', { name: 'Item drawer' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Escalate' }));
+
+    expect(screen.getByRole('dialog', { name: 'Confirm escalation' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: 'Item drawer' }),
+      'only one modal may be on screen at a time',
+    ).toBeNull();
+  });
+
+  it('and RESTORES it on close', async () => {
+    const user = userEvent.setup();
+    render(<StackHarness />);
+    await user.click(screen.getByRole('button', { name: 'Escalate' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog', { name: 'Item drawer' })).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Confirm escalation' })).toBeNull();
+  });
+
+  it('never shows two modals at once', async () => {
+    const user = userEvent.setup();
+    render(<StackHarness />);
+    await user.click(screen.getByRole('button', { name: 'Escalate' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 });
 

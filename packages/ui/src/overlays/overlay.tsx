@@ -1,8 +1,11 @@
 import {
-  createContext, useCallback, useContext, useEffect, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
-import { DURATION_TOKENS } from '../tokens/scales';
+
+/** Stable per-instance ids without touching Math.random on every render. */
+let overlaySeq = 0;
+import { DURATION_TOKENS, SCRIM_COLOUR } from '../tokens/scales';
 import { prefersReducedMotion } from '../motion/motion';
 
 /**
@@ -19,9 +22,9 @@ export const DRAWER_WIDTHS = { sm: 480, md: 640, lg: 840 } as const;
 export const BOTTOM_SHEET_MAX_VH = 92;
 export const POPOVER_MAX_WIDTH = 360;
 
-/** §16.7 — the scrim. */
-export const SCRIM_COLOUR = 'rgba(4,5,6,.72)';
+/** §16.7 — the scrim. The colour is a design token; the cap is §9.5. */
 export const SCRIM_BLUR_PX = 8;
+export { SCRIM_COLOUR };
 
 export type OverlayKind = 'dialog' | 'drawer' | 'bottom-sheet' | 'popover' | 'tooltip';
 
@@ -75,9 +78,11 @@ export function OverlayProvider({ children }: { children?: ReactNode }) {
     });
   }, []);
 
-  return (
-    <OverlayContext.Provider value={{ open, close, current }}>{children}</OverlayContext.Provider>
-  );
+  // Memoised: an unstable context value re-renders every consumer on every
+  // render, which turns any effect keyed on the manager into a render loop.
+  const value = useMemo<OverlayManager>(() => ({ open, close, current }), [open, close, current]);
+
+  return <OverlayContext.Provider value={value}>{children}</OverlayContext.Provider>;
 }
 
 export const useOverlayManager = () => useContext(OverlayContext);
@@ -124,6 +129,28 @@ export function Overlay({
   const invokerRef = useRef<Element | null>(null);
   const manager = useOverlayManager();
   const modal = MODAL_KINDS.includes(kind);
+  const idRef = useRef(`overlay-${(overlaySeq += 1)}`);
+
+  // §16.2 — registering with the manager is what makes "no stacking" real:
+  // opening this overlay suspends any modal already open, and closing this one
+  // restores it. `openRef` keeps the effect keyed on identity that does not
+  // change every render.
+  const openFn = manager?.open;
+  const closeFn = manager?.close;
+  useEffect(() => {
+    if (!open || !modal || !openFn || !closeFn) return undefined;
+    const id = idRef.current;
+    openFn({ id, kind, restore: () => {} });
+    return () => closeFn(id);
+  }, [open, modal, openFn, closeFn, kind]);
+
+  /**
+   * Derived, not stored: a suspended overlay yields the screen to the one that
+   * replaced it. Deriving avoids a state write during render, which is what
+   * made the first version loop.
+   */
+  const suspended =
+    modal && manager?.current != null && manager.current.id !== idRef.current;
 
   // Remember who opened us, so focus can return there (§16.3).
   useEffect(() => {
@@ -185,7 +212,7 @@ export function Overlay({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open, modal, requestClose]);
 
-  if (!open) return null;
+  if (!open || suspended) return null;
 
   const width =
     kind === 'dialog' ? DIALOG_WIDTHS[size]

@@ -17,6 +17,10 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.next/**',
       'docs/**',
+      // Parallel working clones placed inside this checkout (fasttrack/*).
+      // Separate repositories and separate scope; they are gitignored and must
+      // not pollute this branch's lint gate.
+      'Vyra-fast-*/**',
       '**/*.d.ts',
     ],
   },
