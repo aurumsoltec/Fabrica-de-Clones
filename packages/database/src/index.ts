@@ -66,4 +66,12 @@ export {
 
 export * as queue from './queue';
 
+export {
+  MISSING_TENANT_CONTEXT,
+  consumeOnce,
+  type ConsumeOnceOptions,
+  type ConsumeOutcome,
+  type JobHandler,
+} from './worker-harness';
+
 export * as schema from './schema';

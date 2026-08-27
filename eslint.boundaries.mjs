@@ -69,7 +69,14 @@ export default [
   // ADR-0009 / P7.02 AC-3 — no direct queue publish outside the relay/queue module.
   {
     files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
-    ignores: ['packages/database/src/queue/**', 'packages/database/src/outbox-relay.ts', '**/*.test.{ts,mjs}', '**/*.integration.test.{ts,mjs}'],
+    ignores: [
+      'packages/database/src/queue/**',
+      'packages/database/src/outbox-relay.ts',
+      // The worker harness consumes from the queue (P7.04) — it never publishes.
+      'packages/database/src/worker-harness.ts',
+      '**/*.test.{ts,mjs}',
+      '**/*.integration.test.{ts,mjs}',
+    ],
     rules: {
       'no-restricted-imports': ['error', { patterns: QUEUE_SDK_FORBIDDEN }],
     },

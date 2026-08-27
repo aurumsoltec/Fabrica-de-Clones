@@ -15,12 +15,14 @@
     "architectureRef": "architecture.md \u00a72.1",
     "allowedDependencies": [
       "@vyra/config",
+      "@vyra/database",
       "@vyra/observability"
     ],
     "bootstrappedBy": "P1.09"
   },
   "dependencies": {
     "@vyra/config": "workspace:*",
+    "@vyra/database": "workspace:*",
     "@vyra/observability": "workspace:*"
   }
 }

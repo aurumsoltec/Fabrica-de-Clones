@@ -118,6 +118,9 @@ importers:
       '@vyra/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@vyra/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@vyra/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -127,6 +130,9 @@ importers:
       '@vyra/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@vyra/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@vyra/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -136,6 +142,9 @@ importers:
       '@vyra/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@vyra/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@vyra/observability':
         specifier: workspace:*
         version: link:../../packages/observability

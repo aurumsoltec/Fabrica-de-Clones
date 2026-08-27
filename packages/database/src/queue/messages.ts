@@ -8,8 +8,6 @@ import {
   type Message,
   type SQSClient,
 } from '@aws-sdk/client-sqs';
-import type { ErrorClass } from './config';
-
 /**
  * Message operations (P7.03 AC-2, AC-3, AC-4).
  *
@@ -98,7 +96,14 @@ export async function delayRedelivery(
  */
 export async function moveToDlq(
   client: SQSClient,
-  params: { sourceQueueUrl: string; dlqUrl: string; receiptHandle: string; body: unknown; errorClass: ErrorClass },
+  params: {
+    sourceQueueUrl: string;
+    dlqUrl: string;
+    receiptHandle: string;
+    body: unknown;
+    /** A `workflows-state-machines.md` §5 `ErrorClass`, or a harness-level rejection reason. */
+    errorClass: string;
+  },
 ): Promise<void> {
   await client.send(
     new SendMessageCommand({
