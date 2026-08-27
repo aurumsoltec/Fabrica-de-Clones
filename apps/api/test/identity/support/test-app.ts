@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { loadConfig, type ApiConfig } from '@vyra/config';
 import { createDatabase, runMigrations, type VyraDatabase } from '@vyra/database';
+import { MOCK_PORTS, type AvatarProvider, type VoiceProvider } from '@vyra/providers';
 import {
   currentTotpCode,
   encryptMfaSecret,
@@ -36,6 +37,8 @@ export interface TestApp {
   config: ApiConfig;
   seedPortalUser(overrides?: Partial<SeedUserOptions>): Promise<SeededUser>;
   seedInternalUser(overrides?: Partial<SeedUserOptions>): Promise<SeededUser>;
+  /** P3.06 AC-5 / P5.02 — grants `userId` the distinct `identity_owner` right for `tenantId`. */
+  grantIdentityOwner(tenantId: string, userId: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -58,6 +61,13 @@ export interface SeededUser {
 export interface TestAppOptions {
   /** Override any ApiConfig field (e.g. tiny lockout/rate-limit thresholds for a fast test). */
   configOverrides?: Partial<Record<string, string>>;
+  /**
+   * P5 — override the mock providers `governance` is booted with (e.g. a
+   * `MockVoiceProvider({ cloneState: 'pending' })` to exercise FF-12's
+   * "provider has not confirmed verification" path).
+   */
+  avatarProvider?: AvatarProvider;
+  voiceProvider?: VoiceProvider;
 }
 
 let pgHarness: EphemeralPostgres | null = null;
@@ -119,6 +129,11 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         database,
         config,
         secrets: { csrfSigningKey: TEST_CSRF_KEY, mfaEncryptionKey: TEST_MFA_KEY },
+      },
+      governance: {
+        database,
+        avatarProvider: options.avatarProvider ?? MOCK_PORTS.avatar(),
+        voiceProvider: options.voiceProvider ?? MOCK_PORTS.voice(),
       },
     }),
     { logger: false },
@@ -195,6 +210,12 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         mfaSecretEncrypted: null,
         ...overrides,
       }),
+    grantIdentityOwner: async (tenantId, userId) => {
+      await admin.query(
+        `INSERT INTO identity_owner_grant (id, tenant_id, user_id) VALUES ($1, $2, $3)`,
+        [randomUUID(), tenantId, userId],
+      );
+    },
     close: async () => {
       await app.close();
       await database.close();

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INTERNAL_ROLES, type InternalRole } from '@vyra/contracts';
@@ -102,6 +103,38 @@ async function freshPendingMfaSession(
   });
   const login = await request(t.server).post('/api/v1/auth/login').send({ email: user.email, password: user.password });
   return { ...cookiesFrom(login), totpSecret: secret };
+}
+
+/**
+ * A fresh tenant + identity_owner + active consent, seeded directly (bypassing
+ * governance's own HTTP surface, exactly as `test-app.ts` seeds `tenant`/
+ * `user` directly). Used only so the digital-twin/voice-clone provisioning
+ * routes' guard-allow cells reach a real business outcome instead of a
+ * `consent_revoked` 403 that would be indistinguishable from a guard deny.
+ */
+async function seedActiveConsent(): Promise<{ tenantId: string; consentId: string }> {
+  const tenantId = randomUUID();
+  await t.admin.query(`INSERT INTO tenant (id, name, slug) VALUES ($1, $2, $3)`, [
+    tenantId,
+    `Matrix ${tenantId.slice(0, 8)}`,
+    `matrix-${tenantId.slice(0, 8)}`,
+  ]);
+  const ownerId = randomUUID();
+  await t.admin.query('BEGIN');
+  await t.admin.query(`SET LOCAL ROLE vyra_app`);
+  await t.admin.query(`SELECT set_config('vyra.tenant_id', $1, true)`, [tenantId]);
+  await t.admin.query(`INSERT INTO identity_owner (id, tenant_id, full_name) VALUES ($1, $2, 'Matrix Owner')`, [
+    ownerId,
+    tenantId,
+  ]);
+  const consentId = randomUUID();
+  await t.admin.query(
+    `INSERT INTO consent (id, tenant_id, identity_owner_id, scope, prohibited_uses, consent_version, evidence_ref, valid_from, granted_by)
+     VALUES ($1, $2, $3, '{"allowedUses":["marketing_video"]}', '[]', 1, 'matrix-evidence', now(), $4)`,
+    [consentId, tenantId, ownerId, targetUserId],
+  );
+  await t.admin.query('COMMIT');
+  return { tenantId, consentId };
 }
 
 async function fetchOwnSessionId(cookieHeader: string): Promise<string> {
@@ -219,6 +252,73 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'POST /api/v1/control/users/:id/sessions/revoke':
       return request(t.server).post(`/api/v1/control/users/${targetUserId}/sessions/revoke`).set(cookie).set(csrf);
 
+    // ── P5 — governance, digital-twin, voice-identity ──────────────────────
+    case 'POST /api/v1/studio/identity-owners':
+      return request(t.server)
+        .post('/api/v1/studio/identity-owners')
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), fullName: 'Matrix Test Owner' });
+
+    case 'POST /api/v1/studio/consents':
+      return request(t.server)
+        .post('/api/v1/studio/consents')
+        .set(cookie)
+        .set(csrf)
+        .send({
+          tenantId: randomUUID(),
+          identityOwnerId: randomUUID(),
+          scope: { allowedUses: ['marketing_video'] },
+          evidenceRef: 'matrix-test-evidence',
+        });
+
+    case 'POST /api/v1/studio/digital-twins/:id/provision': {
+      const { tenantId, consentId } = await seedActiveConsent();
+      return request(t.server)
+        .post(`/api/v1/studio/digital-twins/${randomUUID()}/provision`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId, consentId, displayName: 'Matrix Test Twin' });
+    }
+
+    case 'POST /api/v1/studio/voice-clones/:id/verify-start': {
+      const { tenantId, consentId } = await seedActiveConsent();
+      return request(t.server)
+        .post(`/api/v1/studio/voice-clones/${randomUUID()}/verify-start`)
+        .set(cookie)
+        .set(csrf)
+        .send({
+          tenantId,
+          consentId,
+          kind: 'INSTANT',
+          displayName: 'Matrix Test Voice',
+          sampleAssetRefs: ['sample-1'],
+        });
+    }
+
+    case 'POST /api/v1/control/consents/:id/revoke':
+      return request(t.server)
+        .post(`/api/v1/control/consents/${randomUUID()}/revoke`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), reason: 'matrix test' });
+
+    // No shared actor holds an `identity_owner_grant` (P5.02 AC-3, EX-P5-02a),
+    // so every role — including portal_user — is correctly denied here;
+    // apps/api/test/governance covers the positive (real owner) case.
+    case 'POST /api/v1/consents/:id/revoke':
+      if (role === 'unauthenticated') {
+        return request(t.server).post(`/api/v1/consents/${randomUUID()}/revoke`).send({ reason: 'matrix test' });
+      }
+      return request(t.server)
+        .post(`/api/v1/consents/${randomUUID()}/revoke`)
+        .set(cookie)
+        .set(csrf)
+        .send({ reason: 'matrix test' });
+
+    case 'GET /api/v1/digital-twin/status':
+      return request(t.server).get('/api/v1/digital-twin/status').set(cookie);
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -256,6 +356,20 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   // allowed regardless of identity) — proven directly, not per-role, in
   // login.integration.test.ts; folding it into this per-role matrix would
   // conflate the route's own credential-validation 401 with a guard 401.
+
+  // ── P5 — governance, digital-twin, voice-identity ──────────────────────
+  'POST /api/v1/studio/identity-owners': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/consents': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/digital-twins/:id/provision': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/voice-clones/:id/verify-start': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/control/consents/:id/revoke': onlyFor(['SUPER_ADMIN']),
+  'GET /api/v1/digital-twin/status': onlyFor(['portal_user']),
+  // P5.02 AC-3, EX-P5-02a — identity-owner-only, checked in the service
+  // (session-wide roles never compute `identity_owner`, see
+  // session.service.ts): no shared actor holds the grant, so every role
+  // denies here, including portal_user. governance/consent-revoke.
+  // integration.test.ts covers the positive case with a real identity owner.
+  'POST /api/v1/consents/:id/revoke': allFor('deny'),
 };
 
 interface ManifestRoute {
