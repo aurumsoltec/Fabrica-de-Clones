@@ -126,6 +126,38 @@ export {
   type ProviderFailure,
 } from './providers/errors';
 
+// Auth — prd.md §3.1, security-architecture.md §2, §7 (P3.06)
+export {
+  ALL_ROLES,
+  INTERNAL_ROLES,
+  TENANT_ROLES,
+  internalRoleSchema,
+  isInternalRole,
+  isRole,
+  isTenantRole,
+  roleSchema,
+  tenantRoleSchema,
+  type InternalRole,
+  type Role,
+  type TenantRole,
+} from './auth/roles';
+
+export {
+  loginRequestSchema,
+  loginResponseSchema,
+  mfaChallengeRequestSchema,
+  mfaConfirmRequestSchema,
+  roleChangeRequestSchema,
+  sessionInfoSchema,
+  totpCodeSchema,
+  type LoginRequest,
+  type LoginResponse,
+  type MfaChallengeRequest,
+  type MfaConfirmRequest,
+  type RoleChangeRequest,
+  type SessionInfo,
+} from './auth/requests';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,
