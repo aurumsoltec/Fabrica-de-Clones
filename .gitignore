@@ -35,3 +35,8 @@ logs/
 # Temporary files
 *.tmp
 *.swp
+
+# Parallel working clones placed inside this checkout (fasttrack/* branches).
+# They are separate repositories and separate scope; they must never be
+# committed into this branch as gitlinks.
+Vyra-fast-*/

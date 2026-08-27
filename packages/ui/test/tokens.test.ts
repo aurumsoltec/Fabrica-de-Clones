@@ -214,10 +214,14 @@ describe('AC-4 / AC-5 — the token lint', () => {
     temporary.push(root);
     // The lint derives primitive names from the real token source.
     mkdirSync(join(root, 'packages/ui/src/tokens'), { recursive: true });
-    cpSync(
-      join(ROOT, 'packages/ui/src/tokens/primitives.ts'),
-      join(root, 'packages/ui/src/tokens/primitives.ts'),
-    );
+    // The lint derives both the primitive names and the spacing scale from the
+    // real token source, so the fixture tree needs both files.
+    for (const file of ['primitives.ts', 'scales.ts']) {
+      cpSync(
+        join(ROOT, 'packages/ui/src/tokens', file),
+        join(root, 'packages/ui/src/tokens', file),
+      );
+    }
     for (const [rel, contents] of Object.entries(files)) {
       const path = join(root, rel);
       mkdirSync(join(path, '..'), { recursive: true });

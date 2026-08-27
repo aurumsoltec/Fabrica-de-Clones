@@ -19,11 +19,29 @@ export const TOKEN_SOURCE_PATHS = [
   'packages/ui/src/tokens/semantics.ts',
   'packages/ui/src/tokens/css.ts',
   'packages/ui/src/tokens/tailwind-preset.ts',
+  // §6-§10 scales: type roles, spacing, density, radius, elevation, motion.
+  // Control heights and font sizes are deliberately not spacing values.
+  'packages/ui/src/tokens/scales.ts',
+  'packages/ui/src/tokens/contrast.ts',
   'packages/ui/styles/tokens.css',
 ];
 
-/** §7.1 — the sanctioned spacing steps, in px. P18.04 owns the scale. */
-export const SPACING_SCALE_PX = [0, 1, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96];
+/**
+ * §7.1 — the sanctioned spacing steps, in px.
+ *
+ * Derived from `scales.ts` rather than restated, so the lint cannot drift from
+ * the scale it polices — the same reason primitive names are derived below.
+ */
+export function spacingScalePx(root) {
+  const source = readFileSync(join(root, 'packages/ui/src/tokens/scales.ts'), 'utf8');
+  const block = source.slice(
+    source.indexOf('export const SPACING_SCALE'),
+    source.indexOf('} as const;', source.indexOf('export const SPACING_SCALE')),
+  );
+  const values = [...block.matchAll(/'space-\d+':\s*(\d+)/g)].map((m) => Number(m[1]));
+  if (values.length < 10) throw new Error('spacing scale parser found too few steps');
+  return values;
+}
 
 /** Lengths that are structural rather than spacing, so always permitted. */
 const ALLOWED_LENGTHS = new Set(['0', '0px', '1px', '100%', '50%', '9999px', 'auto']);
@@ -74,6 +92,7 @@ export function primitiveTokenNames(root) {
 export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
   const violations = [];
   const primitives = new Set(primitiveTokenNames(root));
+  const spacing = spacingScalePx(root);
 
   for (const area of areas) {
     for (const file of walk(join(root, area))) {
@@ -119,7 +138,7 @@ export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
           const literal = `${m[1]}${m[2]}`;
           if (ALLOWED_LENGTHS.has(literal)) continue;
           const px = m[2] === 'rem' ? Number(m[1]) * 16 : Number(m[1]);
-          if (SPACING_SCALE_PX.includes(px)) continue;
+          if (spacing.includes(px)) continue;
           violations.push({
             rule: 'off-scale-length',
             file: rel,
