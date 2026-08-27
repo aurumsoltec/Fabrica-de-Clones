@@ -147,3 +147,19 @@ export {
   type DomainEventPayloads,
   type PayloadOf,
 } from './events/domain-event';
+
+// Knowledge engine — knowledge-engine.md §1, §2 (P9.01)
+export {
+  KNOWLEDGE_FAILURE_REASONS,
+  KNOWLEDGE_SOURCE_KINDS,
+  KNOWLEDGE_SOURCE_ORIGINS,
+  KNOWLEDGE_SOURCE_STATUSES,
+  knowledgeFailureReasonSchema,
+  knowledgeSourceKindSchema,
+  knowledgeSourceOriginSchema,
+  knowledgeSourceStatusSchema,
+  type KnowledgeFailureReason,
+  type KnowledgeSourceKind,
+  type KnowledgeSourceOrigin,
+  type KnowledgeSourceStatus,
+} from './knowledge/primitives';

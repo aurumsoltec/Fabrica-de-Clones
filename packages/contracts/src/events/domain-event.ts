@@ -40,6 +40,19 @@ export const DOMAIN_EVENT_NAMES = [
   'VoiceCloneReady',
   'ConsentGranted',
   'ConsentRevoked',
+
+  /**
+   * Knowledge engine (P9) — added ahead of the general architecture.md §6
+   * catalogue, which predates this epic. `epic-P9.md`'s Contract Inventory
+   * names `KnowledgeSourceIngested`/`KnowledgeSourceFailed` explicitly;
+   * `KnowledgeSourceReceived` is the enqueue-side trigger (P9.01 AC-4) that
+   * the `RenderRequested`/`RenderCompleted`/`RenderFailed` triad already
+   * establishes as this catalogue's naming convention for a job's start and
+   * its two terminal outcomes.
+   */
+  'KnowledgeSourceReceived',
+  'KnowledgeSourceIngested',
+  'KnowledgeSourceFailed',
 ] as const;
 
 export type DomainEventName = (typeof DOMAIN_EVENT_NAMES)[number];

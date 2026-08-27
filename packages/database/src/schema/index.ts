@@ -28,3 +28,16 @@ export {
   webhookEvent,
   type WebhookEventRow,
 } from './webhook';
+
+export {
+  knowledgeChunk,
+  knowledgeFailureReason,
+  knowledgeSource,
+  knowledgeSourceKind,
+  knowledgeSourceOrigin,
+  knowledgeSourceStatus,
+  retrievalTrace,
+  type KnowledgeChunkRow,
+  type KnowledgeSourceRow,
+  type RetrievalTraceRow,
+} from './knowledge';

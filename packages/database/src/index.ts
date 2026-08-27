@@ -56,6 +56,11 @@ export {
 } from './fitness/ff-24';
 
 export {
+  checkKnowledgeChunkIndexing,
+  type Ff05Violation,
+} from './fitness/ff-05';
+
+export {
   DomainEventTenantMismatchError,
   writeDomainEvent,
   type WriteDomainEventInput,
@@ -102,3 +107,5 @@ export {
 } from './worker-harness';
 
 export * as schema from './schema';
+
+export * as knowledge from './knowledge';

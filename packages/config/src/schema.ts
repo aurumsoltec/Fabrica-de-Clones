@@ -48,6 +48,37 @@ const workerShape = {
    * Must stay below the orchestrator's SIGKILL grace period.
    */
   SHUTDOWN_DRAIN_TIMEOUT_MS: z.coerce.number().int().min(0).max(120_000).default(10_000),
+
+  /**
+   * Knowledge engine limits (P9) — `knowledge-engine.md` §5, FF-13. Every
+   * number the ingestion pipeline uses comes from here, never a literal at a
+   * call site. Declared on `workerShape` because only `apps/worker-ai` runs
+   * the pipeline; `worker-media`/`worker-social` carry the keys unused, which
+   * is harmless since every one defaults.
+   */
+  KNOWLEDGE_MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(50_000_000),
+  KNOWLEDGE_MAX_SOURCES_PER_TENANT: z.coerce.number().int().positive().default(500),
+  KNOWLEDGE_MAX_TOTAL_BYTES_PER_TENANT: z.coerce.number().int().positive().default(2_000_000_000),
+  KNOWLEDGE_CHUNK_SIZE_TOKENS: z.coerce.number().int().positive().default(400),
+  KNOWLEDGE_CHUNK_OVERLAP_TOKENS: z.coerce.number().int().nonnegative().default(40),
+  /** FF-09 — a model identifier lives in configuration, never in code. */
+  KNOWLEDGE_EMBEDDING_MODEL: z.string().min(1).default('mock-embedding-v1'),
+  /**
+   * `database-schema.md` §3.3 — `N` in `halfvec(N)`. Changing this requires the
+   * expand/contract migration in `migrations.md` §4, never an in-place edit.
+   * Defaults to the dimensionality `MockIntelligenceProvider.embed` produces,
+   * so `PROVIDER_MODE=mock` round-trips through pgvector with no mismatch.
+   */
+  KNOWLEDGE_EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(8),
+  KNOWLEDGE_RETRIEVAL_DEFAULT_LIMIT: z.coerce.number().int().positive().max(100).default(8),
+  /** P9.06 — the egress allowlist, `security-architecture.md` §8. */
+  KNOWLEDGE_EGRESS_ALLOWED_SCHEMES: z.string().min(1).default('https,http'),
+  KNOWLEDGE_EGRESS_ALLOWED_PORTS: z.string().min(1).default('443,80'),
+  KNOWLEDGE_EGRESS_MAX_REDIRECTS: z.coerce.number().int().nonnegative().max(10).default(3),
+  KNOWLEDGE_EGRESS_FETCH_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(10_000),
+  /** P9.07 — archive/decompression bounds. */
+  KNOWLEDGE_ARCHIVE_MAX_RATIO: z.coerce.number().positive().default(100),
+  KNOWLEDGE_ARCHIVE_MAX_UNCOMPRESSED_BYTES: z.coerce.number().int().positive().default(200_000_000),
 } as const;
 
 /**

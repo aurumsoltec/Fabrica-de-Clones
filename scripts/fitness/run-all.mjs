@@ -55,6 +55,12 @@ const CHECKS = [
     command: [process.execPath, [join(HERE, 'ff-24-webhook-signature-gated.mjs')]],
   },
   {
+    id: 'FF-05',
+    title: 'Vector retrieval filters tenancy in SQL (static half)',
+    story: 'P9.05, P9.10',
+    command: [process.execPath, [join(HERE, 'ff-05-vector-tenancy.mjs')]],
+  },
+  {
     id: 'FF-28',
     title: 'Every generation path declares an enforced idempotency key',
     story: 'P7.09',
