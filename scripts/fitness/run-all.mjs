@@ -60,6 +60,12 @@ const CHECKS = [
     story: 'P1.10',
     command: [process.execPath, [join(HERE, 'ff-18-openapi-matches-contracts.mjs')]],
   },
+  {
+    id: 'FF-07',
+    title: 'All consumption is derived from the ledger (static parts)',
+    story: 'P6.08',
+    command: [process.execPath, [join(HERE, 'ff-07-ledger-authority.mjs')]],
+  },
 ];
 
 const results = [];
