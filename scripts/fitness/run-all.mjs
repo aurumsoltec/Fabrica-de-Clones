@@ -84,6 +84,12 @@ const CHECKS = [
     story: 'P5.08',
     command: [process.execPath, [join(HERE, 'ff-12-voice-verification.mjs')]],
   },
+  {
+    id: 'FF-07',
+    title: 'All consumption is derived from the ledger (static parts)',
+    story: 'P6.08',
+    command: [process.execPath, [join(HERE, 'ff-07-ledger-authority.mjs')]],
+  },
 ];
 
 const results = [];
