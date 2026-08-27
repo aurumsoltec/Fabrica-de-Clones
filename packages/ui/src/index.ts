@@ -7,4 +7,6 @@
 export * from './tokens/primitives';
 export * from './tokens/semantics';
 export * from './tokens/css';
+export * from './tokens/scales';
+export * from './tokens/contrast';
 export { vyraTailwindPreset } from './tokens/tailwind-preset';
