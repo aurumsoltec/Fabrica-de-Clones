@@ -78,13 +78,13 @@ beforeAll(async () => {
     [TENANT_A, TENANT_B],
   );
   await admin.query(
-    `INSERT INTO "user" (id, email, password_hash, type)
-     VALUES ($1,'a@example.test','argon2id$dummy','portal'),
-            ($2,'b@example.test','argon2id$dummy','internal')`,
+    `INSERT INTO "user" (id, email, password_hash, type, internal_role)
+     VALUES ($1,'a@example.test','argon2id$dummy','portal', NULL),
+            ($2,'b@example.test','argon2id$dummy','internal', 'ADMIN')`,
     [userA, userB],
   );
   await admin.query(
-    `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'owner'), ($4,$5,$6,'owner')`,
+    `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user'), ($4,$5,$6,'portal_user')`,
     [randomUUID(), TENANT_A, userA, randomUUID(), TENANT_B, userB],
   );
 
@@ -289,7 +289,7 @@ describe('P2.05 — RLS policies and the tenant GUC', () => {
     await expect(
       asApp(TENANT_A, async (c) => {
         await c.query(
-          `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'member')`,
+          `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user')`,
           [randomUUID(), TENANT_B, randomUUID()],
         );
       }),

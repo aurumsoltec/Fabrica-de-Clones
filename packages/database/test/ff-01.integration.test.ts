@@ -258,7 +258,7 @@ describe('P2.10 — tenancy isolation harness (class 7)', () => {
       [u],
     );
     await admin.query(
-      `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'owner'), ($4,$5,$6,'owner')`,
+      `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user'), ($4,$5,$6,'portal_user')`,
       [randomUUID(), TENANT_A, u, randomUUID(), TENANT_B, randomUUID()],
     );
   });

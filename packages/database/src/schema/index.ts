@@ -5,11 +5,16 @@
  * policy; FF-01 (P2.08) enumerates the live schema and enforces it.
  */
 export {
-  membership, membershipRole, tenant, tenantStatus,
+  membership, portalRole, tenant, tenantStatus,
   type Membership, type Tenant,
 } from './tenancy';
 
 export {
-  auditRecord, session, user, userStatus, userType,
-  type AuditRecord, type Session, type User,
+  auditRecord, internalRole, session, user, userStatus, userType,
+  type AuditRecord, type InternalRoleValue, type Session, type User,
 } from './identity';
+
+export {
+  identityOwnerGrant,
+  type IdentityOwnerGrant,
+} from './governance';

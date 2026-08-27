@@ -71,7 +71,7 @@ beforeAll(async () => {
     [TENANT_A, TENANT_B],
   );
   await admin.query(
-    `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'owner'), ($4,$5,$6,'owner')`,
+    `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user'), ($4,$5,$6,'portal_user')`,
     [randomUUID(), TENANT_A, randomUUID(), randomUUID(), TENANT_B, randomUUID()],
   );
 }, 180_000);
@@ -163,7 +163,7 @@ describe('AC-2 — membership is tenant-scoped and RLS-isolated', () => {
     await expect(
       asTenant(admin, TENANT_A, async () => {
         await admin.query(
-          `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'member')`,
+          `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user')`,
           [randomUUID(), TENANT_B, randomUUID()],
         );
       }),
@@ -172,7 +172,7 @@ describe('AC-2 — membership is tenant-scoped and RLS-isolated', () => {
 
   it('tenant A cannot update or delete tenant B rows', async () => {
     const updated = await asTenant(admin, TENANT_A, async () => {
-      const r = await admin.query(`UPDATE membership SET role='admin' WHERE tenant_id = $1`, [TENANT_B]);
+      const r = await admin.query(`UPDATE membership SET role='portal_user' WHERE tenant_id = $1`, [TENANT_B]);
       return r.rowCount;
     });
     expect(updated).toBe(0);
@@ -196,7 +196,7 @@ describe('AC-3 — one portal user per tenant is policy, not schema', () => {
   it('the schema permits a second membership, so the limit can be lifted without a destructive migration', async () => {
     const inserted = await asTenant(admin, TENANT_A, async () => {
       const r = await admin.query(
-        `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'member')`,
+        `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user')`,
         [randomUUID(), TENANT_A, randomUUID()],
       );
       return r.rowCount;
@@ -208,14 +208,14 @@ describe('AC-3 — one portal user per tenant is policy, not schema', () => {
     const userId = randomUUID();
     await asTenant(admin, TENANT_A, async () => {
       await admin.query(
-        `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'member')`,
+        `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user')`,
         [randomUUID(), TENANT_A, userId],
       );
     });
     await expect(
       asTenant(admin, TENANT_A, async () => {
         await admin.query(
-          `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'member')`,
+          `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user')`,
           [randomUUID(), TENANT_A, userId],
         );
       }),
