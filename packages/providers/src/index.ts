@@ -45,6 +45,42 @@ export {
   type CapabilityResolver,
 } from './capability-registry';
 
+export {
+  PROVIDER_MODES,
+  ProviderModeError,
+  REQUIRED_LIVE_CREDENTIALS,
+  billableVendors,
+  defaultProviderMode,
+  providerModeSchema,
+  resolveProviderModes,
+  type ProviderMode,
+  type ResolveModeOptions,
+  type ResolvedModes,
+} from './mode';
+
+export {
+  CONTRACT_GATES,
+  FAILURE_FIXTURES,
+  MOCK_SCENARIOS,
+  failureFixture,
+  type ContractGate,
+  type FailureFixture,
+  type MockScenario,
+} from './mock/fixtures';
+
+export {
+  MOCK_PORTS,
+  MockAvatarProvider,
+  MockIntelligenceProvider,
+  MockNotificationProvider,
+  MockPublishingProvider,
+  MockStorageProvider,
+  MockVideoProvider,
+  MockVoiceProvider,
+  type MockOptions,
+  type MockPortName,
+} from './mock/adapters';
+
 export type {
   AvatarProvider,
   EmailProvider,

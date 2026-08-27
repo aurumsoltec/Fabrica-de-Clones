@@ -40,6 +40,8 @@ export default defineConfig({
     // Integration suites (ephemeral PostgreSQL + LocalStack, P2 onward) run
     // from vitest.integration.config.ts, never here.
     exclude: ['**/node_modules/**', '**/dist/**', '**/*.integration.test.{ts,mts,mjs}'],
+    // FF-08 (P4.09) — applies to the whole suite, not per-test opt-in.
+    setupFiles: [join(ROOT, 'test', 'support', 'no-billable-provider.ts')],
     environment: 'node',
     restoreMocks: true,
   },

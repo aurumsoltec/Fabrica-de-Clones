@@ -35,6 +35,8 @@ export default defineConfig({
       'test/**/*.integration.test.ts',
     ],
     exclude: ['**/node_modules/**', '**/dist/**'],
+    // FF-08 (P4.09) — applies to the whole suite, not per-test opt-in.
+    setupFiles: [join(ROOT, 'test', 'support', 'no-billable-provider.ts')],
     environment: 'node',
     restoreMocks: true,
     // Integration work talks to real ephemeral infrastructure; it needs more
