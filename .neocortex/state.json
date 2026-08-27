@@ -309,7 +309,7 @@
         "P1"
       ],
       "total_stories": 16,
-      "completed_stories": 4
+      "completed_stories": 15
     },
     "P19": {
       "id": "P19",
@@ -675,7 +675,7 @@
       "completed_stories": 0
     }
   },
-  "last_updated": "2026-08-27T11:27:02.861344Z",
+  "last_updated": "2026-08-27T12:36:18.313348Z",
   "stories": {
     "P1.01": {
       "id": "P1.01",
@@ -1943,49 +1943,53 @@
       "id": "P18.03",
       "epic_id": "P18",
       "title": "Typography system, self-hosted variable fonts and the string layer",
-      "status": "in_progress",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.04": {
       "id": "P18.04",
       "epic_id": "P18",
       "title": "Spacing, grid, breakpoint and density system",
-      "status": "in_progress",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.05": {
       "id": "P18.05",
       "epic_id": "P18",
       "title": "Radius, border and elevation primitives",
-      "status": "in_progress",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.06": {
       "id": "P18.06",
       "epic_id": "P18",
       "title": "Motion system and the reduced-motion contract",
-      "status": "in_progress",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.01"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.07": {
       "id": "P18.07",
@@ -2019,13 +2023,14 @@
       "id": "P18.09",
       "epic_id": "P18",
       "title": "Form system, validation and stable-code error mapping",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.08"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.10": {
       "id": "P18.10",
@@ -2044,78 +2049,84 @@
       "id": "P18.11",
       "epic_id": "P18",
       "title": "Overlay primitives: dialog, drawer, sheet, popover, tooltip",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.08",
         "P18.06"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.12": {
       "id": "P18.12",
       "epic_id": "P18",
       "title": "Feedback primitives: toast, banners and live regions",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.11"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.13": {
       "id": "P18.13",
       "epic_id": "P18",
       "title": "Status language components and the single string source",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.03",
         "P18.07"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.14": {
       "id": "P18.14",
       "epic_id": "P18",
       "title": "Loading, empty and error state primitives",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.10",
         "P18.13"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.15": {
       "id": "P18.15",
       "epic_id": "P18",
       "title": "Table primitive and cursor pagination controls",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.10",
         "P18.14"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P18.16": {
       "id": "P18.16",
       "epic_id": "P18",
       "title": "Design-system conformance harness",
-      "status": "draft",
+      "status": "done",
       "source": "discovered",
       "discovered_at": "2026-08-26T15:46:42.831Z",
       "depends_on": [
         "P18.15",
         "P18.12"
       ],
-      "files_to_modify": []
+      "files_to_modify": [],
+      "completed_at": "2026-08-27T12:36:18.313348Z"
     },
     "P19.01": {
       "id": "P19.01",
