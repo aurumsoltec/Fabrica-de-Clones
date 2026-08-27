@@ -242,6 +242,16 @@ export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
           }
         }
 
+        // ── P18.05 AC-2 — one border weight; 2px edges are indicators ──────
+        const border = line.match(/border(?:-(?:top|right|bottom|left))?(?:-width)?\s*:\s*['"]?(\d+)px/i);
+        if (border && Number(border[1]) > 1 && !/indicator|focus|rail/i.test(line)) {
+          violations.push({
+            rule: 'border-weight',
+            file: rel, line: lineNo, value: `${border[1]}px`,
+            message: `${rel}:${lineNo} uses a ${border[1]}px border — §9.2 permits one weight (1px); a 2px edge is an indicator token, not a border`,
+          });
+        }
+
         // ── P18.04 AC-2 — breakpoints are declared once, not re-spelled ────
         const media = line.match(/@media[^{'"`]*\((?:min|max)-width:\s*(\d+)px\)/i);
         if (media) {

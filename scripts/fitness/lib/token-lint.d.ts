@@ -10,7 +10,9 @@ export type TokenRule =
   | 'shadow-on-flat-content'
   | 'unsanctioned-blur'
   | 'blur-too-strong'
-  | 'raw-media-query';
+  | 'raw-media-query'
+  | 'border-weight'
+  | 'literal-user-string';
 
 export interface TokenViolation {
   rule: TokenRule;
