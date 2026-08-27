@@ -74,6 +74,15 @@ export {
 } from './idempotency';
 
 export {
+  runReconciliationOnce,
+  type ReconcileOneOutcome,
+  type ReconciliationItem,
+  type ReconciliationRunOptions,
+  type ReconciliationRunResult,
+  type ReconciliationSource,
+} from './reconciliation';
+
+export {
   recordWebhookEvent,
   type RecordWebhookEventInput,
   type RecordWebhookEventResult,
