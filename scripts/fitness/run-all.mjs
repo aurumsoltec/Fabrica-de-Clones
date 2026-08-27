@@ -60,6 +60,18 @@ const CHECKS = [
     story: 'P1.10',
     command: [process.execPath, [join(HERE, 'ff-18-openapi-matches-contracts.mjs')]],
   },
+  {
+    id: 'FF-17',
+    title: 'Every administrative route is authorized server-side',
+    story: 'P3.07',
+    command: [process.execPath, [join(HERE, 'ff-17-route-manifest.mjs')]],
+  },
+  {
+    id: 'FF-23',
+    title: 'Authentication hardening is present',
+    story: 'P3.10',
+    command: [process.execPath, [join(HERE, 'ff-23-auth-hardening.mjs')]],
+  },
 ];
 
 const results = [];
