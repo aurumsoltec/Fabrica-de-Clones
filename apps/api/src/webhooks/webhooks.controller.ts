@@ -7,8 +7,9 @@ import {
   withTenant,
   type VyraDatabase,
 } from '@vyra/database';
-import type { WebhookSignatureVerifier } from '@vyra/security';
+import { publicRoute, type WebhookSignatureVerifier } from '@vyra/security';
 import { AppError } from '../common/errors/app-error';
+import { Guard } from '../common/guards/route-guard.decorator';
 import { VYRA_DATABASE, WEBHOOK_SIGNATURE_VERIFIER } from './webhooks.tokens';
 
 /**
@@ -54,6 +55,13 @@ export class WebhooksController {
 
   @Post(':provider')
   @HttpCode(200)
+  @Guard(
+    publicRoute(
+      'No session exists — the caller is an external provider server. The ' +
+        'verified signature (checked first, below) is the entire authentication ' +
+        'mechanism (P7.06 AC-1, ADR-0031).',
+    ),
+  )
   async receive(
     @Param('provider') provider: string,
     @Req() request: RequestWithRawBody,
