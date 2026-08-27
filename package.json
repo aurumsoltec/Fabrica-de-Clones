@@ -35,6 +35,7 @@
     "migrate:validate": "tsx scripts/db/migrate-validate.ts",
     "deploy": "node scripts/deploy/deploy.mjs",
     "smoke": "node scripts/deploy/smoke.mjs",
+    "rollback": "node scripts/deploy/rollback.mjs",
     "infra:check": "node scripts/infra/run-all.mjs"
   },
   "devDependencies": {

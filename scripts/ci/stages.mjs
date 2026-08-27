@@ -1,13 +1,18 @@
 /**
  * The CI pipeline stages of `cicd.md` §1, in their documented order.
  *
- * This is the single definition. `scripts/ci/run-pipeline.mjs` executes it and
- * `test/ci/pipeline.test.mjs` asserts the GitHub Actions workflow matches it,
- * so the runnable pipeline and the committed workflow cannot drift.
+ * This is the single definition. `scripts/ci/run-pipeline.mjs` executes
+ * stages 1-8 (every stage that needs no live environment) and
+ * `test/ci/pipeline.test.mjs` asserts the GitHub Actions workflow matches
+ * this list, so the runnable pipeline and the committed workflow cannot
+ * drift.
  *
- * P1.06 wires stages 1-5. Stage 6 (`build`) onward — container build, migration
- * validation, deploy, smoke — belong to P17 and are deliberately absent rather
- * than stubbed.
+ * P1.06 wired stages 1-5. P17.09/P17.10/P17.11 add 6-10: stages 9 (`deploy`)
+ * and 10 (`smoke`) are environment-gated per `cicd.md` §5 — unlike 1-8 they
+ * run conditionally (development on any push, staging on merge to `main`,
+ * production only on manual dispatch) rather than unconditionally on every
+ * push/PR, which is why their jobs in `.github/workflows/ci.yml` carry an
+ * `if:` a reader of stages 1-8 would not expect.
  */
 
 export const STAGES = [
@@ -45,6 +50,43 @@ export const STAGES = [
     title: 'dependency audit, secret scan, SAST, fitness functions',
     script: 'fitness',
     failsOn: 'any finding at or above the configured severity',
+  },
+  {
+    order: 6,
+    id: 'build',
+    title: 'app builds',
+    script: 'build',
+    failsOn: 'failure',
+  },
+  {
+    order: 7,
+    id: 'container-build',
+    title: 'images tagged <service>:<commit-sha> pushed to ECR',
+    script: 'container:build',
+    failsOn: 'failure',
+  },
+  {
+    order: 8,
+    id: 'migration-validation',
+    title: 'forward migration on a restored staging snapshot + destructive-change detection',
+    script: 'migrate:validate',
+    failsOn: 'any unguarded destructive change',
+  },
+  {
+    order: 9,
+    id: 'deploy',
+    title: 'environment-targeted rollout',
+    script: 'deploy',
+    failsOn: 'health check failure',
+    environmentGated: true,
+  },
+  {
+    order: 10,
+    id: 'smoke',
+    title: 'post-deploy critical-path checks',
+    script: 'smoke',
+    failsOn: 'failure triggers rollback',
+    environmentGated: true,
   },
 ];
 
