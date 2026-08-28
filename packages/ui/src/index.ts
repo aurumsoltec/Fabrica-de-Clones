@@ -48,6 +48,7 @@ export * from './shell/sensitive-actions';
 export * from './overlays/mfa-reassertion';
 export * from './control/status-board';
 export * from './control/role-matrix';
+export * from './control/impact-preview';
 export * from './shell/app-shell';
 export * from './shell/nav-rail';
 export * from './shell/command-palette';

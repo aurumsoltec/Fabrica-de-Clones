@@ -79,7 +79,12 @@ const SCREENS: Array<[string, ReactElement]> = [
       />
     </MfaReassertionProvider>,
   ],
-  ['Control — create subscription (P15.17)', <CreateSubscriptionForm key="create-sub" />],
+  [
+    'Control — create subscription (P23.05)',
+    <MfaReassertionProvider key="create-sub">
+      <CreateSubscriptionForm plans={[{ id: 'p-1', code: 'basic', name: 'Basic' }]} actorLabel="ana@vyra.test" />
+    </MfaReassertionProvider>,
+  ],
   ['Control — payment status (P15.17)', <PaymentStatusForm key="payment-status" />],
   ['Control — usage adjustment (P15.17)', <UsageAdjustmentForm key="usage-adj" />],
   ['Studio — retry ingestion (P15.15)', <RetryIngestionForm key="retry-ingestion" />],

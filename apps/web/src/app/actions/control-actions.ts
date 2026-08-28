@@ -119,13 +119,42 @@ export async function updateTenantStatusAction(_prev: FormActionState, formData:
   return { error: null };
 }
 
+/**
+ * P23.05 — powers the change-impact preview with a real `GET /control/
+ * usage?tenantId=` read (the only usage read route; there is no bulk
+ * "every tenant assigned to this plan" route to enumerate — NG1). Returns
+ * `null` on any error rather than throwing: the impact preview treats "could
+ * not verify" as its own state, never a fabricated zero.
+ */
+export async function fetchTenantUsageAction(
+  tenantId: string,
+): Promise<{ entitlementSeconds: number | null; remainingSeconds: number | null; consumedSeconds: number | null } | null> {
+  try {
+    const query = new URLSearchParams({ tenantId });
+    const result = await apiCall<{ balance: { entitlementSeconds: number | null; remainingSeconds: number | null } }>(
+      'GET',
+      `/control/usage?${query.toString()}`,
+      { cookieHeader: await cookieHeader() },
+    );
+    const { entitlementSeconds, remainingSeconds } = result.body.balance;
+    const consumedSeconds =
+      entitlementSeconds !== null && remainingSeconds !== null ? entitlementSeconds - remainingSeconds : null;
+    return { entitlementSeconds, remainingSeconds, consumedSeconds };
+  } catch {
+    return null;
+  }
+}
+
 /** `POST /control/subscriptions` — ADMIN (api-contracts.md §5). */
 export async function createSubscriptionAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const tenantId = String(formData.get('tenantId') ?? '');
   const planId = String(formData.get('planId') ?? '');
+  const customMinutesRaw = formData.get('customMinutesPerCycle');
+  const customMinutesPerCycle =
+    customMinutesRaw && String(customMinutesRaw).trim() !== '' ? Number(customMinutesRaw) : undefined;
   try {
     await apiCall('POST', '/control/subscriptions', {
-      body: { tenantId, planId },
+      body: { tenantId, planId, ...(customMinutesPerCycle !== undefined ? { customMinutesPerCycle } : {}) },
       cookieHeader: await cookieHeader(),
       csrfToken: await csrfToken(),
     });
