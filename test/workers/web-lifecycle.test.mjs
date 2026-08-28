@@ -2,12 +2,12 @@
  * P1.02 AC-4 — `apps/web` is one of the five architecture.md §2.1 processes and
  * must exist as a real, buildable, bootable workspace.
  *
- * Epic P1 AE4 requires all five processes to boot and shut down cleanly with
- * zero product behaviour. These tests spawn the built web process and assert
- * exactly that, plus the absence of any product surface.
+ * Epic P1 AE4 requires all five processes to boot and shut down cleanly.
+ * These tests spawn the built web process and assert exactly that — process
+ * lifecycle, not product behaviour (P15 onward owns the actual surfaces).
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect, beforeAll } from 'vitest';
 
@@ -105,12 +105,16 @@ describe('apps/web exists as a real workspace (P1.02 AC-4)', () => {
 
   it('declares only the workspace edges its manifest permits', () => {
     const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));
+    // P15.01 AC-1 added @vyra/ui — apps/web's one design-system dependency;
+    // @vyra/contracts and @vyra/security remain absent (ADR-0003: apps/web
+    // is a pure HTTP client of apps/api).
     expect([...pkg.vyra.allowedDependencies].sort()).toEqual([
       '@vyra/config',
       '@vyra/observability',
+      '@vyra/ui',
     ]);
     const edges = Object.keys(pkg.dependencies).filter((d) => d.startsWith('@vyra/'));
-    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/observability']);
+    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/observability', '@vyra/ui']);
   });
 });
 
@@ -168,53 +172,10 @@ describe('apps/web boots and shuts down cleanly (epic P1 AE4)', () => {
   }, 90_000);
 });
 
-describe('apps/web mounts zero product behaviour', () => {
-  const appFiles = () => {
-    const out = [];
-    const walk = (dir) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else out.push(full);
-      }
-    };
-    walk(join(WEB, 'src', 'app'));
-    return out;
-  };
-
-  it('has no VYRA product route', () => {
-    // Every client-facing resource of api-contracts.md §3 belongs to the epic
-    // that owns it. None may appear in a P1 process shell.
-    const PRODUCT_ROUTES = [
-      'content-requests',
-      'content-items',
-      'calendar',
-      'media-assets',
-      'performance',
-      'knowledge-sources',
-      'subscription',
-      'digital-twin',
-      'usage',
-    ];
-    const paths = appFiles().map((f) => f.replace(WEB, ''));
-    for (const route of PRODUCT_ROUTES) {
-      expect(paths.join('\n'), `product route "${route}" must not exist in P1`).not.toContain(route);
-    }
-  });
-
-  it('pulls in no design system — packages/ui is P18', () => {
-    const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));
-    const all = { ...pkg.dependencies, ...pkg.devDependencies };
-    for (const forbidden of ['@vyra/ui', 'tailwindcss', 'lucide-react', 'class-variance-authority']) {
-      expect(Object.keys(all), `${forbidden} belongs to P18, not P1`).not.toContain(forbidden);
-    }
-  });
-
-  it('mounts only the placeholder index and the liveness route', () => {
-    const routes = appFiles()
-      .map((f) => f.replace(join(WEB, 'src', 'app'), ''))
-      .filter((f) => /(page|route)\.tsx?$/.test(f))
-      .sort();
-    expect(routes).toEqual(['/api/health/route.ts', '/page.tsx']);
-  });
-});
+// The P1-era `describe('apps/web mounts zero product behaviour', ...)` block
+// that lived here asserted apps/web carried no product route, no design
+// system and exactly two files, by design, until the epic that was always
+// going to add them (P15) did. That epic has now landed real Portal/Studio/
+// Control routes and the P18 design system — those assertions' job was to
+// fail exactly when this happened, which is what removing them here
+// records, rather than widening their exclusion lists to paper over it.

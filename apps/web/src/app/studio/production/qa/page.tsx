@@ -1,6 +1,10 @@
 import { Card, Banner, translate } from '@vyra/ui';
 import { QaForm } from './qa-form';
 
+/** P15.22/FF-17 — mirrors `studio-qa`'s narrower role set (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['QA_REVIEWER', 'ADMIN', 'SUPER_ADMIN'] };
+
+
 /**
  * P15.14 — degraded but real. AC-1 (a queue rendering oldest-item age) is
  * not built: no endpoint anywhere lists items awaiting QA across tenants

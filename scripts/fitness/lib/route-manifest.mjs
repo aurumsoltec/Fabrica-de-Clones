@@ -25,7 +25,10 @@ function walk(dir, out = []) {
     if (entry.name === 'node_modules' || entry.name === 'dist') continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) walk(full, out);
-    else if (entry.name.endsWith('.ts')) out.push(full);
+    // .tsx too — P15.22's analyzeWebPages needs apps/web's page.tsx files;
+    // every existing caller only matches a suffix like '.controller.ts' or
+    // 'route.ts', so a .tsx file entering the set is a harmless no-op there.
+    else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) out.push(full);
   }
   return out;
 }
@@ -240,12 +243,60 @@ export function analyzeWebRoutes(root, webSrcRelative = join('apps', 'web', 'src
   return { routes, violations };
 }
 
+/**
+ * Enumerate every Next.js App Router **rendered page** in `apps/web/src/app`
+ * (P15.22 AC-1 — FF-17 must enumerate rendered routes, not only `apps/api`
+ * and `apps/web`'s own `route.ts` API handlers; P3.07 AC-3 reserved this).
+ *
+ * Same convention as `analyzeWebRoutes`: a `page.tsx` file must
+ * `export const routeGuard = ...`. Modelled as a synthetic `PAGE` method so
+ * the class 6 suite and `buildManifest`'s consumers can treat it uniformly
+ * with every other route entry.
+ */
+export function analyzeWebPages(root, webSrcRelative = join('apps', 'web', 'src', 'app')) {
+  const base = join(root, webSrcRelative);
+  const violations = [];
+  const routes = [];
+
+  for (const file of walk(base)) {
+    if (!file.endsWith('page.tsx') && !file.endsWith('page.ts')) continue;
+    const rel = relative(root, file);
+    const text = readFileSync(file, 'utf8');
+
+    const hasGuardExport = /export\s+const\s+routeGuard\s*=/.test(text);
+    const guardArgsMatch = /export\s+const\s+routeGuard\s*=\s*([\s\S]*?);?\s*(?:\n\s*\n|\n\s*export|\n?$)/.exec(
+      text,
+    );
+
+    routes.push({
+      surface: 'web',
+      file: rel,
+      method: 'PAGE',
+      path: rel,
+      handler: 'Page',
+      guard: hasGuardExport && guardArgsMatch ? parseGuardSpec(guardArgsMatch[1]) : null,
+    });
+    if (!hasGuardExport) {
+      violations.push({
+        rule: 'missing-guard',
+        surface: 'web',
+        file: rel,
+        route: `PAGE ${rel}`,
+        message: `${rel}: declares no exported "routeGuard" — every apps/web rendered page must declare an authorization policy (P15.22 AC-1)`,
+      });
+    }
+  }
+
+  return { routes, violations };
+}
+
 /** The combined machine-readable manifest (P3.07 AC-4) both FF-17 and the class 6 suite consume. */
 export function buildManifest(root) {
   const api = analyzeApiRoutes(root);
   const web = analyzeWebRoutes(root);
+  const pages = analyzeWebPages(root);
   return {
-    routes: [...api.routes, ...web.routes],
-    violations: [...api.violations, ...web.violations],
+    routes: [...api.routes, ...web.routes, ...pages.routes],
+    violations: [...api.violations, ...web.violations, ...pages.violations],
   };
 }

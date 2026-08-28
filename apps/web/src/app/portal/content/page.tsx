@@ -5,6 +5,10 @@ import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 import { ContentItemsGrid, type ContentItemRow } from './content-items-grid';
 
+/** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
+
+
 /**
  * P15.08 — content tracking. AC-1: state/campaignId filters, cursor
  * pagination (never offset). State options are `CONTENT_ITEM_STATES`

@@ -12,6 +12,9 @@ import { errorPresentation } from '../../lib/error-presentation';
  * and login never distinguishes "unknown account" from "wrong password"
  * (`loginResponseSchema`'s comment: "never a distinct error code").
  */
+/** P15.22/FF-17 — mirrors `middleware.ts`'s `PUBLIC_PATHS`. */
+export const routeGuard = { access: 'public' };
+
 const INITIAL_STATE: FormActionState = { error: null };
 
 export default function LoginPage() {

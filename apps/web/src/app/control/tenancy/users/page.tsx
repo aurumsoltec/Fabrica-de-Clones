@@ -2,6 +2,10 @@ import { Card, Banner, translate } from '@vyra/ui';
 import { RoleForm } from './role-form';
 import { RevokeForm } from './revoke-form';
 
+/** P15.22/FF-17 — mirrors `CONTROL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['ADMIN', 'SUPER_ADMIN'] };
+
+
 /**
  * P15.19 — degraded but real. No `GET /control/users` list endpoint exists
  * in apps/api (nor `GET /control/tenants` to scope a search by), so the

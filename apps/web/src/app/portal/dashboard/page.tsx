@@ -3,6 +3,10 @@ import { Card, StatusChip, Banner, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 
+/** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
+
+
 /**
  * Portal dashboard (P15.04) — real data binding, not a placeholder.
  *

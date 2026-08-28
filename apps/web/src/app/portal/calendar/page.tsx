@@ -3,6 +3,10 @@ import { Card, StatusChip, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 
+/** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
+
+
 /**
  * P15.08 AC-2/AC-3 — the editorial calendar. Fields rendered are exactly
  * FR-CA01's set: channel (platform), date/time, campaign, status, mode and

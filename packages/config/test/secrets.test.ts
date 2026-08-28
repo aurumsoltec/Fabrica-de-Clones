@@ -243,19 +243,27 @@ describe('AC-2 — FF-14 is an ESLint rule that fires on a seeded violation', ()
     expect(config).toContain("ignores: ['packages/config/src/secrets.ts']");
   });
 
-  it('the real repository has no credential-shaped env read outside the resolver', () => {
-    const result = spawnSync(
-      join(process.cwd(), 'node_modules', '.bin', 'eslint'),
-      ['apps', 'packages', '--format', 'json'],
-      { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-    );
-    const reports = JSON.parse(result.stdout || '[]') as Array<{
-      filePath: string;
-      messages: Array<{ message: string }>;
-    }>;
-    const ff14 = reports.flatMap((r) =>
-      r.messages.filter((m) => m.message.includes('FF-14')).map((m) => `${r.filePath}: ${m.message}`),
-    );
-    expect(ff14, ff14.join('\n')).toEqual([]);
-  });
+  it(
+    'the real repository has no credential-shaped env read outside the resolver',
+    () => {
+      const result = spawnSync(
+        join(process.cwd(), 'node_modules', '.bin', 'eslint'),
+        ['apps', 'packages', '--format', 'json'],
+        { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+      );
+      const reports = JSON.parse(result.stdout || '[]') as Array<{
+        filePath: string;
+        messages: Array<{ message: string }>;
+      }>;
+      const ff14 = reports.flatMap((r) =>
+        r.messages.filter((m) => m.message.includes('FF-14')).map((m) => `${r.filePath}: ${m.message}`),
+      );
+      expect(ff14, ff14.join('\n')).toEqual([]);
+    },
+    // A real ESLint spawn over the whole repo; the default 5s vitest timeout
+    // was already marginal and P15's ~50 added apps/web files pushed it from
+    // "occasionally slow" to "flaky under full-suite parallel load" (passes
+    // reliably standalone at ~4.5s). Widening the budget, not the check.
+    20_000,
+  );
 });

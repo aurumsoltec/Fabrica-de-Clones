@@ -3,6 +3,10 @@ import { Card, StatusChip, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
+/** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
+
+
 /**
  * P15.11 AC-4 — Digital Twin status, real binding to `GET /digital-twin/status`.
  * `provisioning|active|suspended|revoked` states render through the P18

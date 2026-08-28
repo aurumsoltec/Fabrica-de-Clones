@@ -10,7 +10,13 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, it, expect, afterEach } from 'vitest';
-import { analyzeApiRoutes, analyzeWebRoutes, buildManifest, parseGuardSpec } from '../../scripts/fitness/lib/route-manifest.mjs';
+import {
+  analyzeApiRoutes,
+  analyzeWebRoutes,
+  analyzeWebPages,
+  buildManifest,
+  parseGuardSpec,
+} from '../../scripts/fitness/lib/route-manifest.mjs';
 
 const REPO_ROOT = process.cwd();
 const temporary = [];
@@ -186,6 +192,73 @@ export function GET() {
     const { violations, routes } = analyzeWebRoutes(root);
     expect(violations).toEqual([]);
     expect(routes).toEqual([]);
+  });
+});
+
+describe('P15.22 AC-1/AC-2 — apps/web rendered pages are covered too', () => {
+  it('EX-P15-06: a page.tsx with no exported routeGuard turns FF-17 red, naming the route', () => {
+    const root = seedWebTree({
+      'portal/rogue/page.tsx': `
+export default function RoguePage() {
+  return <div>unguarded</div>;
+}
+`,
+    });
+    const { violations } = analyzeWebPages(root);
+    expect(violations).toHaveLength(1);
+    expect(violations[0].rule).toBe('missing-guard');
+    expect(violations[0].message).toContain('portal/rogue/page.tsx');
+    expect(violations[0].route).toContain('portal/rogue/page.tsx');
+  });
+
+  it('the same page passes once routeGuard is exported', () => {
+    const root = seedWebTree({
+      'portal/rogue/page.tsx': `
+export const routeGuard = { access: 'authenticated', roles: ['portal_user'] };
+export default function RoguePage() {
+  return <div>guarded</div>;
+}
+`,
+    });
+    const { violations, routes } = analyzeWebPages(root);
+    expect(violations).toEqual([]);
+    expect(routes[0].guard).toEqual({ access: 'authenticated', roles: ['portal_user'] });
+  });
+
+  it('one unguarded page among several guarded ones is named precisely', () => {
+    const root = seedWebTree({
+      'portal/safe/page.tsx': `
+export const routeGuard = { access: 'public' };
+export default function SafePage() { return null; }
+`,
+      'portal/unsafe/page.tsx': `
+export default function UnsafePage() { return null; }
+`,
+    });
+    const { violations } = analyzeWebPages(root);
+    expect(violations).toHaveLength(1);
+    expect(violations[0].file).toContain('unsafe');
+  });
+
+  it('a non-page .tsx file (a component, not a route) is not treated as a route at all', () => {
+    const root = seedWebTree({
+      'portal/dashboard/widget.tsx': `export function Widget() { return null; }`,
+    });
+    const { violations, routes } = analyzeWebPages(root);
+    expect(violations).toEqual([]);
+    expect(routes).toEqual([]);
+  });
+});
+
+describe('FF-17 — the real repository: every rendered apps/web page is covered', () => {
+  it('buildManifest includes PAGE entries alongside API and route.ts entries', () => {
+    const { routes } = buildManifest(REPO_ROOT);
+    const pageRoutes = routes.filter((r) => r.method === 'PAGE');
+    expect(pageRoutes.length).toBeGreaterThanOrEqual(20);
+    const files = pageRoutes.map((r) => r.file);
+    expect(files.some((f) => f.includes('portal/dashboard/page.tsx'))).toBe(true);
+    expect(files.some((f) => f.includes('control/governance/security/page.tsx'))).toBe(true);
+    expect(files.some((f) => f.includes('studio/production/qa/page.tsx'))).toBe(true);
   });
 });
 

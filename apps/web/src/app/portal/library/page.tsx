@@ -4,6 +4,10 @@ import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 import { LibraryItem } from './library-item';
 
+/** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
+
+
 /**
  * P15.09 — no dedicated library-list endpoint exists in `apps/api` (only
  * `GET /content-items` and the per-item signed-URL route); the library is

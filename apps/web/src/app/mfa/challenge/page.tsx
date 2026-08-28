@@ -6,6 +6,9 @@ import { mfaChallengeAction, type FormActionState } from '../../actions/session-
 import { errorPresentation } from '../../../lib/error-presentation';
 
 /** MFA challenge (P15.03, P3.03) — a session that already enrolled, verifying this device/step. */
+/** P15.22/FF-17 — mirrors `middleware.ts`'s `MFA_BOOTSTRAP_PATHS`. */
+export const routeGuard = { access: 'authenticated' };
+
 const INITIAL_STATE: FormActionState = { error: null };
 
 export default function MfaChallengePage() {

@@ -1,5 +1,12 @@
 import { Card, translate } from '@vyra/ui';
 
+/** P15.22/FF-17 — mirrors `STUDIO_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = {
+  access: 'authenticated',
+  roles: ['OPERATIONS_MANAGER', 'CONTENT_STRATEGIST', 'QA_REVIEWER', 'PUBLISHER', 'ADMIN', 'SUPER_ADMIN'],
+};
+
+
 /**
  * Studio operations overview — routing/authorization only (P15.02/P15.13
  * data binding is not yet built). Real Studio reads are tenant-scoped

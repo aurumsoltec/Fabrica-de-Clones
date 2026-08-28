@@ -3,6 +3,10 @@ import { Card, MultiLineChart, translate, type ChartSeries } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 
+/** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
+export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
+
+
 /**
  * P15.10 — reads only `GET /performance` (snapshot-backed, FF-16: zero
  * provider calls). AC-2: the x-axis label is each entry's own
