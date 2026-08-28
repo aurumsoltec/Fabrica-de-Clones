@@ -5,19 +5,32 @@ import {
   auditRecordViewSchema,
   controlAuditQuerySchema,
   controlAuditResponseSchema,
+  controlIntegrationsQuerySchema,
+  controlIntegrationsResponseSchema,
   controlTenantViewSchema,
   createTenantRequestSchema,
   cursorPaginationQuerySchema,
+  providerOperationalSnapshotSchema,
+  socialConnectionViewSchema,
   tenantStatusUpdateRequestSchema,
   type ControlAuditQuery,
   type ControlAuditResponse,
+  type ControlIntegrationsQuery,
+  type ControlIntegrationsResponse,
   type ControlTenantView,
   type CreateTenantRequest,
   type TenantStatusUpdateRequest,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
-import { PLATFORM_TENANT_ID, withClient, withTenant, type VyraDatabase } from '@vyra/database';
+import {
+  PLATFORM_TENANT_ID,
+  listProviderSnapshots,
+  listSocialConnections,
+  withClient,
+  withTenant,
+  type VyraDatabase,
+} from '@vyra/database';
 import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentSession } from './current-session.decorator';
@@ -133,6 +146,54 @@ export class ControlAdminController {
       });
 
       return toTenantView(result.rows[0]!);
+    });
+  }
+
+  /**
+   * `GET /control/integrations?tenantId=` — ADR-0036 (P15.19). Two distinct
+   * reads, never merged into one row: `platform` (platform-owned
+   * `provider_operational_snapshot`, always returned) and
+   * `tenantSocialConnections` (tenant-owned `social_connection`, returned
+   * only when `tenantId` is given — `null` otherwise, distinct from "empty").
+   * Neither source ever carries a plaintext credential.
+   */
+  @Get('integrations')
+  @Guard(authenticatedRoute(['ADMIN'], { note: 'ADR-0036 — platform vs tenant ownership never mixed.' }))
+  async integrations(
+    @ContractQuery(controlIntegrationsQuerySchema) query: ControlIntegrationsQuery,
+  ): Promise<ControlIntegrationsResponse> {
+    const platform = await withClient(this.database, (client) => listProviderSnapshots(client));
+    const tenantSocialConnections = query.tenantId
+      ? await withTenant(this.database, { tenantId: query.tenantId }, (tx) =>
+          listSocialConnections(tx.client, query.tenantId!),
+        )
+      : null;
+
+    return controlIntegrationsResponseSchema.parse({
+      platform: platform.map((s) =>
+        providerOperationalSnapshotSchema.parse({
+          provider: s.provider,
+          providerMode: s.providerMode,
+          status: s.status,
+          observedAt: s.observedAt.toISOString(),
+          balanceMicros: s.balanceMicros === null ? null : s.balanceMicros.toString(),
+          balanceCurrency: s.balanceCurrency,
+          balanceReason: s.balanceReason,
+          capabilityNote: s.capabilityNote,
+        }),
+      ),
+      tenantSocialConnections: tenantSocialConnections?.map((c) =>
+        socialConnectionViewSchema.parse({
+          id: c.id,
+          platform: c.platform,
+          externalAccountRef: c.externalAccountRef,
+          scopes: c.scopes,
+          status: c.status,
+          tokenExpiresAt: c.tokenExpiresAt ? c.tokenExpiresAt.toISOString() : null,
+          healthCheckFailedReason: c.healthCheckFailedReason,
+          connectedAt: c.connectedAt.toISOString(),
+        }),
+      ) ?? null,
     });
   }
 

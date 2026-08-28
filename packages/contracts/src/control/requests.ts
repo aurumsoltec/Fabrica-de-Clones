@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { providerOperationalSnapshotSchema } from '../commercial/provider-health';
+import { socialConnectionViewSchema } from '../social/connections';
 
 /**
  * `api-contracts.md` §5 — Control (administration) resources not already
@@ -67,3 +69,26 @@ export const controlAuditResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type ControlAuditResponse = z.infer<typeof controlAuditResponseSchema>;
+
+// ── integrations (GET /control/integrations?tenantId=) — P15.19, ADR-0036 ──
+
+/**
+ * `GET /control/integrations?tenantId=` — ADR-0036 (P15.19). Two fields,
+ * never one merged list: `platform` (HeyGen/ElevenLabs/LLM — platform-owned,
+ * `provider_operational_snapshot`) and `tenantSocialConnections`
+ * (Instagram/Facebook/TikTok — tenant-owned, `social_connection`, `null`
+ * when no `tenantId` is given). Ownership is never mixed into one row.
+ * Neither source can carry a plaintext credential — `social_connection` has
+ * no plaintext column at all (`security-architecture.md` §5, FF-10), and
+ * `provider_operational_snapshot` never stores one either.
+ */
+export const controlIntegrationsQuerySchema = z.object({
+  tenantId: z.string().uuid().optional(),
+});
+export type ControlIntegrationsQuery = z.infer<typeof controlIntegrationsQuerySchema>;
+
+export const controlIntegrationsResponseSchema = z.object({
+  platform: z.array(providerOperationalSnapshotSchema),
+  tenantSocialConnections: z.array(socialConnectionViewSchema).nullable(),
+});
+export type ControlIntegrationsResponse = z.infer<typeof controlIntegrationsResponseSchema>;
