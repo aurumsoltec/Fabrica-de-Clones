@@ -153,7 +153,8 @@ export class AdminController {
     });
     const { violations, routes } = analyzeApiRoutes(root);
     expect(violations).toEqual([]);
-    expect(routes[0].guard).toEqual({ access: 'authenticated', roles: ['SUPER_ADMIN'] });
+    // requireMfa: true — P23.01/ASM-P23-02 reads this same field.
+    expect(routes[0].guard).toEqual({ access: 'authenticated', roles: ['SUPER_ADMIN'], requireMfa: true });
   });
 });
 

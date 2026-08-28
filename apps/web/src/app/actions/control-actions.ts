@@ -37,6 +37,28 @@ export interface FormActionState {
   error: string | null;
 }
 
+/**
+ * P23.01 (RISK-11) — the real MFA re-assertion call, `POST /auth/mfa/
+ * challenge`. `MfaService.challenge` verifies a *fresh* TOTP step
+ * (replay-guarded against `mfaLastUsedStep`) and marks the session
+ * `mfaVerified` again — the same mechanism login's own step-up challenge
+ * uses. Returns a plain boolean rather than throwing: `SensitiveActionButton`
+ * (`@vyra/ui`) treats "verification failed" as an ordinary outcome to show
+ * inline, not an exceptional one.
+ */
+export async function reassertMfaAction(code: string): Promise<boolean> {
+  try {
+    await apiCall('POST', '/auth/mfa/challenge', {
+      body: { code },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function changeRoleAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const userId = String(formData.get('userId') ?? '');
   const internalRole = String(formData.get('internalRole') ?? '');

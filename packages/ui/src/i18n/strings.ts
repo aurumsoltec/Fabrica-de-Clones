@@ -282,6 +282,21 @@ export const STRINGS = {
     'controlSecurity.reasonLabel': 'Motivo da revogação',
     'controlSecurity.typeToConfirmLabel': 'Digite o ID do consentimento para confirmar',
     'controlSecurity.revokeConsent': 'Revogar consentimento',
+    // P23.01 — MFA re-assertion (RISK-11). {actor} is the acting operator's
+    // own identity — AC-4's "recorded, and by whom" stated before the act.
+    'sensitiveAction.roleChange.label': 'Alterar papel interno',
+    'sensitiveAction.roleChange.notice':
+      'Esta alteração de papel será registrada na trilha de auditoria como realizada por {actor}.',
+    'sensitiveAction.sessionRevoke.label': 'Revogar sessões',
+    'sensitiveAction.sessionRevoke.notice':
+      'Esta revogação de sessão será registrada na trilha de auditoria como realizada por {actor}. A sessão é encerrada na próxima requisição do usuário, não instantaneamente.',
+    'sensitiveAction.consentRevoke.label': 'Revogar consentimento',
+    'sensitiveAction.consentRevoke.notice':
+      'Esta revogação de consentimento é irreversível (ADR-0024) e será registrada na trilha de auditoria como realizada por {actor}.',
+    'sensitiveAction.mfaTitle': 'Confirme sua identidade',
+    'sensitiveAction.mfaBody': 'Informe um código MFA válido para prosseguir com esta ação sensível.',
+    'sensitiveAction.mfaCodeLabel': 'Código MFA',
+    'sensitiveAction.invalidCode': 'Código inválido ou expirado. Tente novamente.',
     'profile.title': 'Perfil e segurança',
     'profile.lastSeen': 'Última atividade',
     'profile.currentSession': 'Sessão atual',
@@ -726,6 +741,19 @@ export const STRINGS = {
     'controlSecurity.reasonLabel': 'Revocation reason',
     'controlSecurity.typeToConfirmLabel': 'Type the consent ID to confirm',
     'controlSecurity.revokeConsent': 'Revoke consent',
+    'sensitiveAction.roleChange.label': 'Change internal role',
+    'sensitiveAction.roleChange.notice':
+      'This role change will be recorded in the audit trail as performed by {actor}.',
+    'sensitiveAction.sessionRevoke.label': 'Revoke sessions',
+    'sensitiveAction.sessionRevoke.notice':
+      'This session revocation will be recorded in the audit trail as performed by {actor}. It takes effect on the user’s next request, not instantly.',
+    'sensitiveAction.consentRevoke.label': 'Revoke consent',
+    'sensitiveAction.consentRevoke.notice':
+      'This consent revocation is irreversible (ADR-0024) and will be recorded in the audit trail as performed by {actor}.',
+    'sensitiveAction.mfaTitle': 'Confirm your identity',
+    'sensitiveAction.mfaBody': 'Enter a valid MFA code to proceed with this sensitive action.',
+    'sensitiveAction.mfaCodeLabel': 'MFA code',
+    'sensitiveAction.invalidCode': 'Invalid or expired code. Try again.',
     'profile.title': 'Profile and security',
     'profile.lastSeen': 'Last seen',
     'profile.currentSession': 'Current session',
