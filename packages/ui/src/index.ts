@@ -36,3 +36,5 @@ export * from './grid/virtualizer';
 export * from './grid/data-grid';
 export * from './media/signed-url';
 export * from './media/media-player';
+export * from './media/waveform-player';
+export * from './media/upload';

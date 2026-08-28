@@ -14,7 +14,7 @@ import {
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
   LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
-  DataGrid, MediaPlayer, MediaComparisonPlayer,
+  DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -123,6 +123,17 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
     <MediaComparisonPlayer key="37"
       left={{ title: 'v3', source: { url: 'https://cdn.example.com/v3.mp4?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() } }}
       right={{ title: 'v2', source: { url: 'https://cdn.example.com/v2.mp4?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() } }} />
+  )],
+  ['WaveformPlayer', (
+    <WaveformPlayer key="38" title="Prévia de voz"
+      source={{ url: 'https://cdn.example.com/a.mp3?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }}
+      peaks={[0.2, 0.5, 0.8, 0.4, 0.1]} />
+  )],
+  ['UploadPrimitive', (
+    <UploadPrimitive key="39" label="Enviar arquivo"
+      constraints={{ acceptedTypes: ['application/pdf'], maxSizeBytes: 1024 }}
+      items={[{ id: '1', name: 'brief.pdf', sizeBytes: 512, status: 'indexed' }]}
+      onFilesSelected={() => {}} onCancel={() => {}} />
   )],
 ];
 
