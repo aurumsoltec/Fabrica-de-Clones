@@ -69,6 +69,21 @@ export const STATUS_PALETTE = {
   'neutral-fill': '#5A6167',
 } as const;
 
+/**
+ * §5.4 — the four data-visualisation hues with no home elsewhere in the
+ * palette. `viz-1`, `viz-2`, `viz-4`, `viz-5` and `viz-7` reuse existing
+ * primitives (`lime-400`, `violet-400`, `warning-text`, `info-text`,
+ * `success-text`) — see `tokens/viz.ts`, which is the only place these four
+ * are referenced.
+ */
+export const VIZ_EXTRA = {
+  'viz-cyan-400': '#4FD1E8',
+  'viz-pink-400': '#F472B6',
+  'viz-slate-400': '#94A3B8',
+  /** §5.4 sequential heat, step 2 — the only step not already a named primitive. */
+  'viz-heat-step-2': '#33450E',
+} as const;
+
 /** §4.6 — light-theme foundation values. */
 export const LIGHT = {
   'light-bg-base': '#F7F8F8',
@@ -104,6 +119,7 @@ export const PRIMITIVE_TOKENS = {
   ...VIOLET,
   ...INK,
   ...STATUS_PALETTE,
+  ...VIZ_EXTRA,
   ...LIGHT,
 } as const;
 

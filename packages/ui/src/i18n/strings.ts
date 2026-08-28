@@ -41,6 +41,18 @@ export const STRINGS = {
     'time.minutesAgo': 'há {count} min',
     'time.hoursAgo': 'há {count} h',
     'time.daysAgo': 'há {count} d',
+    'chart.collectedPrefix': 'Coletado {relative}',
+    'chart.viewAsTable': 'Ver como tabela',
+    'chart.gap': 'Sem coleta',
+    'chart.indicative': 'Indicativo',
+    'chart.indicativeExplanation':
+      'Definições de métrica variam entre plataformas; use como referência, não como comparação exata.',
+    'chart.absentTitle': 'Coleta ainda não realizada',
+    'chart.absentBody': 'Próxima janela agendada: {nextWindow}',
+    'chart.target': 'Meta',
+    'chart.tableColumnSeries': 'Série',
+    'chart.tableColumnPeriod': 'Período',
+    'chart.legend': 'Legenda',
   },
   en: {
     'common.loading': 'Loading…',
@@ -64,6 +76,18 @@ export const STRINGS = {
     'time.minutesAgo': '{count} min ago',
     'time.hoursAgo': '{count} h ago',
     'time.daysAgo': '{count} d ago',
+    'chart.collectedPrefix': 'Collected {relative}',
+    'chart.viewAsTable': 'View as table',
+    'chart.gap': 'No collection',
+    'chart.indicative': 'Indicative',
+    'chart.indicativeExplanation':
+      'Metric definitions differ across platforms; treat this as a reference, not an exact comparison.',
+    'chart.absentTitle': 'Collection has not run yet',
+    'chart.absentBody': 'Next scheduled window: {nextWindow}',
+    'chart.target': 'Target',
+    'chart.tableColumnSeries': 'Series',
+    'chart.tableColumnPeriod': 'Period',
+    'chart.legend': 'Legend',
   },
 } as const;
 

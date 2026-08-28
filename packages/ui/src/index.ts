@@ -28,3 +28,7 @@ export * from './forms/error-map';
 export * from './forms/form';
 export * from './states/states';
 export * from './table/table';
+export * from './tokens/viz';
+export * from './charts/series';
+export * from './charts/palette';
+export * from './charts/chart';

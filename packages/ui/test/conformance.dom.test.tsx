@@ -13,6 +13,7 @@ import {
   Overlay, OverlayProvider, RadioGroup, Section, SegmentedControl, Select,
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
+  LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -72,6 +73,39 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
     <Table key="25" caption="Itens"
       columns={[{ key: 'n', header: 'Nome', truncation: 'none', render: () => 'x' }]}
       rows={[{ id: '1' }]} rowKey={(r: { id: string }) => r.id} />
+  )],
+  ['LineChart', (
+    <LineChart key="27" width={320} height={160}
+      series={{ id: 's1', label: 'Views', points: [{ x: '1', y: 10 }, { x: '2', y: null }, { x: '3', y: 20 }] }} />
+  )],
+  ['MultiLineChart', (
+    <MultiLineChart key="28" width={320} height={160} series={[
+      { id: 's1', label: 'Instagram', points: [{ x: '1', y: 10 }, { x: '2', y: 20 }] },
+      { id: 's2', label: 'TikTok', points: [{ x: '1', y: 5 }, { x: '2', y: 15 }] },
+      { id: 's3', label: 'YouTube', points: [{ x: '1', y: 8 }, { x: '2', y: null }] },
+    ]} />
+  )],
+  ['AreaChart', (
+    <AreaChart key="29" width={320} height={160}
+      series={{ id: 's1', label: 'Consumo', points: [{ x: '1', y: 3 }, { x: '2', y: 6 }] }} />
+  )],
+  ['BarChart', (
+    <BarChart key="30" width={320} height={160}
+      series={{ id: 's1', label: 'Canais', points: [{ x: 'Instagram', y: 30 }, { x: 'TikTok', y: 12 }] }} />
+  )],
+  ['StackedBarChart', (
+    <StackedBarChart key="31" width={320} height={160} series={[
+      { id: 's1', label: 'Vídeo', points: [{ x: 'Semana 1', y: 4 }] },
+      { id: 's2', label: 'Imagem', points: [{ x: 'Semana 1', y: 2 }] },
+    ]} />
+  )],
+  ['Meter', <Meter key="32" label="Uso do plano" value={70} target={80} max={100} />],
+  ['Sparkline', (
+    <Sparkline key="33" series={{ id: 's1', label: 'Tendência', points: [{ x: '1', y: 1 }, { x: '2', y: 3 }] }} />
+  )],
+  ['CalendarHeatGrid', (
+    <CalendarHeatGrid key="34" label="Atividade" max={10}
+      cells={[{ date: '2026-02-01', value: 3 }, { date: '2026-02-02', value: null }]} />
   )],
 ];
 

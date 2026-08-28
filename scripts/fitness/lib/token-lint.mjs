@@ -23,6 +23,8 @@ export const TOKEN_SOURCE_PATHS = [
   // Control heights and font sizes are deliberately not spacing values.
   'packages/ui/src/tokens/scales.ts',
   'packages/ui/src/tokens/contrast.ts',
+  // §5.4 data-visualisation palette (P19.01) — a fixed, ordered colour set.
+  'packages/ui/src/tokens/viz.ts',
   // The string layer is where user-visible text is *supposed* to live.
   'packages/ui/src/i18n/strings.ts',
   'packages/ui/styles/tokens.css',

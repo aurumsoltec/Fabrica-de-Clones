@@ -10,6 +10,7 @@
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, relative, resolve, dirname, sep } from 'node:path';
+import { analyzeToolkitBoundary } from './toolkit-boundary.mjs';
 
 /** architecture.md §4.1 rule 3 — forbidden imports from a `domain/` layer. */
 export const DOMAIN_FORBIDDEN_IMPORTS = [
@@ -302,13 +303,20 @@ export function analyzeModuleGraph(root, modulesDir = join('apps', 'api', 'src',
   return { graph, violations, moduleCount: modules.length };
 }
 
-/** Run every FF-04 analysis against a repository root. */
+/**
+ * Run every FF-04 analysis against a repository root.
+ *
+ * `toolkit` is the ADR-0035 boundary (epic-P19.md AE1) — folded in here
+ * because ADR-0035 names it "the same dependency lint that enforces FF-04".
+ */
 export function analyzeAll(root) {
   const workspace = analyzeWorkspaceGraph(root);
   const modules = analyzeModuleGraph(root);
+  const toolkit = analyzeToolkitBoundary(root);
   return {
     workspace,
     modules,
-    violations: [...workspace.violations, ...modules.violations],
+    toolkit,
+    violations: [...workspace.violations, ...modules.violations, ...toolkit],
   };
 }

@@ -47,7 +47,45 @@ const FF14_MESSAGE =
   'packages/config/src/secrets.ts (ADR-0022). Reading it from process.env here ' +
   'bypasses Secrets Manager, rotation and redaction.';
 
+/**
+ * ADR-0035 — the five sanctioned toolkit libraries are consumed only inside
+ * `packages/ui/src/`. The graph-wide half (naming the offending file across
+ * the whole repo) is scripts/fitness/lib/toolkit-boundary.mjs; this is the
+ * editor-and-CI-lint half, mirroring the FF-04 split above.
+ */
+const TOOLKIT_BOUNDARY = [
+  {
+    group: ['recharts', 'recharts/*'],
+    message: 'ADR-0035: Recharts is consumed only through a packages/ui chart primitive (P19.01).',
+  },
+  {
+    group: ['@tanstack/react-table', '@tanstack/react-table/*'],
+    message: 'ADR-0035: TanStack Table is consumed only through a packages/ui data-grid primitive (P19.03).',
+  },
+  {
+    group: ['@dnd-kit/core', '@dnd-kit/core/*', '@dnd-kit/sortable', '@dnd-kit/sortable/*', '@dnd-kit/utilities', '@dnd-kit/utilities/*'],
+    message: 'ADR-0035: dnd-kit is consumed only through a packages/ui drag primitive (P19.08).',
+  },
+  {
+    group: ['@tiptap/*'],
+    message: 'ADR-0035: Tiptap is consumed only through the packages/ui script editor primitive (P19.07).',
+  },
+  {
+    group: ['motion', 'motion/*'],
+    message: 'ADR-0035: Motion for React is consumed only inside packages/ui motion primitives.',
+  },
+];
+
 export default [
+  // ADR-0035 — the toolkit boundary, everywhere except the wrapper itself.
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    ignores: ['packages/ui/src/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: TOOLKIT_BOUNDARY }],
+    },
+  },
+
   // §4.2 — the domain layer is pure.
   {
     files: ['apps/api/src/modules/*/domain/**/*.ts'],
