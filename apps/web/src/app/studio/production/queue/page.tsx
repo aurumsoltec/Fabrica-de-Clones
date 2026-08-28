@@ -1,7 +1,9 @@
 import { cookies } from 'next/headers';
-import { Card, Banner, translate } from '@vyra/ui';
+import { Card, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { RequeueForm } from './requeue-form';
+import { ReconcileForm } from './reconcile-form';
 
 /** P15.22/FF-17 — `GET /studio/queues` is `OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-queue` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'] };
@@ -71,7 +73,13 @@ export default async function StudioQueuePage() {
             ))}
           </ul>
         )}
-        <Banner scope="region" tone="warning" message={translate('studioQueue.actionsGap')} />
+      </Card>
+
+      <Card variant="action" title={translate('studioQueue.requeueTitle')}>
+        <RequeueForm />
+      </Card>
+      <Card variant="action" title={translate('studioQueue.reconcileTitle')}>
+        <ReconcileForm />
       </Card>
 
       {sqsQueues.length > 0 && (

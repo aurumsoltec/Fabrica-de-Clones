@@ -85,6 +85,38 @@ export async function retryIngestionAction(_prev: FormActionState, formData: For
   return { error: null };
 }
 
+/** `POST /studio/content-items/{id}/requeue` — OPERATIONS_MANAGER (ADR-0036, P15.13): dispatches to T11c when the item is BLOCKED/ingestion_failed. */
+export async function requeueContentItemAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const contentItemId = String(formData.get('contentItemId') ?? '');
+  const tenantId = String(formData.get('tenantId') ?? '');
+  try {
+    await apiCall('POST', `/studio/content-items/${contentItemId}/requeue`, {
+      body: { tenantId },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
+/** `POST /studio/generation-attempts/{id}/reconcile` — OPERATIONS_MANAGER (ADR-0036, P15.13): polls the provider once, never fabricates a duration. */
+export async function reconcileAttemptAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const attemptId = String(formData.get('attemptId') ?? '');
+  const tenantId = String(formData.get('tenantId') ?? '');
+  try {
+    await apiCall('POST', `/studio/generation-attempts/${attemptId}/reconcile`, {
+      body: { tenantId },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
 /** T13/T14 — `findings.reason` is T14's mandatory-reason precondition when `verdict` is `fail`. */
 export async function submitQaVerdictAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const contentItemId = String(formData.get('contentItemId') ?? '');

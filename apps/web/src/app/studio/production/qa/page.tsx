@@ -13,12 +13,19 @@ interface QueueDepth {
   oldestEnteredAt: string | null;
 }
 
+interface QaQueueItem {
+  id: string;
+  tenantId: string;
+  campaignId: string | null;
+  stateEnteredAt: string;
+}
+
 /**
- * P15.14 AC-1 — the queue, binding `GET /studio/queues`
- * (`observability.md` §3, RISK-18 relief), filtered to the `QA` state: how
- * many items are awaiting a verdict and how long the oldest has waited. The
- * verdict submission itself (AC-2/AC-3/AC-4) is `QaForm`, wired to the real
- * T13/T14 route.
+ * P15.14 AC-1 — depth/oldest-age (`GET /studio/queues`, `observability.md`
+ * §3, RISK-18 relief) plus the itemized projection (`GET /studio/qa-queue`,
+ * ADR-0036): each item's id/tenantId, so a reviewer can carry them straight
+ * into `QaForm` below rather than looking them up elsewhere. The verdict
+ * submission itself (AC-2/AC-3/AC-4) is wired to the real T13/T14 route.
  */
 export default async function StudioQaPage() {
   const jar = await cookies();
@@ -28,10 +35,15 @@ export default async function StudioQaPage() {
     .join('; ');
 
   let qaQueue: QueueDepth | null = null;
+  let items: QaQueueItem[] = [];
   let loadError: string | null = null;
   try {
-    const result = await apiCall<{ data: QueueDepth[] }>('GET', '/studio/queues', { cookieHeader: cookieHdr });
-    qaQueue = result.body.data.find((q) => q.state === CONTENT_ITEM_STATE.qa) ?? null;
+    const [depthResult, listResult] = await Promise.all([
+      apiCall<{ data: QueueDepth[] }>('GET', '/studio/queues', { cookieHeader: cookieHdr }),
+      apiCall<{ data: QaQueueItem[] }>('GET', '/studio/qa-queue', { cookieHeader: cookieHdr }),
+    ]);
+    qaQueue = depthResult.body.data.find((q) => q.state === CONTENT_ITEM_STATE.qa) ?? null;
+    items = listResult.body.data;
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
@@ -59,6 +71,30 @@ export default async function StudioQaPage() {
           </div>
         )}
       </Card>
+
+      {items.length > 0 && (
+        <Card variant="object" title={translate('studioQa.queueListTitle')}>
+          <ul className="vyra-qa-queue-list">
+            {items.map((item) => (
+              <li key={item.id} className="vyra-qa-queue-row">
+                <span className="vyra-type-body-sm">{item.id}</span>
+                <span className="vyra-type-body-sm">{item.tenantId}</span>
+                {item.campaignId && (
+                  <span className="vyra-type-body-sm">
+                    {translate('studioQa.campaignLabel', undefined, { campaignId: item.campaignId })}
+                  </span>
+                )}
+                <span className="vyra-type-body-sm">
+                  {translate('studioQa.enteredAtLabel', undefined, {
+                    date: new Date(item.stateEnteredAt).toLocaleString('pt-BR'),
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card variant="action" title={translate('studioQa.title')}>
         <QaForm />
       </Card>

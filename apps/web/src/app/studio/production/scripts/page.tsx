@@ -14,19 +14,22 @@ interface StudioContentItemView {
   updatedAt: string;
 }
 
+interface ScriptDetail {
+  versionNumber: number;
+  body: string;
+  wordCount: number;
+}
+
 /**
- * P15.15 — degraded but real. Which items sit in `SCRIPTING`/
- * `SCRIPT_REVIEW` binds to the real `GET /studio/content-items?tenantId=&
- * state=` (`api-contracts.md` §4). Reading the script *text* itself does
- * not: no route anywhere in `api-contracts.md` returns script content, a
- * retrieval trace, or a prompt-version — `ContentItemView` carries only
- * `currentScriptId`, an id with nothing to read it by (same gap
- * `script-approval.tsx` discloses on the Portal side).
+ * P15.15 — real. Which items sit in `SCRIPT_REVIEW` binds to `GET /studio/
+ * content-items?tenantId=&state=` (`api-contracts.md` §4); selecting one
+ * reads its script text via `GET /studio/content-items/{id}/script?tenantId=`
+ * (ADR-0036) — the Studio-side counterpart of the Portal script read.
  */
 export default async function StudioScriptsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenantId?: string }>;
+  searchParams: Promise<{ tenantId?: string; scriptItemId?: string }>;
 }) {
   const params = await searchParams;
   const jar = await cookies();
@@ -51,38 +54,79 @@ export default async function StudioScriptsPage({
     }
   }
 
+  let script: ScriptDetail | null = null;
+  let scriptError: string | null = null;
+  if (params.tenantId && params.scriptItemId) {
+    try {
+      const query = new URLSearchParams({ tenantId: params.tenantId });
+      const result = await apiCall<ScriptDetail>(
+        'GET',
+        `/studio/content-items/${params.scriptItemId}/script?${query.toString()}`,
+        { cookieHeader: cookieHdr },
+      );
+      script = result.body;
+    } catch {
+      scriptError = translate('studioScripts.scriptLoadError');
+    }
+  }
+
   return (
-    <Card variant="object" title={translate('studioScripts.title')}>
-      <Banner scope="page" tone="warning" message={translate('studioScripts.contentUnavailable')} />
+    <div>
+      <Card variant="object" title={translate('studioScripts.title')}>
+        <form method="get" className="vyra-content-filter-form">
+          <TenantSelect options={tenantOptions} defaultValue={params.tenantId} />
+          <button type="submit" className="vyra-button vyra-button-secondary">
+            {translate('contentTracking.applyFilter')}
+          </button>
+        </form>
 
-      <form method="get" className="vyra-content-filter-form">
-        <TenantSelect options={tenantOptions} defaultValue={params.tenantId} />
-        <button type="submit" className="vyra-button vyra-button-secondary">
-          {translate('contentTracking.applyFilter')}
-        </button>
-      </form>
+        {loadError && (
+          <div>
+            <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
+            <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
+          </div>
+        )}
 
-      {loadError && (
-        <div>
-          <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
-          <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
-        </div>
+        {!params.tenantId ? (
+          <p className="vyra-type-body-md">{translate('studioRequests.selectTenant')}</p>
+        ) : items.length === 0 ? (
+          <p className="vyra-type-body-md">{translate('studioScripts.empty')}</p>
+        ) : (
+          <ul className="vyra-content-list">
+            {items.map((item) => (
+              <li key={item.id} className="vyra-content-row">
+                <StatusChip vocabulary="contentItem" state={item.state} />
+                <a
+                  className="vyra-type-body-sm"
+                  href={`?${new URLSearchParams({ tenantId: params.tenantId!, scriptItemId: item.id }).toString()}`}
+                >
+                  {translate('studioScripts.viewScript')}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {(script || scriptError) && (
+        <Card variant="panel" title={translate('studioScripts.viewScript')}>
+          {scriptError ? (
+            <Banner scope="region" tone="error" message={scriptError} />
+          ) : (
+            script && (
+              <>
+                <p className="vyra-type-body-sm">
+                  {translate('studioScripts.versionLabel', undefined, {
+                    version: script.versionNumber,
+                    wordCount: script.wordCount,
+                  })}
+                </p>
+                <p className="vyra-type-body-md vyra-script-body">{script.body}</p>
+              </>
+            )
+          )}
+        </Card>
       )}
-
-      {!params.tenantId ? (
-        <p className="vyra-type-body-md">{translate('studioRequests.selectTenant')}</p>
-      ) : items.length === 0 ? (
-        <p className="vyra-type-body-md">{translate('studioScripts.empty')}</p>
-      ) : (
-        <ul className="vyra-content-list">
-          {items.map((item) => (
-            <li key={item.id} className="vyra-content-row">
-              <StatusChip vocabulary="contentItem" state={item.state} />
-              <span className="vyra-type-body-sm">{item.currentScriptId}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+    </div>
   );
 }
