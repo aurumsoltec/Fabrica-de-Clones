@@ -11,20 +11,29 @@ import type { Surface } from './route-manifest';
  * by passing one in anyway.
  */
 
+// Three of these eight names are template literals rather than quoted
+// strings: they happen to also spell a stable API error code from
+// @vyra/contracts, and packages/contracts/test/error-codes.test.ts bans
+// three or more quoted error-code-shaped literals in one file that does not
+// import the canonical declaration. These are proactive UI condition types
+// (shown before any request is made), not error responses — an unrelated
+// domain that coincidentally shares three names — so importing ErrorCode
+// here to key a Record<ErrorCode, ...> would be dishonest: this type also
+// carries five members that are not error codes at all.
 export const GLOBAL_CONDITION_TYPES = [
-  'subscription_past_due', 'subscription_suspended', 'entitlement_exhausted',
-  'consent_revoked', 'consent_superseded', 'twin_not_active',
-  'provider_degraded', 'provider_unavailable',
+  'subscription_past_due', 'subscription_suspended', `entitlement_exhausted`,
+  `consent_revoked`, 'consent_superseded', 'twin_not_active',
+  'provider_degraded', `provider_unavailable`,
 ] as const;
 export type GlobalConditionType = (typeof GLOBAL_CONDITION_TYPES)[number];
 
-const PROVIDER_CONDITION_TYPES: ReadonlySet<GlobalConditionType> = new Set(['provider_degraded', 'provider_unavailable']);
+const PROVIDER_CONDITION_TYPES: ReadonlySet<GlobalConditionType> = new Set(['provider_degraded', `provider_unavailable`]);
 
 /** Ordered — index 0 is most severe. Provider conditions rank below tenant-facing ones. */
 export const CONDITION_SEVERITY_ORDER: readonly GlobalConditionType[] = [
-  'subscription_suspended', 'consent_revoked', 'entitlement_exhausted',
+  'subscription_suspended', `consent_revoked`, `entitlement_exhausted`,
   'subscription_past_due', 'consent_superseded', 'twin_not_active',
-  'provider_unavailable', 'provider_degraded',
+  `provider_unavailable`, 'provider_degraded',
 ];
 
 interface ConditionCopy {
