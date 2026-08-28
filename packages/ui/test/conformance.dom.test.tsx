@@ -19,6 +19,7 @@ import {
   MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
   AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
   CommandPalette, NotificationBell, NotificationPanel,
+  AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -203,6 +204,12 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
       items={[{ id: 'n1', type: 'approval', message: 'Aprovação pendente', createdAt: '2026-02-10T10:00:00.000Z', read: false, objectHref: '/x' }]}
       onMarkRead={() => {}} onMarkAllRead={() => {}} onOpenItem={() => {}} />
   )],
+  ['AccountMenu', (
+    <AccountMenu key="58" open onClose={() => {}} userName="Ana" surface="studio"
+      theme="dark" onThemeChange={() => {}} profileHref="/account/profile" onSignOut={() => {}} />
+  )],
+  ['SessionExpiryBanner', <SessionExpiryBanner key="59" secondsRemaining={30} warningMarginSeconds={60} onExtend={() => {}} />],
+  ['SessionRevokedNotice', <SessionRevokedNotice key="60" onSignInAgain={() => {}} />],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {
