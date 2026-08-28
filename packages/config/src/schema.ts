@@ -110,6 +110,27 @@ const workerShape = {
   INTELLIGENCE_COST_CURRENCY: z.string().length(3).default('USD'),
   /** P10.05 — voiceover pacing used to derive `script.estimated_duration_seconds` from word count. */
   SCRIPT_WORDS_PER_MINUTE: z.coerce.number().int().positive().default(150),
+
+  /**
+   * Social publishing (P13) — `social-publishing.md` §2.2, §4, ADR-0010,
+   * FF-13. Only `apps/worker-social` runs the dispatcher/reconciler; declared
+   * on `workerShape` the same way P9's/P11's own worker-scoped keys are,
+   * harmless-unused for the other two workers.
+   */
+  /** ADR-0010 AC-1 — "the cadence is configuration, with one minute as the documented value." */
+  SOCIAL_DISPATCHER_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
+  SOCIAL_DISPATCHER_CLAIM_LIMIT: z.coerce.number().int().positive().default(50),
+  /** P13.03 AC-1 — "the refresh window is configuration": how far ahead of `token_expires_at` a refresh is attempted. */
+  SOCIAL_TOKEN_REFRESH_WINDOW_MS: z.coerce.number().int().positive().default(24 * 60 * 60 * 1000),
+  SOCIAL_REFRESH_BATCH_LIMIT: z.coerce.number().int().positive().default(100),
+  /** P13.04 AC-3, ASM-MT01 — Meta's documented Instagram ceiling; never a literal in the adapter. */
+  SOCIAL_INSTAGRAM_DAILY_POST_LIMIT: z.coerce.number().int().positive().default(100),
+  /** P13.04 AC-3, P13.08 AC-4 — TikTok's documented unaudited-app ceiling. */
+  SOCIAL_TIKTOK_UNAUDITED_DAILY_USER_LIMIT: z.coerce.number().int().positive().default(5),
+  /** GATE-TT01 — the TikTok app audit is a launch gate, not resolved by this codebase; false until operations confirms it. */
+  SOCIAL_TIKTOK_AUDITED: z.coerce.boolean().default(false),
+  /** GATE-TT02 — the AIGC disclosure wire mapping is unresolved; false blocks AI-generated TikTok publication rather than guessing a field name. */
+  SOCIAL_TIKTOK_AIGC_FIELD_RESOLVED: z.coerce.boolean().default(false),
 } as const;
 
 /**
@@ -167,6 +188,16 @@ const authShape = {
   // media access (P11.07) — security-architecture.md §6: "Signed URL TTL is
   // configuration, measured in minutes."
   MEDIA_SIGNED_URL_TTL_MINUTES: z.coerce.number().int().positive().max(1_440).default(15),
+
+  // social OAuth (P13.02 AC-4) — "the scope set is resolved from
+  // configuration, not hardcoded; the exact Meta scope names remain
+  // GATE-MT02 and are not invented here." Comma-separated; empty until an
+  // operator supplies the confirmed scope list for each platform.
+  SOCIAL_OAUTH_SCOPES_INSTAGRAM: z.string().default(''),
+  SOCIAL_OAUTH_SCOPES_FACEBOOK: z.string().default(''),
+  SOCIAL_OAUTH_SCOPES_TIKTOK: z.string().default(''),
+  /** P13.02 AC-1 — how long a `state` value remains valid between OAuth start and callback. */
+  SOCIAL_OAUTH_STATE_MAX_AGE_MS: z.coerce.number().int().positive().default(10 * 60 * 1000),
 } as const;
 
 /**

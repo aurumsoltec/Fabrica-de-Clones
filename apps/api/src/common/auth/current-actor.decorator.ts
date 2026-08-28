@@ -23,11 +23,20 @@ export interface CurrentActor {
   /** The portal session's tenant, or `null` for an internal session. */
   tenantId: string | null;
   roles: readonly Role[];
+  /**
+   * The session's stable, already-hashed identifier (`SessionRecord.hash` —
+   * SHA-256 of the raw token, never the token itself). P13.02 AC-1 binds the
+   * OAuth `state` parameter to this rather than to the raw session token,
+   * the same non-reversible handle `identity` itself uses everywhere it
+   * needs to name "this session" without holding a value that could
+   * reconstruct it.
+   */
+  sessionId: string;
 }
 
 interface ResolvedSessionShape {
   user: { id: string; type: 'portal' | 'internal' };
-  session: { tenantId: string | null };
+  session: { tenantId: string | null; hash: string };
   roles: readonly Role[];
 }
 
@@ -52,5 +61,6 @@ export const CurrentActor = createParamDecorator((_: unknown, ctx: ExecutionCont
     type: resolved.user.type,
     tenantId: resolved.session.tenantId,
     roles: resolved.roles,
+    sessionId: resolved.session.hash,
   };
 });

@@ -170,10 +170,14 @@ describe('AC-6 — the P1.03 dependency assertion covers all three processes', (
   // ("knowledge ingestion and embedding"). worker-media/worker-social keep
   // the wave-1 set until the epic that wires their own provider calls
   // extends it the same way.
+  // P13 adds @vyra/contracts and @vyra/providers to worker-social too: it is
+  // the first epic to call a real provider port (PublishingProvider.publish/
+  // refreshToken) from inside this worker, per its own manifest ("publication,
+  // token refresh, performance collection").
   const EXPECTED_DEPENDENCIES = {
     'worker-ai': ['@vyra/config', '@vyra/contracts', '@vyra/database', '@vyra/observability', '@vyra/providers'],
     'worker-media': ['@vyra/config', '@vyra/contracts', '@vyra/database', '@vyra/observability', '@vyra/providers'],
-    'worker-social': ['@vyra/config', '@vyra/database', '@vyra/observability'],
+    'worker-social': ['@vyra/config', '@vyra/contracts', '@vyra/database', '@vyra/observability', '@vyra/providers'],
   };
 
   it.each(WORKERS)('%s may depend only on its declared workspace package set', (worker) => {

@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   contentItemSchema,
@@ -6,15 +6,17 @@ import {
   createContentRequestSchema,
   qaVerdictRequestSchema,
   rejectRequestSchema,
+  scheduleContentItemRequestSchema,
   type ContentItemView,
   type ContentRequestView,
   type CreateContentRequest,
   type QaVerdictRequest,
   type RejectRequest,
+  type ScheduleContentItemRequest,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
-import { withTenant, type VyraDatabase } from '@vyra/database';
+import { findSocialConnectionById, isConnectionHealthy, withTenant, type VyraDatabase } from '@vyra/database';
 import type { StorageProvider } from '@vyra/providers';
 import { ContractBody } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
@@ -24,7 +26,8 @@ import { WorkflowEngine } from '../application/engine';
 import { WorkflowCatalog } from '../application/catalog';
 import type { T01Input, T05Input, T06Input } from '../application/t01-t07';
 import type { T13Input, T14Input, T15Input, T16Input } from '../application/t13-t16';
-import type { T21Input } from '../application/t17-t23';
+import type { T17Input, T21Input } from '../application/t17-t23';
+import { PgPublicationRepository } from './publication-repository';
 import type { TransitionActor } from '../domain/actor';
 import type { ContentItemRow } from '../domain/content-item';
 import { AppError } from '../../../common/errors/app-error';
@@ -143,6 +146,63 @@ export class WorkflowController {
     } catch (error) {
       mapWorkflowError(error);
     }
+  }
+
+  /**
+   * `POST /content-items/{id}/schedule` — `api-contracts.md` §3.3 (T17,
+   * P13.05). `channelConnected` is the real fact P8's own comment on T17
+   * names as this epic's responsibility: resolved here, from
+   * `social_connection`'s actual health (P13.04), rather than the
+   * caller-asserted stand-in T17's precondition originally accepted.
+   */
+  @Post('content-items/:id/schedule')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['portal_user', 'PUBLISHER'], { note: 'T17 — schedule.' }))
+  async schedule(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(scheduleContentItemRequestSchema) body: ScheduleContentItemRequest,
+  ): Promise<ContentItemView> {
+    const channelConnected = await withTenant(this.database, { tenantId: actor.tenantId! }, async (tx) => {
+      const connection = await findSocialConnectionById(tx.client, actor.tenantId!, body.channelId);
+      return connection !== null && isConnectionHealthy(connection);
+    });
+    try {
+      const item = await this.engine.trigger<T17Input>(this.catalog.get('T17'), {
+        tenantId: actor.tenantId!,
+        actor: toTransitionActor(actor),
+        contentItemId: id,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input: {
+          channelId: body.channelId,
+          scheduledFor: body.scheduledFor,
+          mode: body.mode,
+          channelConnected,
+        },
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  /**
+   * `DELETE /scheduled-publications/{id}` — `api-contracts.md` §3.3,
+   * P13.05 AC-4. A `scheduled_publication.status` write, not a
+   * `content_item.state` transition (FF-06's target is the latter only) —
+   * the content item stays wherever it was; only the schedule row is
+   * cancelled, freeing `scheduled_publication_live` for a later reschedule.
+   */
+  @Delete('scheduled-publications/:id')
+  @HttpCode(204)
+  @Guard(authenticatedRoute(['portal_user', 'PUBLISHER'], { note: 'P13.05 — cancel schedule.' }))
+  async cancelSchedule(@CurrentActor() actor: CurrentActorType, @Param('id') id: string): Promise<void> {
+    await withTenant(this.database, { tenantId: actor.tenantId! }, async (tx) => {
+      const repo = new PgPublicationRepository(tx.client);
+      const publication = await repo.findById(actor.tenantId!, id);
+      if (!publication) throw AppError.notFound();
+      await repo.cancel(actor.tenantId!, id);
+    });
   }
 
   private async runScriptDecision(

@@ -307,20 +307,23 @@ describe('AC-2 — the module layout has a single, still-honoured registration p
    * DOMAIN_MODULES` itself stays empty, which is what the first assertion
    * below still pins.
    */
-  it('registers exactly the modules the current epic state owns (P3: identity; P5: governance + its dependencies; P8: content, workflow)', () => {
+  it('registers exactly the modules the current epic state owns (P3: identity; P5: governance + its dependencies; P8: content, workflow; P13: calendar, social-connections)', () => {
     const appModule = readFileSync(join(API, 'src', 'app.module.ts'), 'utf8');
     expect(appModule).toMatch(/DOMAIN_MODULES[^=]*=\s*\[\s*\]/);
     expect(appModule).toContain('IdentityModule');
     expect(appModule).toContain('GovernanceModule');
     expect(appModule).toContain('ContentModule');
     expect(appModule).toContain('WorkflowModule');
+    expect(appModule).toContain('CalendarModule');
+    expect(appModule).toContain('SocialConnectionsModule');
 
     const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
     expect(modules).toEqual([
-      'content', 'digital-identity', 'digital-twin', 'governance', 'identity', 'voice-identity', 'workflow',
+      'calendar', 'content', 'digital-identity', 'digital-twin', 'governance', 'identity', 'social-connections',
+      'voice-identity', 'workflow',
     ]);
   });
 });

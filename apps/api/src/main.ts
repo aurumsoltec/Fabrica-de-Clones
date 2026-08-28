@@ -9,6 +9,17 @@ import { MOCK_PORTS, type AvatarProvider, type StorageProvider, type VoiceProvid
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { resolveIdentitySecrets } from './modules/identity/infrastructure/secrets';
+import { MockSocialOAuthTransport } from './modules/social-connections/infrastructure/mock-oauth-transport';
+import { resolveSocialConnectionsSecrets, scopesByPlatformFrom } from './modules/social-connections/infrastructure/secrets';
+import type { SocialOAuthTransport } from './modules/social-connections/domain/ports';
+
+/** NG4 — no live OAuth transport exists yet; the exchange is a browser-driven flow the Portal (P15) owns. */
+function resolveSocialOAuthTransport(providerMode: 'mock' | 'live'): SocialOAuthTransport {
+  if (providerMode === 'live') {
+    throw new Error('PROVIDER_MODE=live has no OAuth transport yet (P13, NG4). Refusing to fall back to mock silently.');
+  }
+  return new MockSocialOAuthTransport();
+}
 
 /**
  * GATE-HG02 / GATE-EL01 — no live HeyGen/ElevenLabs adapter exists yet
@@ -85,9 +96,11 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
   // in `mock` mode until that lands, matching PROVIDER_MODE's own default.
   const secretResolver = new SecretResolver({ environment: config.APP_ENV, mode: 'mock' });
   const identitySecrets = await resolveIdentitySecrets(secretResolver);
+  const socialConnectionsSecrets = await resolveSocialConnectionsSecrets(secretResolver);
   const { avatarProvider, voiceProvider } = resolveGovernanceProviders(config.PROVIDER_MODE);
   // GATE-HG02/GATE-EL01 apply here too — same "no silent live fallback" rule.
   const storageProvider = resolveStorageProvider(config.PROVIDER_MODE);
+  const socialOAuthTransport = resolveSocialOAuthTransport(config.PROVIDER_MODE);
 
   const app = await NestFactory.create(
     AppModule.register({
@@ -95,6 +108,17 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
       identity: { database, config, secrets: identitySecrets },
       governance: { database, avatarProvider, voiceProvider },
       content: { database },
+      calendar: { database },
+      socialConnections: {
+        database,
+        transport: socialOAuthTransport,
+        config: {
+          tokenEncryptionKey: socialConnectionsSecrets.tokenEncryptionKey,
+          oauthStateSigningKey: socialConnectionsSecrets.oauthStateSigningKey,
+          oauthStateMaxAgeMs: config.SOCIAL_OAUTH_STATE_MAX_AGE_MS,
+          scopesByPlatform: scopesByPlatformFrom(config),
+        },
+      },
       workflow: {
         catalog: {
           maxScriptRevisions: config.MAX_SCRIPT_REVISIONS,

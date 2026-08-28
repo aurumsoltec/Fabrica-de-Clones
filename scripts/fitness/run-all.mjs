@@ -156,6 +156,24 @@ const CHECKS = [
     story: 'P12.05',
     command: [process.execPath, [join(HERE, 'ff-33-qa-not-skippable.mjs')]],
   },
+  {
+    id: 'FF-10',
+    title: 'Every social token is encrypted at rest (static half)',
+    story: 'P13.11',
+    command: [process.execPath, [join(HERE, 'ff-10-no-plaintext-token.mjs')]],
+  },
+  {
+    id: 'FF-15',
+    title: 'AI disclosure is never suppressed (static third)',
+    story: 'P13.09',
+    command: [process.execPath, [join(HERE, 'ff-15-ai-disclosure-not-suppressed.mjs')]],
+  },
+  {
+    id: 'FF-29',
+    title: 'Publication is authorized and deduplicated (static half)',
+    story: 'P13.12',
+    command: [process.execPath, [join(HERE, 'ff-29-publication-deduplicated.mjs')]],
+  },
 ];
 
 const results = [];

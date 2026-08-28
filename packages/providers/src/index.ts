@@ -93,3 +93,19 @@ export type {
   VideoProvider,
   VoiceProvider,
 } from './ports/index';
+
+export {
+  MetaConnectionInvalidError,
+  MetaPublishingProvider,
+  type MetaTransport,
+  type MetaVendorError,
+} from './meta/adapter';
+
+export {
+  AIGC_FIELD_RESOLVED_DEFAULT,
+  TikTokDisclosureUnresolvedError,
+  TikTokPublishingProvider,
+  type TikTokPublishingProviderOptions,
+  type TikTokTransport,
+  type TikTokVendorError,
+} from './tiktok/adapter';

@@ -103,6 +103,16 @@ export const publishRequestSchema = z.object({
   caption: z.string(),
   scheduledFor: z.string().datetime({ offset: true }).optional(),
   idempotencyKey: z.string().min(8),
+  /**
+   * FR-SP04, FF-15 (P13.09) — "all VYRA output is AI-generated"; explicit
+   * rather than implied, so the request builder's own assertion ("every
+   * AI-generated item declares it") is checkable against this field. Each
+   * adapter maps it to the platform's own official disclosure mechanism
+   * (`declareAiGenerated`, `social-publishing.md` §3.1); a platform whose
+   * mapping is unresolved (GATE-TT02) never receives a request at all — the
+   * publication is blocked before this field would matter.
+   */
+  aiGenerated: z.boolean(),
 });
 export type PublishRequest = z.infer<typeof publishRequestSchema>;
 

@@ -16,6 +16,8 @@ import {
 } from '@vyra/security';
 import { AppModule } from '../../../src/app.module';
 import { ProblemDetailsFilter } from '../../../src/common/filters/problem-details.filter';
+import { MockSocialOAuthTransport } from '../../../src/modules/social-connections/infrastructure/mock-oauth-transport';
+import type { SocialOAuthTransport } from '../../../src/modules/social-connections/domain/ports';
 import {
   startEphemeralPostgres,
   stopEphemeralPostgres,
@@ -28,6 +30,8 @@ const MIGRATIONS_DIR = join(__dirname, '..', '..', '..', '..', '..', 'packages',
 /** Fixed test-only keys — never real secrets, never used outside this harness. */
 const TEST_CSRF_KEY = Buffer.alloc(32, 7);
 const TEST_MFA_KEY = Buffer.alloc(32, 9);
+const TEST_SOCIAL_TOKEN_KEY = Buffer.alloc(32, 11);
+const TEST_OAUTH_STATE_KEY = Buffer.alloc(32, 13);
 
 export interface TestApp {
   app: INestApplication;
@@ -70,6 +74,10 @@ export interface TestAppOptions {
   voiceProvider?: VoiceProvider;
   /** P11.07 — override the mock storage provider (e.g. to assert a signed-URL request shape). */
   storageProvider?: StorageProvider;
+  /** P13.02 — override the mock OAuth transport (e.g. to assert an authorization-url shape or a failing exchange). */
+  socialOAuthTransport?: SocialOAuthTransport;
+  /** P13.02 AC-4 — override the per-platform OAuth scope list (e.g. to assert it reaches the authorization URL). */
+  socialOAuthScopes?: Partial<Record<'instagram' | 'facebook' | 'tiktok', string[]>>;
   /** P8.12 — override a catalog threshold (e.g. a tiny `maxScriptRevisions` to test T07's block path fast). */
   workflowCatalogOverrides?: Partial<{
     maxScriptRevisions: number;
@@ -145,6 +153,22 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         voiceProvider: options.voiceProvider ?? MOCK_PORTS.voice(),
       },
       content: { database },
+      calendar: { database },
+      socialConnections: {
+        database,
+        transport: options.socialOAuthTransport ?? new MockSocialOAuthTransport(),
+        config: {
+          tokenEncryptionKey: TEST_SOCIAL_TOKEN_KEY,
+          oauthStateSigningKey: TEST_OAUTH_STATE_KEY,
+          oauthStateMaxAgeMs: 10 * 60 * 1000,
+          scopesByPlatform: {
+            instagram: [],
+            facebook: [],
+            tiktok: [],
+            ...options.socialOAuthScopes,
+          },
+        },
+      },
       // P8.12 — small, fast, deterministic thresholds unless a test overrides them.
       workflow: {
         catalog: {

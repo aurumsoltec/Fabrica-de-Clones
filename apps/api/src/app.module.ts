@@ -13,6 +13,8 @@ import { COMMIT_SHA } from './health/health.tokens';
 import { GovernanceModule, type GovernanceModuleOptions } from './modules/governance/governance.module';
 import { IdentityModule, type IdentityModuleOptions } from './modules/identity/identity.module';
 import { ContentModule, type ContentModuleOptions } from './modules/content/content.module';
+import { CalendarModule, type CalendarModuleOptions } from './modules/calendar/calendar.module';
+import { SocialConnectionsModule, type SocialConnectionsModuleOptions } from './modules/social-connections/social-connections.module';
 import { WorkflowModule, type WorkflowModuleOptions } from './modules/workflow/workflow.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 
@@ -61,6 +63,15 @@ export interface AppModuleOptions {
    */
   content?: ContentModuleOptions;
   /**
+   * `calendar` (module 13, P13.01) needs the same live `VyraDatabase`.
+   */
+  calendar?: CalendarModuleOptions;
+  /**
+   * `social-connections` (module 14, P13.02) needs the same live
+   * `VyraDatabase` plus a `SocialOAuthTransport` and its resolved secrets.
+   */
+  socialConnections?: SocialConnectionsModuleOptions;
+  /**
    * `workflow` (module 10, P8.03) needs `governance` present too — G-1/G-3
    * (`WorkflowGuards`) inject `GenerationConsentGuard`/`DigitalTwinService`/
    * `VoiceCloneService`, all of which only exist once `governanceModule` is
@@ -90,6 +101,10 @@ export class AppModule implements NestModule {
     const identityModule = options.identity ? IdentityModule.register(options.identity) : null;
     const governanceModule = options.governance ? GovernanceModule.register(options.governance) : null;
     const contentModule = options.content ? ContentModule.register(options.content) : null;
+    const calendarModule = options.calendar ? CalendarModule.register(options.calendar) : null;
+    const socialConnectionsModule = options.socialConnections
+      ? SocialConnectionsModule.register(options.socialConnections)
+      : null;
     // `workflow` reuses the *same* `governanceModule` instance passed into
     // `imports` below — see `WorkflowModuleOptions.governanceModule`'s doc
     // comment for why a second `GovernanceModule.register(...)` call would
@@ -106,6 +121,8 @@ export class AppModule implements NestModule {
         ...(identityModule ? [identityModule] : []),
         ...(governanceModule ? [governanceModule] : []),
         ...(contentModule ? [contentModule] : []),
+        ...(calendarModule ? [calendarModule] : []),
+        ...(socialConnectionsModule ? [socialConnectionsModule] : []),
         ...(workflowModule ? [workflowModule] : []),
         // Platform infrastructure, not a domain module — see WebhooksModule's
         // own doc comment.

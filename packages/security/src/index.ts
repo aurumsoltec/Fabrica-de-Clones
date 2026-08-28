@@ -67,7 +67,16 @@ export {
   encryptMfaSecret,
 } from './mfa-cipher';
 
+export {
+  InvalidTokenKeyError,
+  TokenDecryptionError,
+  decryptSocialToken,
+  encryptSocialToken,
+} from './token-cipher';
+
 export { UNSAFE_METHODS, csrfTokenFor, isUnsafeMethod, verifyCsrfToken } from './csrf';
+
+export { createOAuthState, verifyOAuthState, type OAuthStatePayload } from './oauth-state';
 
 export {
   FixedWindowRateLimiter,

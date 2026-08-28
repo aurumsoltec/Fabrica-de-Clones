@@ -3,7 +3,7 @@ import type { Client } from 'pg';
 import type { WorkflowEngine } from '../../../src/modules/workflow/application/engine';
 import type { WorkflowCatalog } from '../../../src/modules/workflow/application/catalog';
 import type { ContentItemRow } from '../../../src/modules/workflow/domain/content-item';
-import { correlationId, internalActor, portalActor, SYSTEM_ACTOR, type WorkflowFixture } from './fixtures';
+import { correlationId, internalActor, portalActor, seedSocialConnection, SYSTEM_ACTOR, type WorkflowFixture } from './fixtures';
 
 /**
  * Walks the happy path from T01 up to (and including) `upTo`, returning the
@@ -180,8 +180,10 @@ export async function walkHappyPath(options: WalkOptions, upTo: TransitionId): P
   });
   if (stopIndex === 11) return { ...state, item } as WalkState;
 
-  // T17 — schedule -> SCHEDULED.
-  const channelId = randomUUID();
+  // T17 — schedule -> SCHEDULED. `scheduled_publication.channel_id` FKs to
+  // `social_connection` (migration 0026, P13.02) — a real row must exist
+  // before T17's effect can insert the schedule.
+  const channelId = await seedSocialConnection(admin, fixture.tenantId);
   const scheduledFor = new Date(Date.now() + 60_000).toISOString();
   item = await engine.trigger(catalog.get('T17'), {
     tenantId: fixture.tenantId, actor: portalActor(fixture), contentItemId: item.id, correlationId: correlationId(),

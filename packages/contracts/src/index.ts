@@ -245,9 +245,38 @@ export {
 export {
   qaVerdictRequestSchema,
   rejectRequestSchema,
+  scheduleContentItemRequestSchema,
   type QaVerdictRequest,
   type RejectRequest,
+  type ScheduleContentItemRequest,
 } from './content/workflow-actions';
+
+export {
+  calendarEntrySchema,
+  calendarQuerySchema,
+  calendarResponseSchema,
+  type CalendarEntry,
+  type CalendarQuery,
+  type CalendarResponse,
+} from './content/calendar';
+
+// Social publishing — social-publishing.md, api-contracts.md §3.7 (P13)
+export {
+  SOCIAL_CONNECTION_STATUSES,
+  SOCIAL_PLATFORMS,
+  oauthCallbackQuerySchema,
+  socialConnectionListResponseSchema,
+  socialConnectionStatusSchema,
+  socialConnectionViewSchema,
+  socialPlatformSchema,
+  startOAuthResponseSchema,
+  type OAuthCallbackQuery,
+  type SocialConnectionListResponse,
+  type SocialConnectionStatus,
+  type SocialConnectionView,
+  type SocialPlatform,
+  type StartOAuthResponse,
+} from './social/connections';
 
 // Domain events — architecture.md §6
 export {

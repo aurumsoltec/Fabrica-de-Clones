@@ -372,6 +372,32 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'POST /api/v1/content-items/:id/cancel':
       return request(t.server).post(`/api/v1/content-items/${randomUUID()}/cancel`).set(cookie).set(csrf);
 
+    // ── P13 — calendar, scheduling, social connections ──────────────────────
+    case 'GET /api/v1/calendar':
+      return request(t.server)
+        .get('/api/v1/calendar')
+        .query({ from: '2026-01-01T00:00:00Z', to: '2026-12-31T00:00:00Z' })
+        .set(cookie);
+
+    case 'POST /api/v1/content-items/:id/schedule':
+      return request(t.server)
+        .post(`/api/v1/content-items/${randomUUID()}/schedule`)
+        .set(cookie)
+        .set(csrf)
+        .send({ channelId: randomUUID(), scheduledFor: new Date(Date.now() + 60_000).toISOString() });
+
+    case 'DELETE /api/v1/scheduled-publications/:id':
+      return request(t.server).delete(`/api/v1/scheduled-publications/${randomUUID()}`).set(cookie).set(csrf);
+
+    case 'GET /api/v1/social-connections':
+      return request(t.server).get('/api/v1/social-connections').set(cookie);
+
+    case 'POST /api/v1/social-connections/:platform/start':
+      return request(t.server).post('/api/v1/social-connections/instagram/start').set(cookie).set(csrf);
+
+    case 'DELETE /api/v1/social-connections/:id':
+      return request(t.server).delete(`/api/v1/social-connections/${randomUUID()}`).set(cookie).set(csrf);
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -437,6 +463,14 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/content-items/:id/cancel': onlyFor(['portal_user', 'OPERATIONS_MANAGER']),
   'GET /api/v1/content-items/:id/media/signed-url': onlyFor(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER']),
   'POST /api/v1/studio/content-items/:id/qa': onlyFor(['QA_REVIEWER']),
+
+  // ── P13 — calendar, scheduling, social connections ──────────────────────
+  'GET /api/v1/calendar': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/schedule': onlyFor(['portal_user', 'PUBLISHER']),
+  'DELETE /api/v1/scheduled-publications/:id': onlyFor(['portal_user', 'PUBLISHER']),
+  'GET /api/v1/social-connections': onlyFor(['portal_user']),
+  'POST /api/v1/social-connections/:platform/start': onlyFor(['portal_user']),
+  'DELETE /api/v1/social-connections/:id': onlyFor(['portal_user']),
 };
 
 interface ManifestRoute {
@@ -452,7 +486,17 @@ describe('class 6 — authorization matrix, driven by the FF-17 manifest', () =>
   // in its own suite (login.integration.test.ts; webhooks.integration.test.ts,
   // P7.06). Folding either into this per-role matrix would conflate the
   // route's own credential/signature-validation failure with a guard denial.
-  const EXCLUDED_FROM_MATRIX = new Set(['POST /api/v1/auth/login', 'POST /api/v1/webhooks/:provider']);
+  // `GET /social-connections/callback` is excluded for the same reason: its
+  // own OAuth `state` binding check (P13.02 AC-1) renders 403 on a mismatch
+  // regardless of role, which would conflate that check with a guard denial
+  // in this black-box, status-code-only harness. `social-connections.
+  // integration.test.ts` covers the state-mismatch behaviour directly, with
+  // a real matching/mismatching state rather than a role sweep.
+  const EXCLUDED_FROM_MATRIX = new Set([
+    'POST /api/v1/auth/login',
+    'POST /api/v1/webhooks/:provider',
+    'GET /api/v1/social-connections/callback',
+  ]);
   const manifestKeys: string[] = [...new Set(routes.map((r) => `${r.method} ${r.path}`))].filter(
     (key: string) => !EXCLUDED_FROM_MATRIX.has(key),
   );

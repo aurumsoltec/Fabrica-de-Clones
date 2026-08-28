@@ -25,3 +25,14 @@ export const qaVerdictRequestSchema = z.object({
   findings: z.record(z.unknown()).optional(),
 });
 export type QaVerdictRequest = z.infer<typeof qaVerdictRequestSchema>;
+
+/**
+ * `POST /content-items/{id}/schedule` — `api-contracts.md` §3.3 (T17,
+ * P13.05). "body: channelId*, scheduledFor*, mode".
+ */
+export const scheduleContentItemRequestSchema = z.object({
+  channelId: z.string().uuid(),
+  scheduledFor: z.string().datetime({ offset: true }),
+  mode: z.enum(['auto', 'manual']).optional(),
+});
+export type ScheduleContentItemRequest = z.infer<typeof scheduleContentItemRequestSchema>;

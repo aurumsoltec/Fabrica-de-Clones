@@ -127,6 +127,22 @@ export {
 } from './subscription/operations';
 
 export {
+  findConnectionsNearingExpiry,
+  findSocialConnectionById,
+  isConnectionHealthy,
+  listSocialConnections,
+  markConnectionExpiring,
+  markConnectionInvalid,
+  markConnectionRefreshed,
+  revokeSocialConnection,
+  upsertSocialConnection,
+  type SocialConnectionRow,
+  type SocialConnectionStatus,
+  type SocialPlatform,
+  type UpsertSocialConnectionInput,
+} from './social/operations';
+
+export {
   checkWebhookEventUniqueIndex,
   type Ff24Violation,
 } from './fitness/ff-24';

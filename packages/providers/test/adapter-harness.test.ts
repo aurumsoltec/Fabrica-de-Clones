@@ -51,6 +51,7 @@ const PORT_CALLS: Record<MockPortName, (scenario: MockScenario) => Promise<unkno
       asset: { vendor: 'mock', externalId: 'v' },
       caption: 'hi',
       idempotencyKey: 'idem-key-fixture',
+      aiGenerated: true,
     }),
   notification: (scenario) =>
     MOCK_PORTS.notification({ scenario }).send({
@@ -211,6 +212,7 @@ describe('no mock can reach a real host', () => {
       asset: { vendor: 'mock', externalId: 'v' },
       caption: '',
       idempotencyKey: 'idem-key-fixture',
+      aiGenerated: true,
     });
 
     for (const url of [upload.url, read.url, post.permalink!]) {

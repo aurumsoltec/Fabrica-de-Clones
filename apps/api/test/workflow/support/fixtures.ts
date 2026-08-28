@@ -118,6 +118,21 @@ export function internalActor(fixture: WorkflowFixture, role: InternalRoleToken)
 
 export const SYSTEM_ACTOR: TransitionActor = { kind: 'system' };
 
+/**
+ * A real `social_connection` row (migration 0026, P13.02) — `scheduled_
+ * publication.channel_id` FKs to it, so any test driving T17 with a
+ * caller-chosen `channelId` must seed one first.
+ */
+export async function seedSocialConnection(admin: Client, tenantId: string, channelId: string = randomUUID()): Promise<string> {
+  await admin.query(
+    `INSERT INTO social_connection
+       (id, tenant_id, platform, external_account_ref, access_token_ciphertext, status)
+     VALUES ($1, $2, 'instagram', $3, $4, 'active')`,
+    [channelId, tenantId, `fixture-account-${channelId}`, Buffer.from('fixture-ciphertext')],
+  );
+  return channelId;
+}
+
 export function correlationId(): string {
   return randomUUID();
 }

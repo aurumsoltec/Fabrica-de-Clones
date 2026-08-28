@@ -107,6 +107,15 @@ export {
 } from './approval-policy';
 
 export {
+  campaign,
+  socialConnection,
+  socialConnectionStatus,
+  socialPlatform,
+  type Campaign,
+  type SocialConnection,
+} from './social';
+
+export {
   brandComplianceCheck,
   brandComplianceVerdict,
   modelPolicy,

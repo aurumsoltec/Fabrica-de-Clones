@@ -7,7 +7,7 @@ import {
   TransitionActorDeniedError,
   TransitionPreconditionFailedError,
 } from '../../src/modules/workflow/domain/errors';
-import { correlationId, internalActor, portalActor, seedWorkflowFixture, SYSTEM_ACTOR } from './support/fixtures';
+import { correlationId, internalActor, portalActor, seedSocialConnection, seedWorkflowFixture, SYSTEM_ACTOR } from './support/fixtures';
 import { walkHappyPath } from './support/walkthrough';
 
 /**
@@ -47,9 +47,10 @@ describe('T17 — READY -> SCHEDULED', () => {
     const t = await app();
     const { engine, catalog, fixture, admin } = await harness(t);
     const { item } = await walkHappyPath({ admin, engine, catalog, fixture }, 'T15');
+    const channelId = await seedSocialConnection(admin, fixture.tenantId);
     const advanced = await engine.trigger(catalog.get('T17'), {
       tenantId: fixture.tenantId, actor: portalActor(fixture), contentItemId: item.id, correlationId: correlationId(),
-      input: { channelId: randomUUID(), scheduledFor: future(), channelConnected: true },
+      input: { channelId, scheduledFor: future(), channelConnected: true },
     });
     expect(advanced.state).toBe('SCHEDULED');
   });
@@ -58,9 +59,10 @@ describe('T17 — READY -> SCHEDULED', () => {
     const t = await app();
     const { engine, catalog, fixture, admin } = await harness(t);
     const { item } = await walkHappyPath({ admin, engine, catalog, fixture }, 'T15');
+    const channelId = await seedSocialConnection(admin, fixture.tenantId);
     const advanced = await engine.trigger(catalog.get('T17'), {
       tenantId: fixture.tenantId, actor: internalActor(fixture, 'PUBLISHER'), contentItemId: item.id, correlationId: correlationId(),
-      input: { channelId: randomUUID(), scheduledFor: future(), channelConnected: true },
+      input: { channelId, scheduledFor: future(), channelConnected: true },
     });
     expect(advanced.state).toBe('SCHEDULED');
   });
@@ -93,7 +95,8 @@ describe('T17 — READY -> SCHEDULED', () => {
     const t = await app();
     const { engine, catalog, fixture, admin } = await harness(t);
     const { item } = await walkHappyPath({ admin, engine, catalog, fixture }, 'T15');
-    const input = { channelId: randomUUID(), scheduledFor: future(), channelConnected: true };
+    const channelId = await seedSocialConnection(admin, fixture.tenantId);
+    const input = { channelId, scheduledFor: future(), channelConnected: true };
     const first = await engine.trigger(catalog.get('T17'), {
       tenantId: fixture.tenantId, actor: portalActor(fixture), contentItemId: item.id, correlationId: correlationId(), input,
     });
