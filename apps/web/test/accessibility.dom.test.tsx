@@ -39,6 +39,7 @@ import { CreateTenantForm, TenantStatusControl } from '../src/app/control/tenanc
 import { CreateSubscriptionForm, PaymentStatusForm } from '../src/app/control/commercial/plans/plan-forms';
 import { AdjustmentDialog } from '@vyra/ui';
 import { CostGrid } from '../src/app/control/commercial/costs/cost-grid';
+import { AuditGrid } from '../src/app/control/governance/audit/audit-grid';
 import { RetryIngestionForm } from '../src/app/studio/production/requests/retry-ingestion-form';
 import { ProvisionTwinForm } from '../src/app/studio/identity/twins/twin-form';
 import { VerifyStartVoiceCloneForm } from '../src/app/studio/identity/voices/voice-form';
@@ -64,7 +65,12 @@ const SCREENS: Array<[string, ReactElement]> = [
       />
     </MfaReassertionProvider>,
   ],
-  ['Control — consent revocation (P15.19)', <RevokeConsentForm key="consent" />],
+  [
+    'Control — consent revocation (P23.09)',
+    <MfaReassertionProvider key="consent">
+      <RevokeConsentForm actorLabel="ana@vyra.test" />
+    </MfaReassertionProvider>,
+  ],
   [
     'Control — create tenant (P23.03)',
     <MfaReassertionProvider key="create-tenant"><CreateTenantForm actorLabel="ana@vyra.test" /></MfaReassertionProvider>,
@@ -98,6 +104,19 @@ const SCREENS: Array<[string, ReactElement]> = [
     <CostGrid
       key="cost-grid"
       entries={[{ id: 'c-1', tenantId: 't-1', provider: 'heygen', costType: 'video_render', amountMicros: '1000000', currency: 'USD', source: 'provider_api', costUnavailableReason: null, recordedAt: '2026-01-01T00:00:00Z' }]}
+    />,
+  ],
+  [
+    'Control — audit explorer grid (P23.09)',
+    <AuditGrid
+      key="audit-grid"
+      entries={[
+        {
+          id: 'a-1', tenantId: null, actorUserId: 'u-1', actorType: 'internal', action: 'role_changed',
+          subjectType: 'user', subjectId: 'u-2', occurredAt: '2026-01-01T00:00:00Z', correlationId: 'corr-1',
+          metadata: { before: 'ADMIN', after: 'SUPER_ADMIN' },
+        },
+      ]}
     />,
   ],
   ['Studio — retry ingestion (P15.15)', <RetryIngestionForm key="retry-ingestion" />],

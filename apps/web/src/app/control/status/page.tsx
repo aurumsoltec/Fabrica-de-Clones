@@ -4,6 +4,7 @@ import {
   type ProviderHealthSnapshot,
 } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
+import { errorPresentation } from '../../../lib/error-presentation';
 
 /** P15.22/FF-17 — mirrors `CONTROL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['ADMIN', 'SUPER_ADMIN'] };
@@ -26,14 +27,14 @@ export default async function ControlStatusPage() {
     .join('; ');
 
   let snapshots: ProviderHealthSnapshot[] = [];
+  let providerLoadError: string | null = null;
   try {
     const result = await apiCall<{ data: ProviderHealthSnapshot[] }>('GET', '/control/provider-health', {
       cookieHeader: cookieHdr,
     });
     snapshots = result.body.data;
   } catch (err) {
-    // AC-6 — a load failure still renders its own tile state, not a blank row.
-    void (err instanceof ApiError);
+    providerLoadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
 
   return (
@@ -42,7 +43,14 @@ export default async function ControlStatusPage() {
         <AlarmList alarms={null} />
       </Card>
       <Card variant="panel" title={translate('controlStatus.providersRow')}>
-        <ProviderHealthStrip snapshots={snapshots} />
+        {providerLoadError ? (
+          <div>
+            <p className="vyra-type-body-md">{errorPresentation(providerLoadError)?.message}</p>
+            <p className="vyra-type-body-sm">{errorPresentation(providerLoadError)?.nextAction}</p>
+          </div>
+        ) : (
+          <ProviderHealthStrip snapshots={snapshots} />
+        )}
       </Card>
       <Card variant="panel" title={translate('controlStatus.pressureRow')}>
         <PressureGaugeRow />

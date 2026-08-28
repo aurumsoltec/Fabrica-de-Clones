@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { Card, PaymentExtensionNotice, StatusChip, translate } from '@vyra/ui';
+import { Card, EmptyState, PaymentExtensionNotice, StatusChip, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { getSession } from '../../../../lib/session';
@@ -55,6 +55,8 @@ export default async function ControlPlansPage() {
             <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
             <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
           </div>
+        ) : plans.length === 0 ? (
+          <EmptyState kind="first-run" title={translate('controlPlans.emptyTitle')} body={translate('controlPlans.emptyBody')} primaryAction={null} />
         ) : (
           <table className="vyra-plan-table">
             <thead>
