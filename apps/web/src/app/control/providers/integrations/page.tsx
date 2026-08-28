@@ -1,45 +1,25 @@
 import { cookies } from 'next/headers';
-import { Card, Banner, TextInput, translate } from '@vyra/ui';
+import { Card, ConnectionRow, GateConditionNotice, ProviderCard, TextInput, translate, type ProviderSnapshot, type SocialConnectionRow } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
 /** P15.22/FF-17 — mirrors `CONTROL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['ADMIN', 'SUPER_ADMIN'] };
 
-interface ProviderOperationalSnapshot {
-  provider: string;
-  providerMode: 'mock' | 'live';
-  status: string;
-  observedAt: string;
-  balanceMicros: string | null;
-  balanceCurrency: string | null;
-  balanceReason: string | null;
-  capabilityNote: string;
-}
-
-interface SocialConnectionView {
-  id: string;
-  platform: string;
-  externalAccountRef: string;
-  scopes: string[];
-  status: string;
-  tokenExpiresAt: string | null;
-  healthCheckFailedReason: string | null;
-  connectedAt: string;
-}
-
 interface IntegrationsResponse {
-  platform: ProviderOperationalSnapshot[];
-  tenantSocialConnections: SocialConnectionView[] | null;
+  platform: ProviderSnapshot[];
+  tenantSocialConnections: SocialConnectionRow[] | null;
 }
 
 /**
- * P15.19 — ADR-0036's `GET /control/integrations`. Two sections, never one
- * merged list: platform integrations (HeyGen/ElevenLabs/LLM,
- * `provider_operational_snapshot`) and, once a tenantId is given, that
- * tenant's own social connections (Instagram/Facebook/TikTok,
- * `social_connection`). Neither source ever renders a plaintext credential
- * — `social_connection` carries no plaintext column at all (FF-10).
+ * P23.08 — `control-integrations` (§33.8). `GET /control/integrations`
+ * (ADR-0036) is the one route: `platform` (HeyGen/ElevenLabs/LLM, always
+ * returned) and `tenantSocialConnections` (Instagram/Facebook/TikTok, only
+ * once a `tenantId` is given) are never merged into one list (AC ownership
+ * split). AC-7 — no token value anywhere: `SocialConnectionRow` has no
+ * token field to render at all; `reconnect` has no Control mutation route
+ * (disclosed rather than a dead button — the tenant itself initiates it in
+ * Portal).
  */
 export default async function ControlIntegrationsPage({
   searchParams,
@@ -87,38 +67,42 @@ export default async function ControlIntegrationsPage({
 
       {data && (
         <>
+          {/* PLATFORM INTEGRATIONS — HeyGen, ElevenLabs, LLM providers. Never mixed with tenant ownership below. */}
           <Card variant="object" title={translate('controlIntegrations.platformSectionTitle')}>
-            <ul className="vyra-provider-health-list">
+            <div className="vyra-provider-card-grid">
               {data.platform.map((row) => (
-                <li key={row.provider} className="vyra-provider-health-row">
-                  <span className="vyra-type-body-md">{row.provider}</span>
-                  <span className="vyra-type-body-sm">{row.status}</span>
-                  <span className="vyra-type-body-sm">{row.providerMode}</span>
-                </li>
+                <ProviderCard key={row.provider} snapshot={row} />
               ))}
-            </ul>
+            </div>
+            <GateConditionNotice gate="GATE-MT01" />
+            <GateConditionNotice gate="GATE-MT02" />
+            <GateConditionNotice gate="GATE-TT01" />
           </Card>
 
+          {/* TENANT SOCIAL CONNECTIONS — Instagram, Facebook, TikTok. */}
           <Card variant="object" title={translate('controlIntegrations.tenantSectionTitle')}>
             {!params.tenantId ? (
               <p className="vyra-type-body-md">{translate('controlIntegrations.tenantSectionEmptyNoTenant')}</p>
             ) : data.tenantSocialConnections && data.tenantSocialConnections.length === 0 ? (
               <p className="vyra-type-body-md">{translate('controlIntegrations.tenantSectionEmpty')}</p>
             ) : (
-              <ul className="vyra-social-connection-list">
-                {(data.tenantSocialConnections ?? []).map((conn) => (
-                  <li key={conn.id} className="vyra-social-connection-row">
-                    <span className="vyra-type-body-md">{conn.platform}</span>
-                    <span className="vyra-type-body-sm">{conn.externalAccountRef}</span>
-                    <span className="vyra-type-body-sm">{conn.status}</span>
-                    <span className="vyra-type-body-sm">{conn.tokenExpiresAt ?? ''}</span>
-                    {conn.healthCheckFailedReason && (
-                      <Banner scope="page" tone="warning" message={conn.healthCheckFailedReason} />
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <table className="vyra-connection-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{translate('controlIntegrations.tenantSectionTitle')}</th>
+                    <th scope="col" />
+                    <th scope="col" />
+                    <th scope="col" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.tenantSocialConnections ?? []).map((conn) => (
+                    <ConnectionRow key={conn.id} connection={conn} />
+                  ))}
+                </tbody>
+              </table>
             )}
+            <p className="vyra-type-body-sm">{translate('controlIntegrations.reconnectUnavailable')}</p>
           </Card>
         </>
       )}

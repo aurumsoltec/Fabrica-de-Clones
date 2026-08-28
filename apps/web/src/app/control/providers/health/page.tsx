@@ -1,31 +1,17 @@
 import { cookies } from 'next/headers';
-import { Card, Banner, translate } from '@vyra/ui';
+import { Banner, Card, ErrorClassBreakdown, GateConditionNotice, ProviderCard, translate, type ProviderSnapshot } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
 /** P15.22/FF-17 — mirrors `CONTROL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['ADMIN', 'SUPER_ADMIN'] };
 
-interface ProviderOperationalSnapshot {
-  provider: string;
-  providerMode: 'mock' | 'live';
-  status: string;
-  observedAt: string;
-  balanceMicros: string | null;
-  balanceCurrency: string | null;
-  balanceReason: string | null;
-  capabilityNote: string;
-}
-
 /**
- * P15.18 — ADR-0036's generic `provider_operational_snapshot` projection.
- * `status` is derived from `PROVIDER_MODE` (never a fabricated 'healthy':
- * no per-vendor health-check capability exists yet, disclosed via
- * `capabilityNote`). `balance*` follows GATE-COST01: `null` always paired
- * with `balanceReason`, since none of the five provider adapters expose a
- * balance figure. The screen never calls a provider itself — both reads
- * are pure `provider_operational_snapshot` reads (`refreshProviderSnapshots`
- * runs once at API boot, `apps/api/src/main.ts`).
+ * P23.08 — `control-providers` (§33.7). `provider_operational_snapshot`
+ * (P15.18/P16.05) is a polled projection — this page never calls a provider
+ * itself (FF-16). `ProviderCard`/`BalanceMeter`/`ErrorClassBreakdown`
+ * (`@vyra/ui`) carry every disclosed gap (breaker state, error taxonomy,
+ * affected-item count) honestly — see their own file header.
  */
 export default async function ControlProvidersPage() {
   const jar = await cookies();
@@ -34,10 +20,10 @@ export default async function ControlProvidersPage() {
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 
-  let rows: ProviderOperationalSnapshot[] = [];
+  let rows: ProviderSnapshot[] = [];
   let loadError: string | null = null;
   try {
-    const result = await apiCall<{ data: ProviderOperationalSnapshot[] }>('GET', '/control/provider-health', {
+    const result = await apiCall<{ data: ProviderSnapshot[] }>('GET', '/control/provider-health', {
       cookieHeader: cookieHdr,
     });
     rows = result.body.data;
@@ -55,34 +41,20 @@ export default async function ControlProvidersPage() {
       ) : rows.length === 0 ? (
         <p className="vyra-type-body-md">{translate('controlProviders.empty')}</p>
       ) : (
-        <ul className="vyra-provider-health-list">
+        <div className="vyra-provider-card-grid">
           {rows.map((row) => (
-            <li key={row.provider} className="vyra-provider-health-row">
-              <span className="vyra-type-body-md">{translate('controlProviders.providerLabel')}: {row.provider}</span>
-              <span className="vyra-type-body-sm">
-                {translate('controlProviders.statusLabel', undefined, { status: row.status, mode: row.providerMode })}
-              </span>
-              <span className="vyra-type-body-sm">
-                {translate('controlProviders.observedAtLabel', undefined, { observedAt: row.observedAt })}
-              </span>
-              <span className="vyra-type-body-sm">
-                {row.balanceMicros !== null
-                  ? translate('controlProviders.balanceKnown', undefined, {
-                      amount: (Number(row.balanceMicros) / 1_000_000).toFixed(2),
-                      currency: row.balanceCurrency ?? '',
-                    })
-                  : translate('controlProviders.balanceUnknown', undefined, { reason: row.balanceReason ?? '' })}
-              </span>
-              <span className="vyra-type-body-sm">
-                {translate('controlProviders.capabilityNote', undefined, { note: row.capabilityNote })}
-              </span>
-            </li>
+            <ProviderCard key={row.provider} snapshot={row} />
           ))}
-        </ul>
+        </div>
       )}
+
       {rows.some((r) => r.providerMode === 'live') && (
         <Banner scope="page" tone="neutral" message={translate('controlProviders.liveUnknownNote')} />
       )}
+
+      <ErrorClassBreakdown />
+      <p className="vyra-type-body-sm">{translate('controlProviders.affectedCountUnavailable')}</p>
+      <GateConditionNotice gate="GATE-COST01" />
     </Card>
   );
 }

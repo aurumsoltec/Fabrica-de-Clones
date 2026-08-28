@@ -52,6 +52,8 @@ export * from './control/impact-preview';
 export * from './control/ledger';
 export * from './control/append-only-assertion';
 export * from './control/cost';
+export * from './control/providers';
+export * from './control/token-display-assertion';
 export * from './shell/app-shell';
 export * from './shell/nav-rail';
 export * from './shell/command-palette';
