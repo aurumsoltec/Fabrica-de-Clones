@@ -77,10 +77,12 @@ const TOOLKIT_BOUNDARY = [
 ];
 
 export default [
-  // ADR-0035 — the toolkit boundary, everywhere except the wrapper itself.
+  // ADR-0035 — the toolkit boundary, everywhere except the wrapper itself
+  // and packages/ui's own test suite (a test is not shipped runtime code —
+  // same scoping as the packages/contracts zero-I/O rule below).
   {
     files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
-    ignores: ['packages/ui/src/**'],
+    ignores: ['packages/ui/src/**', 'packages/ui/test/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: TOOLKIT_BOUNDARY }],
     },

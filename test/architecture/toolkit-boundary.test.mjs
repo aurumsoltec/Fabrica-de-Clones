@@ -83,6 +83,22 @@ describe('EX-P19-01 — a seeded direct import turns the boundary lint red, nami
     expect(analyzeToolkitBoundary(root)).toEqual([]);
   });
 
+  it('the identical import from packages/ui/test is exempt too — a test is not shipped runtime code', () => {
+    const root = seedFile(
+      'packages/ui/test/chart.dom.test.tsx',
+      `import { DOMParser } from '@tiptap/pm/model';\nexport const x = DOMParser;\n`,
+    );
+    expect(analyzeToolkitBoundary(root)).toEqual([]);
+  });
+
+  it('a test directory belonging to a different package is NOT exempt', () => {
+    const root = seedFile(
+      'packages/config/test/rogue.test.ts',
+      `import { DndContext } from '@dnd-kit/core';\nexport const x = DndContext;\n`,
+    );
+    expect(analyzeToolkitBoundary(root)).toHaveLength(1);
+  });
+
   it('a commented-out import is not reported', () => {
     const root = seedFile(
       'apps/web/src/screens/dead-code.tsx',

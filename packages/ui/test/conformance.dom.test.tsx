@@ -14,7 +14,7 @@ import {
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
   LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
-  DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive,
+  DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive, ScriptEditor,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -134,6 +134,11 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
       constraints={{ acceptedTypes: ['application/pdf'], maxSizeBytes: 1024 }}
       items={[{ id: '1', name: 'brief.pdf', sizeBytes: 512, status: 'indexed' }]}
       onFilesSelected={() => {}} onCancel={() => {}} />
+  )],
+  ['ScriptEditor', (
+    <ScriptEditor key="40"
+      initialDocument={{ type: 'doc', content: [{ type: 'hook', content: [{ type: 'text', text: 'Abertura' }] }] }}
+      onSave={async () => {}} />
   )],
 ];
 

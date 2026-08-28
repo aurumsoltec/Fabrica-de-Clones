@@ -36,8 +36,15 @@ export const TOOLKIT_LIBRARIES = {
   motion: 'motion primitives (ADR-0035)',
 };
 
-/** The only place these imports are legitimate: the wrapper source itself. */
-export const WRAPPED_AREA = 'packages/ui/src/';
+/**
+ * The only places these imports are legitimate: the wrapper source itself,
+ * and `packages/ui`'s own test suite — a test is not shipped runtime code,
+ * and white-box coverage of the wrapper (e.g. asserting what the schema does
+ * to a raw ProseMirror parse) needs the library the wrapper is built on. The
+ * same reasoning already scopes the `packages/contracts` zero-I/O rule to
+ * `src/` only (`eslint.boundaries.mjs`).
+ */
+export const WRAPPED_AREAS = ['packages/ui/src/', 'packages/ui/test/'];
 
 const SOURCE_EXT = /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/;
 
@@ -68,7 +75,7 @@ export function analyzeToolkitBoundary(root, areas = ['apps', 'packages']) {
   for (const area of areas) {
     for (const file of walk(join(root, area))) {
       const rel = normalise(relative(root, file));
-      if (rel.startsWith(WRAPPED_AREA)) continue;
+      if (WRAPPED_AREAS.some((area) => rel.startsWith(area))) continue;
 
       const specs = extractImports(readFileSync(file, 'utf8'));
       for (const spec of specs) {

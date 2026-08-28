@@ -38,3 +38,5 @@ export * from './media/signed-url';
 export * from './media/media-player';
 export * from './media/waveform-player';
 export * from './media/upload';
+export * from './editor/schema';
+export * from './editor/script-editor';
