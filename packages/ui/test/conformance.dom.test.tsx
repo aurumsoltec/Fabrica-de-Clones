@@ -17,6 +17,7 @@ import {
   DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive, ScriptEditor,
   DragIntentProvider, Draggable, DropTarget,
   MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
+  AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -173,6 +174,23 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
     <CalendarChip key="47" item={{ id: 'i1', title: 'Post', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' } }} />
   )],
   ['CalendarTimezoneHeader', <CalendarTimezoneHeader key="48" timeZone="America/Sao_Paulo" />],
+  ['AppShell', (
+    <AppShell key="49" surface="portal" topbar={<span>Topo</span>} rail={<span>Rail</span>} pageTitle="Visão geral">
+      <p>Conteúdo</p>
+    </AppShell>
+  )],
+  ['NavRail', (
+    <NavRail key="50" manifest={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" collapsed={false} />
+  )],
+  ['ObjectTabs', (
+    <ObjectTabs key="51" objectId="item-1" activeTabId="a"
+      tabs={[{ id: 'a', label: 'Roteiro', objectId: 'item-1' }, { id: 'b', label: 'Vídeo', objectId: 'item-1' }]}
+      onChange={() => {}} />
+  )],
+  ['Breadcrumbs', <Breadcrumbs key="52" collectionRoot={{ label: 'Conteúdo', href: '/content' }} objectLabel="Item 1" />],
+  ['RailCollapseToggle', <RailCollapseToggle key="53" collapsed={false} onToggle={() => {}} />],
+  ['ShellDataRegion', <ShellDataRegion key="54" loading={false}><p>Dado</p></ShellDataRegion>],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {
