@@ -461,6 +461,8 @@ export {
   controlAuditResponseSchema,
   controlIntegrationsQuerySchema,
   controlIntegrationsResponseSchema,
+  controlUserViewSchema,
+  controlUsersResponseSchema,
   type ControlTenantView,
   type CreateTenantRequest,
   type TenantStatusUpdateRequest,
@@ -469,6 +471,8 @@ export {
   type ControlAuditResponse,
   type ControlIntegrationsQuery,
   type ControlIntegrationsResponse,
+  type ControlUserView,
+  type ControlUsersResponse,
 } from './control/requests';
 
 // Registers the P8 event payloads onto `DomainEventPayloads` via declaration

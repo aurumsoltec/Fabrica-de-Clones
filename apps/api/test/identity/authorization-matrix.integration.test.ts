@@ -555,6 +555,9 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/control/tenants':
       return request(t.server).get('/api/v1/control/tenants').set(cookie);
 
+    case 'GET /api/v1/control/users':
+      return request(t.server).get('/api/v1/control/users').set(cookie);
+
     case 'GET /api/v1/control/integrations':
       return request(t.server).get('/api/v1/control/integrations').set(cookie);
 
@@ -707,6 +710,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
 
   // ── P15 gap closure — Control tenants/audit (api-contracts.md §5) ───────
   'GET /api/v1/control/tenants': onlyFor(['ADMIN']),
+  'GET /api/v1/control/users': onlyFor(['SUPER_ADMIN']),
   'GET /api/v1/control/integrations': onlyFor(['ADMIN']),
   'POST /api/v1/control/tenants': onlyFor(['SUPER_ADMIN']),
   'PATCH /api/v1/control/tenants/:id/status': onlyFor(['ADMIN']),

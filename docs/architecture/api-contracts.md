@@ -167,6 +167,8 @@ GET    /control/provider-balance              ADMIN
 GET    /control/integrations?tenantId=        ADMIN
        platform integrations and, when tenantId is given, that tenant's social connections — never merged (ADR-0036, P15.19)
 GET    /control/audit?subjectType=&actorId=   SUPER_ADMIN
+GET    /control/users?cursor=&limit=          SUPER_ADMIN
+       internal staff roster the two routes below act on (ADR-0036, P15.19); never password_hash/mfa_secret_encrypted
 POST   /control/users/{id}/roles              SUPER_ADMIN      audited, MFA required
 POST   /control/consents/{id}/revoke          SUPER_ADMIN      audited, MFA required
 ```

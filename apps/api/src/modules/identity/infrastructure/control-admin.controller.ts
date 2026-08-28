@@ -8,6 +8,8 @@ import {
   controlIntegrationsQuerySchema,
   controlIntegrationsResponseSchema,
   controlTenantViewSchema,
+  controlUserViewSchema,
+  controlUsersResponseSchema,
   createTenantRequestSchema,
   cursorPaginationQuerySchema,
   providerOperationalSnapshotSchema,
@@ -18,6 +20,7 @@ import {
   type ControlIntegrationsQuery,
   type ControlIntegrationsResponse,
   type ControlTenantView,
+  type ControlUsersResponse,
   type CreateTenantRequest,
   type TenantStatusUpdateRequest,
 } from '@vyra/contracts';
@@ -95,6 +98,56 @@ export class ControlAdminController {
       const nextCursor =
         hasMore && last ? Buffer.from(`${last.created_at.toISOString()}|${last.id}`).toString('base64url') : null;
       return { data: rows.map(toTenantView), nextCursor };
+    });
+  }
+
+  /**
+   * `GET /control/users?cursor=&limit=` — ADR-0036 (P15.19). `user` is
+   * platform-owned (§2), reached via `withClient` like `listTenants` above.
+   * Internal staff only — the roster `POST /control/users/{id}/roles` and
+   * `POST /control/users/{id}/sessions/revoke` already act on. Never
+   * `password_hash` or `mfa_secret_encrypted`.
+   */
+  @Get('users')
+  @Guard(authenticatedRoute(['SUPER_ADMIN'], { note: 'ADR-0036 — matches the roles/sessions mutation routes.' }))
+  async listUsers(
+    @ContractQuery(cursorPaginationQuerySchema) query: { cursor?: string; limit: number },
+  ): Promise<ControlUsersResponse> {
+    return withClient(this.database, async (client) => {
+      const values: unknown[] = [];
+      let where = `WHERE type = 'internal'`;
+      if (query.cursor) {
+        const decoded = Buffer.from(query.cursor, 'base64url').toString('utf8');
+        const [createdAt, id] = decoded.split('|');
+        values.push(createdAt, id);
+        where += ` AND (created_at, id) < ($${values.length - 1}, $${values.length})`;
+      }
+      values.push(query.limit + 1);
+      const result = await client.query<{
+        id: string; email: string; internal_role: string; status: string; mfa_enrolled: boolean; created_at: Date;
+      }>(
+        `SELECT id, email, internal_role, status, mfa_enrolled, created_at FROM "user" ${where}
+          ORDER BY created_at DESC, id DESC LIMIT $${values.length}`,
+        values,
+      );
+      const rows = result.rows.slice(0, query.limit);
+      const hasMore = result.rows.length > query.limit;
+      const last = rows[rows.length - 1];
+      const nextCursor =
+        hasMore && last ? Buffer.from(`${last.created_at.toISOString()}|${last.id}`).toString('base64url') : null;
+      return controlUsersResponseSchema.parse({
+        data: rows.map((r) =>
+          controlUserViewSchema.parse({
+            id: r.id,
+            email: r.email,
+            internalRole: r.internal_role,
+            status: r.status,
+            mfaEnrolled: r.mfa_enrolled,
+            createdAt: r.created_at.toISOString(),
+          }),
+        ),
+        nextCursor,
+      });
     });
   }
 

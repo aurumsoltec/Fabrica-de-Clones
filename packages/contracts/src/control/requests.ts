@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { internalRoleSchema } from '../auth/roles';
 import { providerOperationalSnapshotSchema } from '../commercial/provider-health';
 import { socialConnectionViewSchema } from '../social/connections';
 
@@ -35,10 +36,31 @@ export const tenantStatusUpdateRequestSchema = z
   .strict();
 export type TenantStatusUpdateRequest = z.infer<typeof tenantStatusUpdateRequestSchema>;
 
-// `GET /control/users` is not a route `api-contracts.md` §5 defines (only
-// `POST /control/users/{id}/roles` and `POST /control/users/{id}/sessions/
-// revoke` are) — no user-listing schema is declared here; adding one would
-// be a new resource, which NG4 forbids.
+// ── internal users (GET /control/users?cursor=&limit=) — P15.19, ADR-0036 ──
+
+/**
+ * `GET /control/users?cursor=&limit=` — ADR-0036 (P15.19). Internal staff
+ * only (`type = 'internal'`): this is the roster `POST /control/users/{id}/
+ * roles` and `POST /control/users/{id}/sessions/revoke` already act on, so
+ * an operator can pick a target rather than needing to already know its id.
+ * Never `password_hash` or `mfa_secret_encrypted` — no credential ever
+ * leaves this projection.
+ */
+export const controlUserViewSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string(),
+  internalRole: internalRoleSchema,
+  status: z.enum(['active', 'suspended', 'locked', 'closed']),
+  mfaEnrolled: z.boolean(),
+  createdAt: z.string().datetime({ offset: true }),
+});
+export type ControlUserView = z.infer<typeof controlUserViewSchema>;
+
+export const controlUsersResponseSchema = z.object({
+  data: z.array(controlUserViewSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ControlUsersResponse = z.infer<typeof controlUsersResponseSchema>;
 
 // ── audit (GET /control/audit?subjectType=&actorId=) ────────────────────
 
