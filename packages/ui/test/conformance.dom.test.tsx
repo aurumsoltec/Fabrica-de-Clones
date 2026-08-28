@@ -13,6 +13,15 @@ import {
   Overlay, OverlayProvider, RadioGroup, Section, SegmentedControl, Select,
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
+  LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
+  DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive, ScriptEditor,
+  DragIntentProvider, Draggable, DropTarget,
+  MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
+  AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
+  CommandPalette, NotificationBell, NotificationPanel,
+  AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
+  AdaptiveRail, OffCanvasRail, BottomTabBar, DesignedRefusal, ResponsiveShellGate,
+  GlobalBannerRegion, GlobalSurface, OfflineSurface,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -73,6 +82,160 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
       columns={[{ key: 'n', header: 'Nome', truncation: 'none', render: () => 'x' }]}
       rows={[{ id: '1' }]} rowKey={(r: { id: string }) => r.id} />
   )],
+  ['LineChart', (
+    <LineChart key="27" width={320} height={160}
+      series={{ id: 's1', label: 'Views', points: [{ x: '1', y: 10 }, { x: '2', y: null }, { x: '3', y: 20 }] }} />
+  )],
+  ['MultiLineChart', (
+    <MultiLineChart key="28" width={320} height={160} series={[
+      { id: 's1', label: 'Instagram', points: [{ x: '1', y: 10 }, { x: '2', y: 20 }] },
+      { id: 's2', label: 'TikTok', points: [{ x: '1', y: 5 }, { x: '2', y: 15 }] },
+      { id: 's3', label: 'YouTube', points: [{ x: '1', y: 8 }, { x: '2', y: null }] },
+    ]} />
+  )],
+  ['AreaChart', (
+    <AreaChart key="29" width={320} height={160}
+      series={{ id: 's1', label: 'Consumo', points: [{ x: '1', y: 3 }, { x: '2', y: 6 }] }} />
+  )],
+  ['BarChart', (
+    <BarChart key="30" width={320} height={160}
+      series={{ id: 's1', label: 'Canais', points: [{ x: 'Instagram', y: 30 }, { x: 'TikTok', y: 12 }] }} />
+  )],
+  ['StackedBarChart', (
+    <StackedBarChart key="31" width={320} height={160} series={[
+      { id: 's1', label: 'Vídeo', points: [{ x: 'Semana 1', y: 4 }] },
+      { id: 's2', label: 'Imagem', points: [{ x: 'Semana 1', y: 2 }] },
+    ]} />
+  )],
+  ['Meter', <Meter key="32" label="Uso do plano" value={70} target={80} max={100} />],
+  ['Sparkline', (
+    <Sparkline key="33" series={{ id: 's1', label: 'Tendência', points: [{ x: '1', y: 1 }, { x: '2', y: 3 }] }} />
+  )],
+  ['CalendarHeatGrid', (
+    <CalendarHeatGrid key="34" label="Atividade" max={10}
+      cells={[{ date: '2026-02-01', value: 3 }, { date: '2026-02-02', value: null }]} />
+  )],
+  ['DataGrid', (
+    <DataGrid key="35" caption="Itens"
+      columns={[{ id: 'n', header: 'Nome', truncation: 'none', render: (r: { id: string; name: string }) => r.name, sortable: true }]}
+      rows={[{ id: '1', name: 'Alpha' }, { id: '2', name: 'Beta' }]}
+      rowKey={(r: { id: string; name: string }) => r.id} />
+  )],
+  ['MediaPlayer', (
+    <MediaPlayer key="36" title="Vídeo de teste"
+      source={{ url: 'https://cdn.example.com/v.mp4?Signature=abc&Key-Pair-Id=xyz', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }}
+      onRequestRefresh={async (s) => s} />
+  )],
+  ['MediaComparisonPlayer', (
+    <MediaComparisonPlayer key="37"
+      left={{ title: 'v3', source: { url: 'https://cdn.example.com/v3.mp4?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() } }}
+      right={{ title: 'v2', source: { url: 'https://cdn.example.com/v2.mp4?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() } }} />
+  )],
+  ['WaveformPlayer', (
+    <WaveformPlayer key="38" title="Prévia de voz"
+      source={{ url: 'https://cdn.example.com/a.mp3?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }}
+      peaks={[0.2, 0.5, 0.8, 0.4, 0.1]} />
+  )],
+  ['UploadPrimitive', (
+    <UploadPrimitive key="39" label="Enviar arquivo"
+      constraints={{ acceptedTypes: ['application/pdf'], maxSizeBytes: 1024 }}
+      items={[{ id: '1', name: 'brief.pdf', sizeBytes: 512, status: 'indexed' }]}
+      onFilesSelected={() => {}} onCancel={() => {}} />
+  )],
+  ['ScriptEditor', (
+    <ScriptEditor key="40"
+      initialDocument={{ type: 'doc', content: [{ type: 'hook', content: [{ type: 'text', text: 'Abertura' }] }] }}
+      onSave={async () => {}} />
+  )],
+  ['DragIntentProvider', (
+    <DragIntentProvider key="41" targets={[{ id: 't1', label: 'Alvo', valid: true }]} onMoveIntent={async () => true}>
+      <div />
+    </DragIntentProvider>
+  )],
+  ['Draggable', (
+    <DragIntentProvider key="42" targets={[{ id: 't1', label: 'Alvo', valid: true }]} onMoveIntent={async () => true}>
+      <Draggable id="item-1" currentTargetId="t1" draggable>Cartão</Draggable>
+    </DragIntentProvider>
+  )],
+  ['DropTarget', (
+    <DragIntentProvider key="43" targets={[{ id: 't1', label: 'Alvo', valid: true }]} onMoveIntent={async () => true}>
+      <DropTarget target={{ id: 't1', label: 'Alvo', valid: true }}>Coluna</DropTarget>
+    </DragIntentProvider>
+  )],
+  ['MonthGrid', (
+    <MonthGrid key="44" referenceDate="2026-02-15" timeZone="America/Sao_Paulo"
+      items={[{ id: 'i1', title: 'Post Instagram', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' }, channel: 'instagram' }]} />
+  )],
+  ['WeekColumns', (
+    <WeekColumns key="45" referenceDate="2026-02-15" timeZone="America/Sao_Paulo"
+      items={[{ id: 'i1', title: 'Post', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' } }]} />
+  )],
+  ['AgendaList', (
+    <AgendaList key="46" timeZone="America/Sao_Paulo"
+      items={[{ id: 'i1', title: 'Post', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' } }]} />
+  )],
+  ['CalendarChip', (
+    <CalendarChip key="47" item={{ id: 'i1', title: 'Post', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' } }} />
+  )],
+  ['CalendarTimezoneHeader', <CalendarTimezoneHeader key="48" timeZone="America/Sao_Paulo" />],
+  ['AppShell', (
+    <AppShell key="49" surface="portal" topbar={<span>Topo</span>} rail={<span>Rail</span>} pageTitle="Visão geral">
+      <p>Conteúdo</p>
+    </AppShell>
+  )],
+  ['NavRail', (
+    <NavRail key="50" manifest={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" collapsed={false} />
+  )],
+  ['ObjectTabs', (
+    <ObjectTabs key="51" objectId="item-1" activeTabId="a"
+      tabs={[{ id: 'a', label: 'Roteiro', objectId: 'item-1' }, { id: 'b', label: 'Vídeo', objectId: 'item-1' }]}
+      onChange={() => {}} />
+  )],
+  ['Breadcrumbs', <Breadcrumbs key="52" collectionRoot={{ label: 'Conteúdo', href: '/content' }} objectLabel="Item 1" />],
+  ['RailCollapseToggle', <RailCollapseToggle key="53" collapsed={false} onToggle={() => {}} />],
+  ['ShellDataRegion', <ShellDataRegion key="54" loading={false}><p>Dado</p></ShellDataRegion>],
+  ['CommandPalette', (
+    <CommandPalette key="55" open surface="studio" onClose={() => {}}
+      manifest={[{ id: 'studio-overview', path: '/overview', surface: 'studio', label: 'Operações', l1: 'Operations' }]}
+      onNavigate={() => {}} query="" onQueryChange={() => {}} />
+  )],
+  ['NotificationBell', <NotificationBell key="56" unreadCount={3} onOpen={() => {}} />],
+  ['NotificationPanel', (
+    <NotificationPanel key="57" open onClose={() => {}}
+      items={[{ id: 'n1', type: 'approval', message: 'Aprovação pendente', createdAt: '2026-02-10T10:00:00.000Z', read: false, objectHref: '/x' }]}
+      onMarkRead={() => {}} onMarkAllRead={() => {}} onOpenItem={() => {}} />
+  )],
+  ['AccountMenu', (
+    <AccountMenu key="58" open onClose={() => {}} userName="Ana" surface="studio"
+      theme="dark" onThemeChange={() => {}} profileHref="/account/profile" onSignOut={() => {}} />
+  )],
+  ['SessionExpiryBanner', <SessionExpiryBanner key="59" secondsRemaining={30} warningMarginSeconds={60} onExtend={() => {}} />],
+  ['SessionRevokedNotice', <SessionRevokedNotice key="60" onSignInAgain={() => {}} />],
+  ['AdaptiveRail', (
+    <AdaptiveRail key="61" breakpoint="lg"
+      manifest={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" collapsed={false} />
+  )],
+  ['OffCanvasRail', (
+    <OffCanvasRail key="62" open={false} onOpenChange={() => {}}
+      manifest={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" collapsed={false} />
+  )],
+  ['BottomTabBar', (
+    <BottomTabBar key="63"
+      items={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" />
+  )],
+  ['DesignedRefusal', <DesignedRefusal key="64" portalHref="/portal" />],
+  ['ResponsiveShellGate', (
+    <ResponsiveShellGate key="65" surface="portal" breakpoint="xs" portalHref="/portal"><p>Conteúdo</p></ResponsiveShellGate>
+  )],
+  ['GlobalBannerRegion', (
+    <GlobalBannerRegion key="66" surface="portal" conditions={[{ type: 'entitlement_exhausted', onAction: () => {} }]} />
+  )],
+  ['GlobalSurface', <GlobalSurface key="67" kind="not_found" screenId="portal-content-item" />],
+  ['OfflineSurface', <OfflineSurface key="68" onRetry={() => {}} />],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {

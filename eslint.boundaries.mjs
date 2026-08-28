@@ -81,6 +81,35 @@ const FS_WRITE_FORBIDDEN = [
   },
 ];
 
+/**
+ * ADR-0035 — the five sanctioned toolkit libraries are consumed only inside
+ * `packages/ui/src/`. The graph-wide half (naming the offending file across
+ * the whole repo) is scripts/fitness/lib/toolkit-boundary.mjs; this is the
+ * editor-and-CI-lint half, mirroring the FF-04 split above.
+ */
+const TOOLKIT_BOUNDARY = [
+  {
+    group: ['recharts', 'recharts/*'],
+    message: 'ADR-0035: Recharts is consumed only through a packages/ui chart primitive (P19.01).',
+  },
+  {
+    group: ['@tanstack/react-table', '@tanstack/react-table/*'],
+    message: 'ADR-0035: TanStack Table is consumed only through a packages/ui data-grid primitive (P19.03).',
+  },
+  {
+    group: ['@dnd-kit/core', '@dnd-kit/core/*', '@dnd-kit/sortable', '@dnd-kit/sortable/*', '@dnd-kit/utilities', '@dnd-kit/utilities/*'],
+    message: 'ADR-0035: dnd-kit is consumed only through a packages/ui drag primitive (P19.08).',
+  },
+  {
+    group: ['@tiptap/*'],
+    message: 'ADR-0035: Tiptap is consumed only through the packages/ui script editor primitive (P19.07).',
+  },
+  {
+    group: ['motion', 'motion/*'],
+    message: 'ADR-0035: Motion for React is consumed only inside packages/ui motion primitives.',
+  },
+];
+
 export default [
   // FF-21 / NFR-11 — no local disk write in the media pipeline (P11.09).
   {
@@ -103,6 +132,17 @@ export default [
     ],
     rules: {
       'no-restricted-imports': ['error', { patterns: QUEUE_SDK_FORBIDDEN }],
+    },
+  },
+
+  // ADR-0035 — the toolkit boundary, everywhere except the wrapper itself
+  // and packages/ui's own test suite (a test is not shipped runtime code —
+  // same scoping as the packages/contracts zero-I/O rule below).
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    ignores: ['packages/ui/src/**', 'packages/ui/test/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: TOOLKIT_BOUNDARY }],
     },
   },
 

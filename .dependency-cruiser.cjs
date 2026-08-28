@@ -58,6 +58,20 @@ module.exports = {
       to: { path: '^apps/api/src/modules/[^/]+/infrastructure/' },
     },
     {
+      name: 'toolkit-boundary',
+      severity: 'error',
+      comment:
+        'ADR-0035 — Recharts, TanStack Table, dnd-kit, Tiptap and Motion are tools, not the design ' +
+        'system. Every one is consumed only through a packages/ui primitive; a screen or another ' +
+        'package importing one directly is a boundary violation (epic-P19.md AE1). ' +
+        'packages/ui/test/ is exempt too — a test is not shipped runtime code.',
+      from: { pathNot: '^packages/ui/(src|test)/' },
+      to: {
+        path:
+          'node_modules/(recharts|@tanstack/react-table|@dnd-kit/(core|sortable|utilities)|@tiptap/(core|react|pm|extension-document|extension-text)|motion)',
+      },
+    },
+    {
       name: 'contracts-is-zero-io',
       severity: 'error',
       comment:
