@@ -42,3 +42,4 @@ export * from './editor/schema';
 export * from './editor/script-editor';
 export * from './interaction/drag-intent';
 export * from './interaction/drag';
+export * from './calendar/calendar';

@@ -16,6 +16,7 @@ import {
   LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
   DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive, ScriptEditor,
   DragIntentProvider, Draggable, DropTarget,
+  MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -156,6 +157,22 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
       <DropTarget target={{ id: 't1', label: 'Alvo', valid: true }}>Coluna</DropTarget>
     </DragIntentProvider>
   )],
+  ['MonthGrid', (
+    <MonthGrid key="44" referenceDate="2026-02-15" timeZone="America/Sao_Paulo"
+      items={[{ id: 'i1', title: 'Post Instagram', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' }, channel: 'instagram' }]} />
+  )],
+  ['WeekColumns', (
+    <WeekColumns key="45" referenceDate="2026-02-15" timeZone="America/Sao_Paulo"
+      items={[{ id: 'i1', title: 'Post', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' } }]} />
+  )],
+  ['AgendaList', (
+    <AgendaList key="46" timeZone="America/Sao_Paulo"
+      items={[{ id: 'i1', title: 'Post', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' } }]} />
+  )],
+  ['CalendarChip', (
+    <CalendarChip key="47" item={{ id: 'i1', title: 'Post', time: { instant: '2026-02-10T14:00:00.000Z', timeZone: 'America/Sao_Paulo' } }} />
+  )],
+  ['CalendarTimezoneHeader', <CalendarTimezoneHeader key="48" timeZone="America/Sao_Paulo" />],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {
