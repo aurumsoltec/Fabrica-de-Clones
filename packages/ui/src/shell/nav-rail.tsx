@@ -80,6 +80,11 @@ function RailLink({
       className="vyra-nav-rail-item"
       data-active={active || undefined}
       aria-current={active ? 'page' : undefined}
+      // Collapsed rail: the link's accessible name has to come from
+      // somewhere even when the caller supplied no icon (the icon, when
+      // present, carries its own label instead, so only one name source
+      // applies at a time).
+      aria-label={collapsed && !entry.icon ? entry.label : undefined}
       onClick={onNavigate ? (event) => { event.preventDefault(); onNavigate(entry); } : undefined}
     >
       {entry.icon && <Icon glyph={entry.icon} size={20} label={collapsed ? entry.label : undefined} />}

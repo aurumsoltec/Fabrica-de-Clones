@@ -49,3 +49,4 @@ export * from './shell/nav-rail';
 export * from './shell/command-palette';
 export * from './shell/notification-centre';
 export * from './shell/account-session';
+export * from './shell/responsive-shell';

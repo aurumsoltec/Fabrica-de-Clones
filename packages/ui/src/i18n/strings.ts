@@ -169,6 +169,12 @@ export const STRINGS = {
     'session.revokedTitle': 'Sua sessão não é mais válida',
     'session.revokedBody': 'Entre novamente para continuar.',
     'session.signInAgain': 'Entrar novamente',
+    'responsive.openMenu': 'Abrir navegação',
+    'responsive.closeMenu': 'Fechar navegação',
+    'responsive.refusalTitle': 'Use uma tela maior',
+    'responsive.refusalBody': 'Esta área foi desenhada para telas maiores. No celular, use o Portal.',
+    'responsive.refusalLink': 'Ir para o Portal',
+    'responsive.bottomTabBar': 'Navegação inferior',
   },
   en: {
     'common.loading': 'Loading…',
@@ -320,6 +326,12 @@ export const STRINGS = {
     'session.revokedTitle': 'Your session is no longer valid',
     'session.revokedBody': 'Sign in again to continue.',
     'session.signInAgain': 'Sign in again',
+    'responsive.openMenu': 'Open navigation',
+    'responsive.closeMenu': 'Close navigation',
+    'responsive.refusalTitle': 'Use a larger screen',
+    'responsive.refusalBody': 'This area is designed for larger screens. On mobile, use the Portal.',
+    'responsive.refusalLink': 'Go to the Portal',
+    'responsive.bottomTabBar': 'Bottom navigation',
   },
 } as const;
 

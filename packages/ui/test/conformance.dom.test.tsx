@@ -20,6 +20,7 @@ import {
   AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
   CommandPalette, NotificationBell, NotificationPanel,
   AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
+  AdaptiveRail, OffCanvasRail, BottomTabBar, DesignedRefusal, ResponsiveShellGate,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -210,6 +211,25 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   )],
   ['SessionExpiryBanner', <SessionExpiryBanner key="59" secondsRemaining={30} warningMarginSeconds={60} onExtend={() => {}} />],
   ['SessionRevokedNotice', <SessionRevokedNotice key="60" onSignInAgain={() => {}} />],
+  ['AdaptiveRail', (
+    <AdaptiveRail key="61" breakpoint="lg"
+      manifest={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" collapsed={false} />
+  )],
+  ['OffCanvasRail', (
+    <OffCanvasRail key="62" open={false} onOpenChange={() => {}}
+      manifest={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" collapsed={false} />
+  )],
+  ['BottomTabBar', (
+    <BottomTabBar key="63"
+      items={[{ id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' }]}
+      currentPath="/dashboard" />
+  )],
+  ['DesignedRefusal', <DesignedRefusal key="64" portalHref="/portal" />],
+  ['ResponsiveShellGate', (
+    <ResponsiveShellGate key="65" surface="portal" breakpoint="xs" portalHref="/portal"><p>Conteúdo</p></ResponsiveShellGate>
+  )],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {
