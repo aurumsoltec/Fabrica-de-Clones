@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
 import { fontVariables } from './fonts';
+import './globals.css';
 
 /**
  * Root layout — apps/web, architecture.md §2.1 (Next.js App Router, ADR-0003).
  *
- * Process shell only (P1.02 AC-4). No design system, no Tailwind, no shadcn/ui
- * primitives and no product chrome: `packages/ui` is vendored and owned by
- * P18, and the Portal / Studio / Control surfaces are P15 onward. Adding any of
- * that here would anticipate those epics.
+ * P15.01 wires the design system in: `@vyra/ui`'s generated tokens and
+ * hand-authored component stylesheet, loaded once here, never by an
+ * individual screen. `data-theme="dark"` is the platform default
+ * (VYRA_PRODUCT_EXPERIENCE.md §4.6); a surface or the account menu may
+ * override it, never a per-screen literal. Product chrome itself (the app
+ * shell, navigation, route groups) is P15.02 — this file stays the process
+ * root, not a surface.
  */
 export const metadata = {
   title: 'VYRA',

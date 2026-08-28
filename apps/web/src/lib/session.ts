@@ -1,0 +1,107 @@
+import 'server-only';
+
+/**
+ * Session resolution (P15.02/P15.03) — `apps/web` never decides who a
+ * session belongs to itself. It re-fetches the resolved session from the
+ * real `apps/api` on every request (`GET /api/v1/auth/session`), forwarding
+ * whatever `Cookie` header the incoming request carried. This file has no
+ * `@vyra/contracts`/`@vyra/security` import (apps/web's `allowedDependencies`
+ * forbids both) — the response shape is duck-typed and defensively checked,
+ * not trusted as a typed contract.
+ *
+ * Cookie names mirror `apps/api/src/modules/identity/infrastructure/
+ * cookies.ts` (`SESSION_COOKIE_NAME`, `CSRF_COOKIE_NAME`) as string literals
+ * rather than an import, the same way `routeGuard` duck-types
+ * `RouteGuardSpec` (`scripts/fitness/lib/route-manifest.mjs`'s comment).
+ */
+export const SESSION_COOKIE_NAME = 'vyra_session';
+export const CSRF_COOKIE_NAME = 'vyra_csrf';
+
+/** The `Role` union (`packages/contracts/src/auth/roles.ts`), duplicated as literals for the same reason. */
+export const INTERNAL_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'OPERATIONS_MANAGER',
+  'CONTENT_STRATEGIST',
+  'QA_REVIEWER',
+  'PUBLISHER',
+] as const;
+export const TENANT_ROLES = ['portal_user', 'identity_owner'] as const;
+export type Role = (typeof INTERNAL_ROLES)[number] | (typeof TENANT_ROLES)[number];
+
+export interface SessionInfo {
+  readonly userId: string;
+  readonly tenantId: string | null;
+  readonly email: string;
+  readonly role: Role;
+  readonly mfaVerified: boolean;
+  readonly issuedAt: string;
+  readonly expiresAt: string;
+}
+
+function isSessionInfo(value: unknown): value is SessionInfo {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.userId === 'string' &&
+    (typeof v.tenantId === 'string' || v.tenantId === null) &&
+    typeof v.email === 'string' &&
+    typeof v.role === 'string' &&
+    typeof v.mfaVerified === 'boolean' &&
+    typeof v.issuedAt === 'string' &&
+    typeof v.expiresAt === 'string'
+  );
+}
+
+function apiBaseUrl(): string {
+  return process.env.API_INTERNAL_URL ?? 'http://localhost:3000';
+}
+
+/**
+ * Resolve the caller's session from a raw `Cookie` header value. Callable
+ * from `middleware.ts` (`NextRequest.headers.get('cookie')`, synchronous,
+ * Edge-compatible) and from Server Components/Route Handlers alike — neither
+ * ever trusts a client-supplied role or tenant id, only what `apps/api`
+ * returns for the cookie it was actually given.
+ *
+ * Returns `null` for "no session" (no cookie, expired, revoked, or any
+ * network/parse failure) — every caller treats that identically to
+ * unauthenticated, never distinguishing why server-side (api-contracts.md's
+ * `unauthenticated` stable code carries the distinction, not this layer).
+ */
+export async function resolveSession(cookieHeader: string | null): Promise<SessionInfo | null> {
+  if (!cookieHeader) return null;
+  try {
+    const response = await fetch(`${apiBaseUrl()}/api/v1/auth/session`, {
+      headers: { cookie: cookieHeader },
+      cache: 'no-store',
+    });
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    return isSessionInfo(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Convenience for Server Components/Route Handlers: reads the incoming request's own cookies. */
+export async function getSession(): Promise<SessionInfo | null> {
+  const { cookies } = await import('next/headers');
+  const jar = await cookies();
+  const header = jar
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+  return resolveSession(header || null);
+}
+
+/** `MFA_MANDATORY_ROLES` (`packages/security/src/roles.ts`), duplicated for the same reason as `Role` above. */
+export function isMfaMandatory(role: Role): boolean {
+  return role === 'SUPER_ADMIN' || role === 'ADMIN';
+}
+
+export function surfaceForRole(role: Role): 'portal' | 'studio' | 'control' {
+  if (role === 'portal_user' || role === 'identity_owner') return 'portal';
+  if (role === 'SUPER_ADMIN' || role === 'ADMIN') return 'control';
+  return 'studio';
+}

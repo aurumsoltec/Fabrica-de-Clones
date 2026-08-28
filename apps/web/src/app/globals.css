@@ -1,0 +1,13 @@
+/**
+ * Global stylesheet (P15.01 AC-1) — loaded once, at the application root.
+ *
+ * Order matters: Tailwind's base layer resets first, then VYRA's generated
+ * custom-property tokens, then the hand-authored component stylesheet that
+ * resolves every `vyra-*` class through those properties.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import '@vyra/ui/styles/tokens.css';
+@import '@vyra/ui/styles/components.css';
