@@ -15,6 +15,18 @@ export const performanceQuerySchema = z.object({
 export type PerformanceQuery = z.infer<typeof performanceQuerySchema>;
 
 /**
+ * `GET /studio/performance?tenantId=&...` — ADR-0036 (P15.16). Same shape
+ * and same `PerformanceService.list` (snapshot-only, FF-16: zero provider
+ * call) as the Portal route above; the only addition is the explicit
+ * `tenantId` a Studio operator names, matching `api-contracts.md` §4's
+ * convention for every other cross-tenant Studio route.
+ */
+export const studioPerformanceQuerySchema = performanceQuerySchema.extend({
+  tenantId: z.string().uuid(),
+});
+export type StudioPerformanceQuery = z.infer<typeof studioPerformanceQuerySchema>;
+
+/**
  * FR-PF02/FR-PF03, I-PF1 (`performance.md` §1, §2) — every normalized field
  * is nullable and no default coerces absence to zero. `rawPayload` is
  * omitted from the read response deliberately: it is a re-normalization

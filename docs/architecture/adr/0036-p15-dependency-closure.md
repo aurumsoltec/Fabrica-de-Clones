@@ -105,6 +105,47 @@ unchanged). To make "contribution" computable without inventing a figure:
   LLM/Meta/TikTok: a vendor-typed table would leak vendor shape into the
   domain (the same reasoning `packages/providers`' ports already apply).
 
+### P15.15 — "acting on behalf of" verification (no code change required)
+
+Audited every Studio/Control route that accepts a `tenantId` from the
+request body/query rather than deriving it from the session, to confirm
+none of them treats a client-supplied `tenantId` as *authority*:
+
+- **Portal routes never accept a client-supplied `tenantId` at all.**
+  `content.controller.ts`, `portal-governance.controller.ts` and every
+  other Portal-facing controller resolve the tenant exclusively from
+  `CurrentActor().tenantId`, which `current-actor.decorator.ts` reads
+  from `ResolvedSession.session.tenantId` — populated server-side by
+  `SessionService.resolveAndTouch` from the session token, never from
+  request input.
+- **Studio/Control routes accept an explicit `tenantId`** (`studio-ops.
+  controller.ts`, `workflow.controller.ts`, `knowledge.controller.ts`,
+  `control-commercial.controller.ts`) because these are internal-staff
+  surfaces: the caller's own session has `tenantId: null` (an internal
+  actor is not scoped to one tenant), and `tenantId` in the request names
+  *which* tenant's already-RLS-isolated data the request touches — the
+  same role a `contentItemId` path param plays, not a credential.
+  **Authority** for the action is the RBAC role gate (`@Guard(
+  authenticatedRoute([...]))`, `SessionGuard` fails closed with no
+  metadata) that already ran before the handler body executes; the
+  request can never widen access beyond the one `tenantId` named, and
+  never escapes `withTenant`'s per-tenant RLS scope to `'platform'`.
+- **Every mutation is audited under the real actor**, never the target
+  tenant: `toTransitionActor()` records `actor.userId`/`actor.type`/
+  `actor.roles`/`actor.tenantId` from the authenticated session, and
+  this — not the request's `tenantId` — is what every `WorkflowEngine`
+  transition persists as the transition's actor.
+- **The UI's minimal "acting on behalf of" context already exists**:
+  `apps/web/src/app/studio/clients/[id]/page.tsx` is the canonical
+  per-tenant Studio context an operator navigates through, and every
+  Studio form that names a target tenant (`retry-ingestion-form.tsx`,
+  `qa-form.tsx`) does so explicitly, not from an inferred/ambient value.
+
+No route was found where a client-supplied `tenantId` is used to grant a
+role, bypass `@Guard`, or make an internal actor's own request appear to
+originate from a different session. P15.15 is satisfied by the existing
+architecture; this section records the audit rather than a code change.
+
 ## Consequences
 
 - `api-contracts.md` gains the additive v1 routes enumerated above,

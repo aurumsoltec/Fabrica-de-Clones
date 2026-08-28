@@ -420,6 +420,12 @@ async function callAs(role: RoleToken, routeKey: string) {
         .query({ from: '2026-01-01T00:00:00Z', to: '2026-12-31T00:00:00Z' })
         .set(cookie);
 
+    case 'GET /api/v1/studio/calendar':
+      return request(t.server)
+        .get('/api/v1/studio/calendar')
+        .query({ tenantId: randomUUID(), from: '2026-01-01T00:00:00Z', to: '2026-12-31T00:00:00Z' })
+        .set(cookie);
+
     case 'POST /api/v1/content-items/:id/schedule':
       return request(t.server)
         .post(`/api/v1/content-items/${randomUUID()}/schedule`)
@@ -442,6 +448,9 @@ async function callAs(role: RoleToken, routeKey: string) {
     // ── P14 — performance read path ──────────────────────────────────────────
     case 'GET /api/v1/performance':
       return request(t.server).get('/api/v1/performance').set(cookie);
+
+    case 'GET /api/v1/studio/performance':
+      return request(t.server).get('/api/v1/studio/performance').query({ tenantId: randomUUID() }).set(cookie);
 
     // ── P15 gap closure — commercial (plans, subscription, usage, provider cost) ──
     case 'GET /api/v1/usage/current-cycle':
@@ -641,6 +650,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
 
   // ── P13 — calendar, scheduling, social connections ──────────────────────
   'GET /api/v1/calendar': onlyFor(['portal_user']),
+  'GET /api/v1/studio/calendar': onlyFor(['OPERATIONS_MANAGER']),
   'POST /api/v1/content-items/:id/schedule': onlyFor(['portal_user', 'PUBLISHER']),
   'DELETE /api/v1/scheduled-publications/:id': onlyFor(['portal_user', 'PUBLISHER']),
   'GET /api/v1/social-connections': onlyFor(['portal_user']),
@@ -649,6 +659,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
 
   // ── P14 — performance read path ──────────────────────────────────────────
   'GET /api/v1/performance': onlyFor(['portal_user']),
+  'GET /api/v1/studio/performance': onlyFor(['OPERATIONS_MANAGER']),
 
   // ── P15 gap closure — commercial (api-contracts.md §3.5, §5) ────────────
   'GET /api/v1/usage/current-cycle': onlyFor(['portal_user']),

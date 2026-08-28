@@ -268,9 +268,11 @@ export {
   calendarEntrySchema,
   calendarQuerySchema,
   calendarResponseSchema,
+  studioCalendarQuerySchema,
   type CalendarEntry,
   type CalendarQuery,
   type CalendarResponse,
+  type StudioCalendarQuery,
 } from './content/calendar';
 
 // Social publishing — social-publishing.md, api-contracts.md §3.7 (P13)
@@ -296,9 +298,11 @@ export {
   performanceEntrySchema,
   performanceQuerySchema,
   performanceResponseSchema,
+  studioPerformanceQuerySchema,
   type PerformanceEntry,
   type PerformanceQuery,
   type PerformanceResponse,
+  type StudioPerformanceQuery,
 } from './content/performance';
 
 // Domain events — architecture.md §6

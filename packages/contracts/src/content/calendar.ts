@@ -15,6 +15,19 @@ export const calendarQuerySchema = z.object({
 });
 export type CalendarQuery = z.infer<typeof calendarQuerySchema>;
 
+/**
+ * `GET /studio/calendar?tenantId=&from=&to=` — ADR-0036 (P15.16). Same shape
+ * and same `CalendarService.listInRange` as the Portal route above; the only
+ * difference is the explicit `tenantId` a Studio operator names (`api-
+ * contracts.md` §4's convention for every other cross-tenant Studio route),
+ * never one inferred from the operator's own session (an internal actor has
+ * none).
+ */
+export const studioCalendarQuerySchema = calendarQuerySchema.extend({
+  tenantId: z.string().uuid(),
+});
+export type StudioCalendarQuery = z.infer<typeof studioCalendarQuerySchema>;
+
 export const calendarEntrySchema = z.object({
   id: z.string().uuid(),
   contentItemId: z.string().uuid(),
