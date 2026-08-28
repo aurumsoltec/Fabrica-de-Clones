@@ -147,3 +147,25 @@ export async function requestSignedMediaUrl(itemId: string): Promise<{ url: stri
   });
   return result.body;
 }
+
+/**
+ * `POST /consents/{id}/revoke` — P15.11 AC-5. Identity-owner-only, checked
+ * server-side (`PortalGovernanceController.revokeOwn`'s own comment: not a
+ * role list, `assertIsIdentityOwner`); any `portal_user` may submit, a
+ * non-owner's attempt is denied by the real API, never hidden here (C-14).
+ * ADR-0024 — irreversible.
+ */
+export async function revokeOwnConsentAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const consentId = String(formData.get('consentId') ?? '');
+  const reason = String(formData.get('reason') ?? '');
+  try {
+    await apiCall('POST', `/consents/${consentId}/revoke`, {
+      body: { reason },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}

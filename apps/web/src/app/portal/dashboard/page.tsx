@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, Banner, translate } from '@vyra/ui';
+import { Card, StatusChip, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 
@@ -8,19 +8,15 @@ export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'ide
 
 
 /**
- * Portal dashboard (P15.04) — real data binding, not a placeholder.
- *
- * Two of FR-P01's three named elements (pipeline state, recent performance
- * via the Twin/pipeline reads here) are real `apps/api` calls:
- * `GET /digital-twin/status` and `GET /content-items`. Renders `state`/
- * `status` only through the P18 status vocabulary — never
- * `currentRenderJobId`/`mediaAssetId`/`engine`, which are provider/job-shaped
- * values the Product Experience forbids in Portal.
- *
- * AC-1's third element, consumption (`GET /usage/current-cycle`), is not
- * bound: the route is contracted (api-contracts.md §3.5) but no controller
- * implements it anywhere in `apps/api` on this branch. Disclosed below
- * rather than silently dropped.
+ * Portal dashboard (P15.04) — real data binding, all three FR-P01 elements.
+ * `GET /content-items` (pipeline state), `GET /digital-twin/status` (recent
+ * status), and `GET /usage/current-cycle` (consumption, AC-2 — the ledger
+ * fold, never a mutable counter). AC-3/AC-4 — no provider call, no client-
+ * supplied `tenantId`: every read here derives tenancy server-side from the
+ * session, same as every other Portal route. Renders `state`/`status` only
+ * through the P18 status vocabulary — never `currentRenderJobId`/
+ * `mediaAssetId`/`engine`, which are provider/job-shaped values the Product
+ * Experience forbids in Portal.
  */
 
 interface ContentItemView {
@@ -36,6 +32,12 @@ interface TwinStatus {
   voice: { status: string } | null;
 }
 
+interface UsageCycleResponse {
+  cycleId: string | null;
+  entitlementSeconds: number | null;
+  remainingSeconds: number | null;
+}
+
 async function cookieHeader(): Promise<string> {
   const jar = await cookies();
   return jar
@@ -49,17 +51,20 @@ export default async function PortalDashboardPage() {
 
   let items: ContentItemView[] = [];
   let twin: TwinStatus['twin'] = null;
+  let cycle: UsageCycleResponse | null = null;
   let loadError: string | null = null;
 
   try {
-    const [itemsResult, twinResult] = await Promise.all([
+    const [itemsResult, twinResult, cycleResult] = await Promise.all([
       apiCall<{ data: ContentItemView[]; nextCursor: string | null }>('GET', '/content-items?limit=10', {
         cookieHeader: cookieHdr,
       }),
       apiCall<TwinStatus>('GET', '/digital-twin/status', { cookieHeader: cookieHdr }),
+      apiCall<UsageCycleResponse>('GET', '/usage/current-cycle', { cookieHeader: cookieHdr }),
     ]);
     items = itemsResult.body.data;
     twin = twinResult.body.twin;
+    cycle = cycleResult.body;
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
@@ -76,7 +81,18 @@ export default async function PortalDashboardPage() {
 
   return (
     <div className="vyra-portal-dashboard">
-      <Banner scope="region" tone="neutral" message={translate('dashboard.consumptionUnavailable')} />
+      <Card variant="metric" title={translate('dashboard.consumptionTitle')}>
+        {cycle?.cycleId ? (
+          <p className="vyra-type-body-md">
+            {translate('dashboard.consumptionValue', undefined, {
+              remaining: cycle.remainingSeconds ?? 0,
+              entitlement: cycle.entitlementSeconds ?? 0,
+            })}
+          </p>
+        ) : (
+          <p className="vyra-type-body-md">{translate('plan.noActiveCycle')}</p>
+        )}
+      </Card>
 
       <Card variant="metric" title={translate('dashboard.twinTitle')}>
         <StatusChip vocabulary="twin" state={twin?.status ?? 'absent'} />
