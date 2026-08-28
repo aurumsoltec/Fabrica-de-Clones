@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { API_BASE_PATH, revokeConsentRequestSchema, type RevokeConsentRequest } from '@vyra/contracts';
+import { API_BASE_PATH, consentStatusSchema, revokeConsentRequestSchema, type RevokeConsentRequest } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
 import { ContractBody } from '../../../common/pipes/contract';
@@ -10,6 +10,7 @@ import { DigitalTwinService } from '../../digital-twin/application/digital-twin.
 import { VoiceCloneService } from '../../voice-identity/application/voice-clone.service';
 import { ConsentService } from '../application/consent.service';
 import { RevocationService } from '../application/revocation.service';
+import { ConsentNotFoundError } from '../domain/errors';
 import { mapGovernanceError } from './error-mapping';
 
 /**
@@ -32,6 +33,42 @@ export class PortalGovernanceController {
     @Inject(DigitalTwinService) private readonly digitalTwin: DigitalTwinService,
     @Inject(VoiceCloneService) private readonly voiceClone: VoiceCloneService,
   ) {}
+
+  /**
+   * ADR-0036 — `GET /consents/{id}` (P15.11 dependency closure). Not a new
+   * resource: `ConsentService.getStatus` already existed (P5.01 AC-3), built
+   * for exactly this read and never wired to a route. `evidenceRef` is
+   * deliberately absent from `consentStatusSchema` (already true before
+   * this session) — never exposed beyond what P5.01 itself authorized.
+   */
+  @Get('consents/:id')
+  @Guard(
+    authenticatedRoute(undefined, {
+      note: 'ADR-0036 — identity-owner-only, checked in the service, same as revokeOwn below.',
+    }),
+  )
+  async getOwn(@CurrentActor() actor: CurrentActorType, @Param('id') consentId: string) {
+    if (!actor.tenantId) throw AppError.forbidden();
+    try {
+      await this.consents.assertIsIdentityOwner(actor.tenantId, actor.userId);
+      const status = await this.consents.getStatus(actor.tenantId, consentId);
+      if (!status) throw new ConsentNotFoundError();
+      return consentStatusSchema.parse({
+        id: status.consent.id,
+        identityOwnerId: status.consent.identityOwnerId,
+        consentVersion: status.consent.consentVersion,
+        scope: status.consent.scope,
+        prohibitedUses: status.consent.prohibitedUses,
+        validFrom: status.consent.validFrom.toISOString(),
+        validUntil: status.consent.validUntil?.toISOString() ?? null,
+        active: status.active,
+        revokedAt: status.consent.revokedAt?.toISOString() ?? null,
+        propagationState: status.consent.propagationState,
+      });
+    } catch (error) {
+      mapGovernanceError(error);
+    }
+  }
 
   @Post('consents/:id/revoke')
   @HttpCode(200)

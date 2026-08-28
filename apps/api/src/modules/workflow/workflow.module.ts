@@ -1,6 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import type { VyraDatabase } from '@vyra/database';
-import type { StorageProvider } from '@vyra/providers';
+import type { StorageProvider, VideoProvider } from '@vyra/providers';
 import { DATABASE } from '../../common/database/database.tokens';
 import { WorkflowCatalog, type WorkflowCatalogOptions } from './application/catalog';
 import { WorkflowEngine } from './application/engine';
@@ -8,7 +8,7 @@ import { WorkflowGuards } from './application/guards';
 import { WORKFLOW_CATALOG_OPTIONS, WORKFLOW_UNIT_OF_WORK } from './domain/ports';
 import { SIGNED_URL_TTL_SECONDS, STORAGE_PROVIDER, WorkflowController } from './infrastructure/workflow.controller';
 import { PgWorkflowUnitOfWork } from './infrastructure/workflow-unit-of-work';
-import { StudioOpsController } from './infrastructure/studio-ops.controller';
+import { SQS_CLIENT, VIDEO_PROVIDER, StudioOpsController, type SqsClient } from './infrastructure/studio-ops.controller';
 
 export interface WorkflowModuleOptions {
   database: VyraDatabase;
@@ -27,6 +27,10 @@ export interface WorkflowModuleOptions {
    */
   governanceModule: DynamicModule;
   catalog: WorkflowCatalogOptions;
+  /** ADR-0036 — `GET /studio/queues`'s in-flight/DLQ-depth metrics; `queue.createSqsClient()`'s own env-driven resolution decides real SQS vs. LocalStack. */
+  sqsClient: SqsClient;
+  /** ADR-0036 — `POST /studio/generation-attempts/{id}/reconcile`'s poll-only reconciler (GATE-HG02: mock only). */
+  videoProvider: VideoProvider;
 }
 
 /**
@@ -49,6 +53,8 @@ export class WorkflowModule {
         { provide: WORKFLOW_CATALOG_OPTIONS, useValue: options.catalog },
         { provide: STORAGE_PROVIDER, useValue: options.storageProvider },
         { provide: SIGNED_URL_TTL_SECONDS, useValue: options.signedUrlTtlSeconds },
+        { provide: SQS_CLIENT, useValue: options.sqsClient },
+        { provide: VIDEO_PROVIDER, useValue: options.videoProvider },
         WorkflowGuards,
         WorkflowCatalog,
         WorkflowEngine,

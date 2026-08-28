@@ -1,24 +1,32 @@
-import type { TenantTransaction, VyraDatabase } from '@vyra/database';
-import { runReconciliationOnce, type ReconciliationItem, type ReconciliationSource } from '@vyra/database';
+import type { TenantTransaction } from './tenant-context';
+import type { VyraDatabase } from './pool';
+import { runReconciliationOnce, type ReconciliationItem, type ReconciliationSource } from './reconciliation';
 import type { VideoProvider } from '@vyra/providers';
 
 /**
  * The render reconciler — `provider-architecture.md` §7 (P11.05, P11.06).
  *
+ * ADR-0036 — moved here from `apps/worker-media/src/media/render-
+ * reconciler.ts` so both `apps/worker-media` and `apps/api`'s `POST /studio/
+ * generation-attempts/{id}/reconcile` (P15.13 dependency closure) call
+ * exactly the same authority, never two independent implementations of the
+ * same recovery logic. This is the one place `architecture.md` §2.2's
+ * package table now names `packages/database`'s dependency on `packages/
+ * providers` for — declared explicitly in this ADR rather than silently
+ * added, and confined to this one file (every other `packages/database`
+ * module still depends on `contracts` only).
+ *
  * "Attempts in a non-terminal state past their timeout are re-polled, never
- * resubmitted." Implements P7.07's generic `ReconciliationSource` against
- * `generation_attempt` — a client-owned, RLS-enforced table, so this source
- * is invoked once per tenant (`reconcileAllTenants` below), never with
- * `scope: 'platform'` (that scope does not extend to client-owned tables —
- * `database-schema.md` §2.1).
+ * resubmitted." Implements `packages/database`'s generic
+ * `ReconciliationSource` against `generation_attempt` — a client-owned,
+ * RLS-enforced table, so this source is invoked once per tenant
+ * (`reconcileAllTenants` below), never with `scope: 'platform'` (that scope
+ * does not extend to client-owned tables — `database-schema.md` §2.1).
  *
  * `reconcileOne` never calls `VideoProvider.submit` (G-5, FF-32) — it polls
  * `VideoProvider.poll` only. A resolved outcome (provider terminal, success
- * or failure) is recorded here as "ready for the engine to consume"; driving
- * T11/T11a/T12 themselves is the same cross-process seam P10's T02-T04
- * intake already documents (`t01-t07.ts`) — `apps/worker-media` has no path
- * to `apps/api`'s `WorkflowEngine` (architecture.md §2.2's fixed package
- * set), so a caller with engine access performs the transition once this
+ * or failure) is recorded here as "ready for the engine to consume"; the
+ * caller (a `WorkflowEngine`-holding process) drives T11/T11a/T12 once this
  * pass reports the outcome.
  */
 
@@ -104,4 +112,38 @@ export async function findStuckIngestingItems(
     stateEnteredAt: row.state_entered_at,
     ageMs: now - row.state_entered_at.getTime(),
   }));
+}
+
+/**
+ * Poll one `generation_attempt` directly, outside a full reconciliation
+ * pass — `POST /studio/generation-attempts/{id}/reconcile` (P15.13
+ * dependency closure): an operator forcing a single re-check, not the
+ * batch job `reconcileAllTenants` runs on a schedule.
+ */
+export async function reconcileOneAttempt(
+  tx: TenantTransaction,
+  provider: VideoProvider,
+  attemptId: string,
+): Promise<
+  | { outcome: 'not_found' }
+  | { outcome: 'not_pending'; status: string; contentItemId: string }
+  | { outcome: 'still_pending'; contentItemId: string }
+  | { outcome: 'failed'; failureClass: string | null; contentItemId: string }
+  | { outcome: 'succeeded'; contentItemId: string }
+> {
+  const result = await tx.client.query<{ status: string; provider_job_id: string | null; content_item_id: string }>(
+    `SELECT status, provider_job_id, content_item_id FROM generation_attempt WHERE tenant_id = $1 AND id = $2 AND kind = 'video'`,
+    [tx.tenantId, attemptId],
+  );
+  const row = result.rows[0];
+  if (!row) return { outcome: 'not_found' };
+  const contentItemId = row.content_item_id;
+  if (row.status !== 'submitted' || !row.provider_job_id) {
+    return { outcome: 'not_pending', status: row.status, contentItemId };
+  }
+
+  const state = await provider.poll({ vendor: 'mock', externalId: row.provider_job_id });
+  if (state.status === 'succeeded') return { outcome: 'succeeded', contentItemId };
+  if (state.status === 'failed') return { outcome: 'failed', failureClass: state.failureClass ?? null, contentItemId };
+  return { outcome: 'still_pending', contentItemId };
 }

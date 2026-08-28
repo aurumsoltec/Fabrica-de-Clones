@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { readdirSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, runMigrations, withTenant, type TenantTransaction, type VyraDatabase } from '@vyra/database';
+import {
+  createDatabase,
+  reconcileAllTenants,
+  runMigrations,
+  withTenant,
+  RenderReconciliationSource,
+  type TenantTransaction,
+  type VyraDatabase,
+} from '@vyra/database';
 import { MOCK_PORTS, ProviderError, type VideoProvider } from '@vyra/providers';
 import type { ProviderJobState } from '@vyra/contracts';
 import { teeForChecksum } from '../src/media/checksum-stream';
@@ -13,7 +21,6 @@ import { ingestAudioToS3, markVoiceAttemptIngested } from '../src/media/audio-in
 import { assertEngineCapability, CapabilityUnsupportedError } from '../src/media/capability';
 import { buildRenderRequest, submitRenderIfCapable, alreadySubmittedJobId } from '../src/media/video-render';
 import { findRenderingAttempt, pollRenderStatus } from '../src/media/render-polling';
-import { RenderReconciliationSource, reconcileAllTenants } from '../src/media/render-reconciler';
 import { ingestVideoToS3, recordIngestionAttempt } from '../src/media/video-ingestion';
 import {
   startEphemeralPostgres,

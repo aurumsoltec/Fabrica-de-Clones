@@ -5,6 +5,7 @@ import {
   contentRequestSchema,
   cursorPaginationQuerySchema,
   listContentItemsQuerySchema,
+  scriptDetailSchema,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
 import { ContractQuery } from '../../../common/pipes/contract';
@@ -80,6 +81,45 @@ export class ContentController {
     try {
       const record = await this.content.getItem(actor.tenantId!, id);
       return contentItemSchema.parse(toItemView(record));
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  /**
+   * ADR-0036 — `GET /content-items/{id}/script` (P15.06 dependency
+   * closure): the current script's full text, provenance and revision
+   * history. Not a new resource — `script`/`context_snapshot` have existed
+   * since P8/P10; this is the read route P15.06's own screen needs and
+   * `api-contracts.md` never contracted.
+   */
+  @Get('content-items/:id/script')
+  @Guard(authenticatedRoute(['portal_user'], { note: 'ADR-0036 — script text + provenance.' }))
+  async getScript(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
+    try {
+      const [script, revisions] = await Promise.all([
+        this.content.getCurrentScript(actor.tenantId!, id),
+        this.content.listScriptVersions(actor.tenantId!, id),
+      ]);
+      return scriptDetailSchema.parse({
+        id: script.id,
+        contentItemId: script.contentItemId,
+        versionNumber: script.versionNumber,
+        body: script.body,
+        wordCount: script.wordCount,
+        estimatedDurationSeconds: script.estimatedDurationSeconds,
+        status: script.status,
+        createdAt: script.createdAt.toISOString(),
+        provenance: script.provenance,
+        revisions: revisions.map((r) => ({
+          id: r.id,
+          versionNumber: r.versionNumber,
+          status: r.status,
+          wordCount: r.wordCount,
+          estimatedDurationSeconds: r.estimatedDurationSeconds,
+          createdAt: r.createdAt.toISOString(),
+        })),
+      });
     } catch (error) {
       mapContentError(error);
     }

@@ -62,6 +62,32 @@ export interface ScriptSummary {
   createdAt: Date;
 }
 
+/**
+ * ADR-0036 — the full read shape `GET /content-items/{id}/script` (P15.06)
+ * needs: the text itself plus its provenance, over the same `script` +
+ * `context_snapshot` rows `T04`/`T06`/`T07` already write. `provenance` is
+ * `null` only for a script generated before `context_snapshot` linkage
+ * existed (pre-P10) — never omitted silently.
+ */
+export interface ScriptProvenance {
+  contextSnapshotId: string;
+  retrievalTraceId: string | null;
+  promptVersionId: string | null;
+  resolvedModelRef: string | null;
+}
+
+export interface ScriptDetail {
+  id: string;
+  contentItemId: string;
+  versionNumber: number;
+  body: string;
+  wordCount: number;
+  estimatedDurationSeconds: number;
+  status: 'current' | 'superseded' | 'rejected';
+  createdAt: Date;
+  provenance: ScriptProvenance | null;
+}
+
 export interface GenerationAttemptSummary {
   id: string;
   contentItemId: string;
@@ -80,6 +106,8 @@ export interface ContentItemReadRepository {
   ): Promise<Page<ContentItemRecord>>;
   listScriptVersions(tenantId: string, contentItemId: string): Promise<ScriptSummary[]>;
   listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]>;
+  /** The item's `currentScriptId` row, full text + provenance — `null` when the item has no script yet. */
+  findCurrentScript(tenantId: string, contentItemId: string): Promise<ScriptDetail | null>;
 }
 
 export interface ContentRepositories {

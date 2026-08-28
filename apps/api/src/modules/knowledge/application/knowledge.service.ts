@@ -1,11 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   deleteSource,
+  findChunksByIds,
+  findRetrievalTraceById,
   findSourceById,
   listSourcesByTenant,
   registerAndEnqueueSource,
   withTenant,
+  type ChunkRecord,
   type KnowledgeSourceRecord,
+  type RetrievalTraceRecord,
   type VyraDatabase,
 } from '@vyra/database';
 import type { KnowledgeSourceStatus, RegisterKnowledgeSourceRequest } from '@vyra/contracts';
@@ -63,6 +67,21 @@ export class KnowledgeService {
       const existing = await findSourceById(tx, id);
       if (!existing) throw AppError.notFound();
       await deleteSource(tx, id);
+    });
+  }
+
+  /**
+   * ADR-0036 — `GET /studio/retrieval-traces/{id}` (P15.12 dependency
+   * closure). Resolves `chunkIds`/`scores` back to chunk text; a chunk
+   * missing from the join (its source was later deleted) renders `text:
+   * null`, never fabricated or silently dropped from the response.
+   */
+  async getRetrievalTrace(tenantId: string, id: string): Promise<{ trace: RetrievalTraceRecord; chunks: ChunkRecord[] }> {
+    return withTenant(this.database, { tenantId }, async (tx) => {
+      const trace = await findRetrievalTraceById(tx, id);
+      if (!trace) throw AppError.notFound();
+      const chunks = await findChunksByIds(tx, trace.chunkIds);
+      return { trace, chunks };
     });
   }
 }

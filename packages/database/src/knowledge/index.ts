@@ -23,8 +23,10 @@ export {
 export {
   EmbeddingDimensionMismatchError,
   countChunksForSource,
+  findChunksByIds,
   insertChunks,
   reassignChunks,
+  type ChunkRecord,
   type ChunkToInsert,
 } from './knowledge-chunk';
 

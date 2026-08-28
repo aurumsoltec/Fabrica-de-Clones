@@ -1,22 +1,49 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   CONTENT_ITEM_STATES,
   contentItemSchema,
   studioListContentItemsQuerySchema,
+  studioQaQueueResponseSchema,
   studioQueuesResponseSchema,
+  studioReconcileGenerationAttemptRequestSchema,
+  studioReconcileResponseSchema,
   studioTenantViewSchema,
   type ContentItemState,
   type ContentItemView,
   type StudioListContentItemsQuery,
+  type StudioQaQueueResponse,
   type StudioQueuesResponse,
+  type StudioReconcileGenerationAttemptRequest,
+  type StudioReconcileResponse,
   type StudioTenantView,
 } from '@vyra/contracts';
+import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
-import { withClient, withTenant, type VyraDatabase } from '@vyra/database';
-import { ContractQuery } from '../../../common/pipes/contract';
+import { queue, reconcileOneAttempt, withClient, withTenant, type VyraDatabase } from '@vyra/database';
+import type { VideoProvider } from '@vyra/providers';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { DATABASE } from '../../../common/database/database.tokens';
+import { AppError } from '../../../common/errors/app-error';
+import { WorkflowEngine } from '../application/engine';
+import { WorkflowCatalog } from '../application/catalog';
+import type { T12Input } from '../application/t08-t12';
+import { SYSTEM_ACTOR } from '../domain/actor';
+import { mapWorkflowError } from './error-mapping';
+
+/**
+ * ADR-0036 — SQS client for `GET /studio/queues`'s in-flight/DLQ-depth
+ * metrics. Typed off `queue.createSqsClient`'s own return type rather than
+ * importing `@aws-sdk/client-sqs` directly — that package is `packages/
+ * database`'s own dependency (it owns the sanctioned SQS client
+ * construction, ADR-0009), not `apps/api`'s.
+ */
+export const SQS_CLIENT = Symbol('SQS_CLIENT');
+export type SqsClient = ReturnType<typeof queue.createSqsClient>;
+
+/** ADR-0036 — `POST /studio/generation-attempts/{id}/reconcile`'s poll-only video provider (GATE-HG02: mock only). */
+export const VIDEO_PROVIDER = Symbol('VIDEO_PROVIDER');
 
 interface TenantRow {
   id: string;
@@ -63,7 +90,13 @@ function toItemView(r: ContentItemRow): ContentItemView {
  */
 @Controller(`${API_BASE_PATH}/studio`)
 export class StudioOpsController {
-  constructor(@Inject(DATABASE) private readonly database: VyraDatabase) {}
+  constructor(
+    @Inject(DATABASE) private readonly database: VyraDatabase,
+    @Inject(SQS_CLIENT) private readonly sqs: SqsClient,
+    @Inject(VIDEO_PROVIDER) private readonly videoProvider: VideoProvider,
+    @Inject(WorkflowEngine) private readonly engine: WorkflowEngine,
+    @Inject(WorkflowCatalog) private readonly catalog: WorkflowCatalog,
+  ) {}
 
   @Get('tenants')
   @Guard(authenticatedRoute(['ADMIN', 'OPERATIONS_MANAGER']))
@@ -147,12 +180,101 @@ export class StudioOpsController {
       });
     }
 
+    const sqsQueues = await queue.getAllQueueDepthMetrics(this.sqs, queue.QUEUE_NAMES);
+
     return studioQueuesResponseSchema.parse({
       data: CONTENT_ITEM_STATES.map((state) => ({
         state,
         depth: depth.get(state) ?? 0,
         oldestEnteredAt: oldest.get(state)?.toISOString() ?? null,
       })),
+      sqsQueues,
     });
+  }
+
+  /**
+   * `GET /studio/qa-queue` — ADR-0036 (P15.14 dependency closure, FR-S06).
+   * Not a new entity: a projection of `content_item` rows in the `QA`
+   * state, the same "fold one already-authorized per-tenant query" pattern
+   * `queues()` above uses for the same RLS reason (`content_item.tenant_id`
+   * is `NOT NULL`, no `platform`-scope shortcut). `QA_REVIEWER`, matching
+   * `POST /studio/content-items/{id}/qa`'s own role.
+   */
+  @Get('qa-queue')
+  @Guard(authenticatedRoute(['QA_REVIEWER'], { note: 'ADR-0036, FR-S06 — QA-eligible content items.' }))
+  async qaQueue(): Promise<StudioQaQueueResponse> {
+    const tenantIds = await withClient(this.database, async (client) => {
+      const result = await client.query<{ id: string }>('SELECT id FROM tenant');
+      return result.rows.map((r) => r.id);
+    });
+
+    const items: Array<{ id: string; tenantId: string; campaignId: string | null; stateEnteredAt: string }> = [];
+    for (const tenantId of tenantIds) {
+      await withTenant(this.database, { tenantId }, async (tx) => {
+        const result = await tx.client.query<{ id: string; campaign_id: string | null; state_entered_at: Date }>(
+          `SELECT id, campaign_id, state_entered_at FROM content_item WHERE state = 'QA'`,
+        );
+        for (const row of result.rows) {
+          items.push({
+            id: row.id,
+            tenantId,
+            campaignId: row.campaign_id,
+            stateEnteredAt: row.state_entered_at.toISOString(),
+          });
+        }
+      });
+    }
+    items.sort((a, b) => a.stateEnteredAt.localeCompare(b.stateEnteredAt));
+
+    return studioQaQueueResponseSchema.parse({ data: items });
+  }
+
+  /**
+   * `POST /studio/generation-attempts/{id}/reconcile` — ADR-0036 (P15.13
+   * dependency closure). Calls `reconcileOneAttempt` (`packages/database/
+   * src/render-reconciliation.ts`) — the exact same authority `apps/worker-
+   * media`'s own scheduled reconciliation pass uses, never a second
+   * implementation. A resolved `failed` outcome drives T12 as `SYSTEM_ACTOR`
+   * (T12's own `actor` predicate requires `kind === 'system'` — the operator
+   * is asking the system to re-check and act on what the provider reports,
+   * not personally asserting the outcome). A resolved `succeeded` outcome is
+   * reported, never used to drive T11 — see the contract schema's own doc
+   * comment for why.
+   */
+  @Post('generation-attempts/:id/reconcile')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0036 — poll-only, G-5/FF-32 (never submit).' }))
+  async reconcile(
+    @Param('id') attemptId: string,
+    @ContractBody(studioReconcileGenerationAttemptRequestSchema) body: StudioReconcileGenerationAttemptRequest,
+  ): Promise<StudioReconcileResponse> {
+    const result = await withTenant(this.database, { tenantId: body.tenantId }, (tx) =>
+      reconcileOneAttempt(tx, this.videoProvider, attemptId),
+    );
+
+    if (result.outcome === 'not_found') throw AppError.notFound();
+    if (result.outcome === 'not_pending') {
+      return studioReconcileResponseSchema.parse({ outcome: 'not_pending', attemptStatus: result.status });
+    }
+    if (result.outcome === 'still_pending') {
+      return studioReconcileResponseSchema.parse({ outcome: 'still_pending', attemptStatus: null });
+    }
+    if (result.outcome === 'succeeded') {
+      return studioReconcileResponseSchema.parse({ outcome: 'succeeded_detected', attemptStatus: null });
+    }
+
+    // 'failed' — drive T12, the same class-5-tested transition every other failure path already uses.
+    try {
+      await this.engine.trigger<T12Input>(this.catalog.get('T12'), {
+        tenantId: body.tenantId,
+        actor: SYSTEM_ACTOR,
+        contentItemId: result.contentItemId,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input: { attemptId, failureClass: result.failureClass ?? 'ProviderError' },
+      });
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+    return studioReconcileResponseSchema.parse({ outcome: 'failed_and_transitioned', attemptStatus: null });
   }
 }

@@ -5,7 +5,7 @@ import { Client } from 'pg';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { loadConfig, type ApiConfig } from '@vyra/config';
-import { createDatabase, runMigrations, type VyraDatabase } from '@vyra/database';
+import { createDatabase, queue, runMigrations, type VyraDatabase } from '@vyra/database';
 import { MOCK_PORTS, type AvatarProvider, type StorageProvider, type VoiceProvider } from '@vyra/providers';
 import {
   currentTotpCode,
@@ -84,6 +84,16 @@ export interface TestAppOptions {
     ingestionRetryBudget: number;
     retentionDays: number;
   }>;
+  /**
+   * ADR-0036 — override the SQS endpoint for `GET /studio/queues`'s
+   * in-flight/DLQ-depth metrics (e.g. a real LocalStack endpoint from
+   * `startEphemeralLocalstack()` for the one suite that asserts the real
+   * metrics path). Defaults to a guaranteed-refused local address
+   * (`127.0.0.1:1`, nothing ever listens on port 1) so every other suite's
+   * boot stays fast and never attempts to reach real AWS — `resolveQueueUrl`
+   * catches the immediate connection failure and reports `available: false`.
+   */
+  sqsEndpoint?: string;
 }
 
 let pgHarness: EphemeralPostgres | null = null;
@@ -186,6 +196,8 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         },
         storageProvider: options.storageProvider ?? MOCK_PORTS.storage(),
         signedUrlTtlSeconds: 15 * 60,
+        sqsClient: queue.createSqsClient({ endpoint: options.sqsEndpoint ?? 'http://127.0.0.1:1' }),
+        videoProvider: MOCK_PORTS.video(),
       },
     }),
     { logger: false },

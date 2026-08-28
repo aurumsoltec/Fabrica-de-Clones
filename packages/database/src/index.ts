@@ -203,6 +203,17 @@ export {
 } from './reconciliation';
 
 export {
+  RenderReconciliationSource,
+  reconcileAllTenants,
+  reconcileOneAttempt,
+  findStuckIngestingItems,
+  type RenderOutcome,
+  type RenderReconciliationItem,
+  type RenderReconciliationSourceOptions,
+  type StuckIngestingItem,
+} from './render-reconciliation';
+
+export {
   recordWebhookEvent,
   type RecordWebhookEventInput,
   type RecordWebhookEventResult,
@@ -233,6 +244,7 @@ export {
   deleteSource,
   EmbeddingDimensionMismatchError,
   findActiveSourceByHash,
+  findChunksByIds,
   findRetrievalTraceById,
   findSourceById,
   insertChunks,
@@ -249,6 +261,7 @@ export {
   supersedeSource,
   sumActiveDeclaredBytes,
   updateSourceStatus,
+  type ChunkRecord,
   type ChunkToInsert,
   type KnowledgeSourceRecord,
   type ListSourcesOptions,

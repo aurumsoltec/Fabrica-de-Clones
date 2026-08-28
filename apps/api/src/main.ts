@@ -3,9 +3,9 @@ import { json, urlencoded } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { loadConfigOrExit, SecretResolver } from '@vyra/config';
-import { createDatabase, type VyraDatabase } from '@vyra/database';
+import { createDatabase, queue, type VyraDatabase } from '@vyra/database';
 import { createLogger, type Logger } from '@vyra/observability';
-import { MOCK_PORTS, type AvatarProvider, type StorageProvider, type VoiceProvider } from '@vyra/providers';
+import { MOCK_PORTS, type AvatarProvider, type StorageProvider, type VideoProvider, type VoiceProvider } from '@vyra/providers';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { resolveIdentitySecrets } from './modules/identity/infrastructure/secrets';
@@ -48,6 +48,14 @@ function resolveStorageProvider(providerMode: 'mock' | 'live'): StorageProvider 
     throw new Error('PROVIDER_MODE=live has no storage adapter yet (P11). Refusing to fall back to mock silently.');
   }
   return MOCK_PORTS.storage();
+}
+
+/** ADR-0036 / GATE-HG02 — no real HeyGen video adapter exists yet; `POST /studio/generation-attempts/{id}/reconcile`'s poll-only reconciler runs against the mock only. */
+function resolveVideoProvider(providerMode: 'mock' | 'live'): VideoProvider {
+  if (providerMode === 'live') {
+    throw new Error('PROVIDER_MODE=live has no video adapter yet (GATE-HG02). Refusing to fall back to mock silently.');
+  }
+  return MOCK_PORTS.video();
 }
 
 /**
@@ -100,6 +108,7 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
   const { avatarProvider, voiceProvider } = resolveGovernanceProviders(config.PROVIDER_MODE);
   // GATE-HG02/GATE-EL01 apply here too — same "no silent live fallback" rule.
   const storageProvider = resolveStorageProvider(config.PROVIDER_MODE);
+  const videoProvider = resolveVideoProvider(config.PROVIDER_MODE);
   const socialOAuthTransport = resolveSocialOAuthTransport(config.PROVIDER_MODE);
 
   const app = await NestFactory.create(
@@ -134,6 +143,12 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
         },
         storageProvider,
         signedUrlTtlSeconds: config.MEDIA_SIGNED_URL_TTL_MINUTES * 60,
+        // ADR-0036 — `queue.createSqsClient()`'s own resolution: `VYRA_QUEUE_ENDPOINT`
+        // (LocalStack/dev) when set, real AWS SQS resolution otherwise. Never
+        // called eagerly at boot — a request-time SQS failure surfaces as
+        // `available: false` on the one route that reads it.
+        sqsClient: queue.createSqsClient(),
+        videoProvider,
       },
       database,
     }),

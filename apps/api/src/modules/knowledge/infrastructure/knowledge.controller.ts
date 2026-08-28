@@ -4,13 +4,16 @@ import {
   knowledgeSourceViewSchema,
   listKnowledgeSourcesQuerySchema,
   registerKnowledgeSourceRequestSchema,
+  retrievalTraceDetailSchema,
   studioListKnowledgeSourcesQuerySchema,
+  studioRetrievalTraceQuerySchema,
   uploadUrlRequestSchema,
   uploadUrlResponseSchema,
   type KnowledgeSourceView,
   type ListKnowledgeSourcesQuery,
   type RegisterKnowledgeSourceRequest,
   type StudioListKnowledgeSourcesQuery,
+  type StudioRetrievalTraceQuery,
   type UploadUrlRequest,
   type UploadUrlResponse,
 } from '@vyra/contracts';
@@ -131,5 +134,37 @@ export class KnowledgeController {
   ): Promise<{ data: KnowledgeSourceView[] }> {
     const rows = await this.knowledge.listSources(query.tenantId, query);
     return { data: rows.map(toView) };
+  }
+
+  /**
+   * ADR-0036 — `GET /studio/retrieval-traces/{id}?tenantId=` (P15.12
+   * dependency closure). `CONTENT_STRATEGIST`-only, same role as `GET
+   * /studio/knowledge-sources` — both read the same tenant's knowledge
+   * domain.
+   */
+  @Get('studio/retrieval-traces/:id')
+  @Guard(authenticatedRoute(['CONTENT_STRATEGIST'], { note: 'ADR-0036 — retrieval trace read.' }))
+  async studioRetrievalTrace(
+    @Param('id') id: string,
+    @ContractQuery(studioRetrievalTraceQuerySchema) query: StudioRetrievalTraceQuery,
+  ) {
+    const { trace, chunks } = await this.knowledge.getRetrievalTrace(query.tenantId, id);
+    const byId = new Map(chunks.map((c) => [c.id, c]));
+    return retrievalTraceDetailSchema.parse({
+      id: trace.id,
+      contentItemId: trace.contentItemId,
+      query: trace.query,
+      retrievedAt: trace.retrievedAt.toISOString(),
+      chunks: trace.chunkIds.map((chunkId, i) => {
+        const chunk = byId.get(chunkId);
+        return {
+          chunkId,
+          text: chunk?.text ?? null,
+          ordinal: chunk?.ordinal ?? null,
+          sourceId: chunk?.sourceId ?? null,
+          score: trace.scores[i]!,
+        };
+      }),
+    });
   }
 }

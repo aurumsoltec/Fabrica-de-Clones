@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ContentItemNotFoundError, ContentRequestNotFoundError } from '../domain/errors';
+import { ContentItemNotFoundError, ContentRequestNotFoundError, ScriptNotFoundError } from '../domain/errors';
 import {
   CONTENT_UNIT_OF_WORK,
   type ContentItemRecord,
@@ -7,6 +7,7 @@ import {
   type ContentUnitOfWork,
   type GenerationAttemptSummary,
   type Page,
+  type ScriptDetail,
   type ScriptSummary,
 } from '../domain/ports';
 
@@ -58,5 +59,12 @@ export class ContentService {
 
   async listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]> {
     return this.uow.run(tenantId, (repos) => repos.items.listGenerationAttempts(tenantId, contentItemId));
+  }
+
+  /** ADR-0036 — `GET /content-items/{id}/script` (P15.06). */
+  async getCurrentScript(tenantId: string, contentItemId: string): Promise<ScriptDetail> {
+    const script = await this.uow.run(tenantId, (repos) => repos.items.findCurrentScript(tenantId, contentItemId));
+    if (!script) throw new ScriptNotFoundError(contentItemId);
+    return script;
   }
 }

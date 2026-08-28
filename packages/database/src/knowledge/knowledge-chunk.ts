@@ -111,3 +111,24 @@ export async function countChunksForSource(
   );
   return Number(result.rows[0]?.count ?? '0');
 }
+
+export interface ChunkRecord {
+  id: string;
+  sourceId: string;
+  ordinal: number;
+  text: string;
+}
+
+/**
+ * ADR-0036 — `GET /studio/retrieval-traces/{id}` (P15.12 dependency
+ * closure) resolves a trace's `chunkIds` back to their text. Tenant-filtered
+ * in SQL (FF-05) via `tx.tenantId`, never trusting the id list alone.
+ */
+export async function findChunksByIds(tx: TenantTransaction, ids: readonly string[]): Promise<ChunkRecord[]> {
+  if (ids.length === 0) return [];
+  const result = await tx.client.query<{ id: string; source_id: string; ordinal: number; text: string }>(
+    `SELECT id, source_id, ordinal, text FROM knowledge_chunk WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    [tx.tenantId, ids],
+  );
+  return result.rows.map((r) => ({ id: r.id, sourceId: r.source_id, ordinal: r.ordinal, text: r.text }));
+}

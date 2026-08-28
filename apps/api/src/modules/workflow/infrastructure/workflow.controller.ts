@@ -380,6 +380,41 @@ export class WorkflowController {
   }
 
   /**
+   * `POST /studio/content-items/{id}/requeue` — ADR-0036 (P15.13
+   * dependency closure). A dispatcher over the one already-declared
+   * recovery transition (T11c) that fits "requeue" — never a new
+   * transition. `BLOCKED` has seven distinct `blockedReasonCode`s
+   * (`content-item.ts`'s `CONTENT_ITEM_BLOCKED_REASONS`); T11c's own
+   * precondition already restricts itself to `ingestion_failed`, so
+   * requeue is honest, not silently narrower, about the other six: it
+   * reports `state_transition_not_allowed` (an existing stable code) rather
+   * than inventing a new transition for a case no recovery path covers yet.
+   */
+  @Post('studio/content-items/:id/requeue')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0036 — dispatches to T11c when applicable.' }))
+  async requeue(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(studioIngestionRetryRequestSchema) body: StudioIngestionRetryRequest,
+  ): Promise<ContentItemView> {
+    const item = await withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const result = await tx.client.query<{ state: string; blocked_reason_code: string | null }>(
+        'SELECT state, blocked_reason_code FROM content_item WHERE tenant_id = $1 AND id = $2',
+        [body.tenantId, id],
+      );
+      return result.rows[0] ?? null;
+    });
+    if (!item) throw AppError.notFound();
+    if (item.state !== 'BLOCKED' || item.blocked_reason_code !== 'ingestion_failed') {
+      throw new AppError('state_transition_not_allowed', {
+        detail: 'requeue only dispatches the ingestion-retry recovery path (T11c); no other recovery transition exists yet for this item’s state/reason.',
+      });
+    }
+    return this.retryIngestion(actor, id, body);
+  }
+
+  /**
    * `POST /studio/content-items/{id}/ingestion/retry` — `api-contracts.md`
    * §4 (T11c, ADR-0034). "Retries asset copy only; never triggers a render
    * (G-5)" — the transition's own `from: ['BLOCKED']` / `to: 'INGESTING'`

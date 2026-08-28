@@ -330,6 +330,10 @@ async function callAs(role: RoleToken, routeKey: string) {
         .set(csrf)
         .send({ reason: 'matrix test' });
 
+    // ADR-0036 — same identity_owner_grant reasoning as the revoke case above.
+    case 'GET /api/v1/consents/:id':
+      return request(t.server).get(`/api/v1/consents/${randomUUID()}`).set(cookie);
+
     case 'GET /api/v1/digital-twin/status':
       return request(t.server).get('/api/v1/digital-twin/status').set(cookie);
 
@@ -345,6 +349,9 @@ async function callAs(role: RoleToken, routeKey: string) {
 
     case 'GET /api/v1/content-items/:id':
       return request(t.server).get(`/api/v1/content-items/${randomUUID()}`).set(cookie);
+
+    case 'GET /api/v1/content-items/:id/script':
+      return request(t.server).get(`/api/v1/content-items/${randomUUID()}/script`).set(cookie);
 
     case 'POST /api/v1/content-requests':
       return request(t.server)
@@ -385,6 +392,13 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'POST /api/v1/studio/content-items/:id/ingestion/retry':
       return request(t.server)
         .post(`/api/v1/studio/content-items/${randomUUID()}/ingestion/retry`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID() });
+
+    case 'POST /api/v1/studio/content-items/:id/requeue':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/requeue`)
         .set(cookie)
         .set(csrf)
         .send({ tenantId: randomUUID() });
@@ -538,6 +552,23 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/studio/queues':
       return request(t.server).get('/api/v1/studio/queues').set(cookie);
 
+    // ADR-0036 — P15 dependency closure additive routes.
+    case 'GET /api/v1/studio/qa-queue':
+      return request(t.server).get('/api/v1/studio/qa-queue').set(cookie);
+
+    case 'GET /api/v1/studio/retrieval-traces/:id':
+      return request(t.server)
+        .get(`/api/v1/studio/retrieval-traces/${randomUUID()}`)
+        .query({ tenantId: randomUUID() })
+        .set(cookie);
+
+    case 'POST /api/v1/studio/generation-attempts/:id/reconcile':
+      return request(t.server)
+        .post(`/api/v1/studio/generation-attempts/${randomUUID()}/reconcile`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID() });
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -606,6 +637,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/media-assets/:id/download-url': onlyFor(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER']),
   'POST /api/v1/studio/content-items/:id/qa': onlyFor(['QA_REVIEWER']),
   'POST /api/v1/studio/content-items/:id/ingestion/retry': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/content-items/:id/requeue': onlyFor(['OPERATIONS_MANAGER']),
 
   // ── P13 — calendar, scheduling, social connections ──────────────────────
   'GET /api/v1/calendar': onlyFor(['portal_user']),
@@ -645,6 +677,13 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'GET /api/v1/studio/tenants': onlyFor(['ADMIN', 'OPERATIONS_MANAGER']),
   'GET /api/v1/studio/content-items': onlyFor(['OPERATIONS_MANAGER']),
   'GET /api/v1/studio/queues': onlyFor(['OPERATIONS_MANAGER']),
+
+  // ── ADR-0036 — P15 dependency closure additive routes ───────────────────
+  'GET /api/v1/content-items/:id/script': onlyFor(['portal_user']),
+  'GET /api/v1/consents/:id': allFor('deny'),
+  'GET /api/v1/studio/qa-queue': onlyFor(['QA_REVIEWER']),
+  'GET /api/v1/studio/retrieval-traces/:id': onlyFor(['CONTENT_STRATEGIST']),
+  'POST /api/v1/studio/generation-attempts/:id/reconcile': onlyFor(['OPERATIONS_MANAGER']),
 };
 
 interface ManifestRoute {

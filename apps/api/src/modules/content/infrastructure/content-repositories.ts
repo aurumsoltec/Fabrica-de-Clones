@@ -7,6 +7,7 @@ import type {
   ContentRequestRepository,
   GenerationAttemptSummary,
   Page,
+  ScriptDetail,
   ScriptSummary,
 } from '../domain/ports';
 
@@ -215,5 +216,52 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       startedAt: r.started_at,
       completedAt: r.completed_at,
     }));
+  }
+
+  /** ADR-0036 — `GET /content-items/{id}/script` (P15.06): the item's current script, full text + provenance. */
+  async findCurrentScript(tenantId: string, contentItemId: string): Promise<ScriptDetail | null> {
+    const result = await this.client.query<{
+      id: string;
+      content_item_id: string;
+      version_number: number;
+      body: string;
+      word_count: number;
+      estimated_duration_seconds: number;
+      status: 'current' | 'superseded' | 'rejected';
+      created_at: Date;
+      context_snapshot_id: string | null;
+      retrieval_trace_id: string | null;
+      prompt_version_id: string | null;
+      resolved_model_ref: string | null;
+    }>(
+      `SELECT s.id, s.content_item_id, s.version_number, s.body, s.word_count,
+              s.estimated_duration_seconds, s.status, s.created_at,
+              cs.id AS context_snapshot_id, cs.retrieval_trace_id, cs.prompt_version_id, cs.resolved_model_ref
+         FROM content_item ci
+         JOIN script s ON s.id = ci.current_script_id AND s.tenant_id = ci.tenant_id
+         LEFT JOIN context_snapshot cs ON cs.id = s.context_snapshot_id AND cs.tenant_id = s.tenant_id
+        WHERE ci.tenant_id = $1 AND ci.id = $2`,
+      [tenantId, contentItemId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      contentItemId: row.content_item_id,
+      versionNumber: row.version_number,
+      body: row.body,
+      wordCount: row.word_count,
+      estimatedDurationSeconds: row.estimated_duration_seconds,
+      status: row.status,
+      createdAt: row.created_at,
+      provenance: row.context_snapshot_id
+        ? {
+            contextSnapshotId: row.context_snapshot_id,
+            retrievalTraceId: row.retrieval_trace_id,
+            promptVersionId: row.prompt_version_id,
+            resolvedModelRef: row.resolved_model_ref,
+          }
+        : null,
+    };
   }
 }

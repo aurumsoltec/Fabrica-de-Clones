@@ -29,3 +29,11 @@ export {
 } from './messages';
 
 export { SqsOutboxPublisher } from './sqs-publisher';
+
+export {
+  getAllQueueDepthMetrics,
+  getQueueDepthMetrics,
+  type QueueDepthMetrics,
+  type QueueDepthResult,
+  type QueueDepthUnavailable,
+} from './observability';
