@@ -60,6 +60,7 @@ Only `objective` and `channel` are required (brief §16, FR-CR03).
 ```
 GET    /content-items                       list (filter: state, campaignId, channel)
 GET    /content-items/{id}                  read
+GET    /content-items/{id}/script           current script text, version, provenance, approval/revision state (ADR-0036, P15.06)
 POST   /content-items/{id}/script/approve   T05   portal user   Idempotency-Key
 POST   /content-items/{id}/script/reject    T06   portal user   body: reason*
 POST   /content-items/{id}/video/approve    T15   portal user   Idempotency-Key
@@ -110,6 +111,13 @@ GET    /social-connections/callback         OAuth callback
 DELETE /social-connections/{id}             disconnect
 ```
 
+### 3.8 Identity governance
+```
+GET    /consents/{id}                       active consent version, scope, allowed/prohibited uses, validity, revocation state (ADR-0036, P15.11)
+```
+Never exposes evidence or a secret beyond what the identity owner already
+authorized. Revocation stays irreversible (ADR-0024) — this route is read-only.
+
 ## 4. Internal resources (Studio) — internal roles only
 
 ```
@@ -121,10 +129,17 @@ POST   /studio/content-items/{id}/qa                      QA_REVIEWER   T13/T14
 POST   /studio/content-items/{id}/ingestion/retry          OPERATIONS_MANAGER  T11c
        retries asset copy only; never triggers a render (G-5)
 POST   /studio/generation-attempts/{id}/reconcile         OPERATIONS_MANAGER
+       polls the provider once; drives T12 on failure, reports (never fabricates) a succeeded outcome (ADR-0036)
 GET    /studio/queues                                     OPERATIONS_MANAGER
+       includes real SQS in-flight/DLQ depth per queue (ADR-0036, P15.13)
+GET    /studio/qa-queue                                   OPERATIONS_MANAGER
+       tenant/operator-scoped projection of ContentItems requiring human QA (ADR-0036, P15.14)
 POST   /studio/digital-twins/{id}/provision               OPERATIONS_MANAGER
 POST   /studio/voice-clones/{id}/verify-start             OPERATIONS_MANAGER
 GET    /studio/knowledge-sources?tenantId=                CONTENT_STRATEGIST
+GET    /studio/retrieval-traces/{id}?tenantId=            CONTENT_STRATEGIST   thin read over retrieval_trace + knowledge_chunk (ADR-0036, P15.12)
+GET    /studio/calendar?tenantId=&from=&to=               OPERATIONS_MANAGER   thin read over P13 calendar (ADR-0036, P15.16)
+GET    /studio/performance?tenantId=&...                  OPERATIONS_MANAGER   thin read over P14 performance, snapshot-only (ADR-0036, P15.16)
 ```
 
 Internal routes accept an explicit `tenantId` **and** require an internal role
@@ -140,10 +155,17 @@ GET    /control/plans                         ADMIN
 POST   /control/subscriptions                 ADMIN
 PATCH  /control/subscriptions/{id}/payment    ADMIN            body: paymentStatus, externalRef, note
 GET    /control/usage?tenantId=&cycleId=      ADMIN
+       response includes a computed `contribution` for the resolved cycle (ADR-0036, P15.17)
 POST   /control/usage/adjustments             ADMIN   Idempotency-Key, reason*  audited
+PATCH  /control/billing-cycles/{id}/revenue   ADMIN   body: tenantId*, amountMicros*, currency*   audited
+       the only write path for contracted_revenue_* — manual, never inferred from paymentStatus (ADR-0036, P15.17)
 GET    /control/provider-costs                ADMIN
 GET    /control/provider-health               ADMIN
+       reads provider_operational_snapshot; status derived from PROVIDER_MODE, never a fabricated 'healthy' (ADR-0036, P15.18)
 GET    /control/provider-balance              ADMIN
+       same projection as provider-health; balance NULL + reason when a provider exposes none (ADR-0036, P15.18)
+GET    /control/integrations?tenantId=        ADMIN
+       platform integrations and, when tenantId is given, that tenant's social connections — never merged (ADR-0036, P15.19)
 GET    /control/audit?subjectType=&actorId=   SUPER_ADMIN
 POST   /control/users/{id}/roles              SUPER_ADMIN      audited, MFA required
 POST   /control/consents/{id}/revoke          SUPER_ADMIN      audited, MFA required
