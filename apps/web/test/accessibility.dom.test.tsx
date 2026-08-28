@@ -37,7 +37,7 @@ import { UserDrawer } from '../src/app/control/tenancy/users/user-drawer';
 import { RevokeConsentForm } from '../src/app/control/governance/security/revoke-consent-form';
 import { CreateTenantForm, TenantStatusControl } from '../src/app/control/tenancy/tenants/tenant-forms';
 import { CreateSubscriptionForm, PaymentStatusForm } from '../src/app/control/commercial/plans/plan-forms';
-import { UsageAdjustmentForm } from '../src/app/control/commercial/usage/adjustment-form';
+import { AdjustmentDialog } from '@vyra/ui';
 import { RetryIngestionForm } from '../src/app/studio/production/requests/retry-ingestion-form';
 import { ProvisionTwinForm } from '../src/app/studio/identity/twins/twin-form';
 import { VerifyStartVoiceCloneForm } from '../src/app/studio/identity/voices/voice-form';
@@ -86,7 +86,12 @@ const SCREENS: Array<[string, ReactElement]> = [
     </MfaReassertionProvider>,
   ],
   ['Control — payment status (P15.17)', <PaymentStatusForm key="payment-status" />],
-  ['Control — usage adjustment (P15.17)', <UsageAdjustmentForm key="usage-adj" />],
+  [
+    'Control — usage adjustment (P23.06)',
+    <MfaReassertionProvider key="usage-adj">
+      <AdjustmentDialog open actorLabel="ana@vyra.test" verifyCode={async () => true} onSubmit={async () => {}} onClose={() => {}} />
+    </MfaReassertionProvider>,
+  ],
   ['Studio — retry ingestion (P15.15)', <RetryIngestionForm key="retry-ingestion" />],
   ['Studio — provision Digital Twin (P15.13)', <ProvisionTwinForm key="twin" />],
   ['Studio — voice clone verify-start (P15.13)', <VerifyStartVoiceCloneForm key="voice" />],

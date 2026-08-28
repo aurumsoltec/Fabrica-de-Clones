@@ -96,6 +96,17 @@ export const usageLedgerEntryViewSchema = z.object({
   reasonCode: z.string(),
   createdAt: z.string().datetime({ offset: true }),
   createdBy: z.string(),
+  /**
+   * P23.06 (ADR-0018, §33.5) — set on `commit` and its matching `release`;
+   * lets the Control UI group the reserve/commit/release entries of one
+   * generation attempt into a readable chain (`ReservationChain`,
+   * EX-P23-17). The domain layer (`packages/database`'s `mapEntry`) already
+   * carries both columns; this was simply not projected into the response
+   * before — no new query, no new business logic.
+   */
+  generationAttemptId: z.string().uuid().nullable(),
+  /** Set on `reserve` and its matching `release`. */
+  reservationId: z.string().uuid().nullable(),
 });
 export type UsageLedgerEntryView = z.infer<typeof usageLedgerEntryViewSchema>;
 

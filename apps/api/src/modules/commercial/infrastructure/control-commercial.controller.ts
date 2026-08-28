@@ -193,6 +193,8 @@ export class ControlCommercialController {
         entries: page.entries.map((e) => ({
           id: e.id, cycleId: e.cycleId, entryType: e.entryType, seconds: e.seconds,
           direction: e.direction, reasonCode: e.reasonCode, createdAt: e.createdAt.toISOString(), createdBy: e.createdBy,
+          // P23.06 — already computed by mapEntry; simply projected through now.
+          generationAttemptId: e.generationAttemptId, reservationId: e.reservationId,
         })),
         nextCursor: page.nextCursor,
         contribution: contribution ? toContributionView(contribution) : null,
