@@ -15,7 +15,9 @@ const ROOT = process.cwd();
 /** architecture.md §2.2 — "Package | May depend on", verbatim. */
 const PACKAGE_GRAPH: Record<string, string[]> = {
   '@vyra/contracts': [],
-  '@vyra/database': ['@vyra/contracts'],
+  // ADR-0036 — confined to render-reconciliation.ts (shared by apps/api and
+  // apps/worker-media, one authority instead of two implementations).
+  '@vyra/database': ['@vyra/contracts', '@vyra/providers'],
   '@vyra/providers': ['@vyra/contracts'],
   '@vyra/security': ['@vyra/contracts'],
   '@vyra/observability': ['@vyra/contracts'],

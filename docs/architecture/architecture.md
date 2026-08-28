@@ -45,12 +45,18 @@ local disk.
 | Package | Contents | May depend on |
 |---|---|---|
 | `packages/contracts` | Zod schemas, DTOs, domain event payloads, error codes. No I/O. | — |
-| `packages/database` | Drizzle schema, migrations, RLS helpers, repository primitives. | contracts |
+| `packages/database` | Drizzle schema, migrations, RLS helpers, repository primitives. | contracts, providers¹ |
 | `packages/providers` | Provider ports + adapters + capability registry + error taxonomy. | contracts |
 | `packages/security` | AuthN/AuthZ primitives, crypto, token envelope encryption. | contracts |
 | `packages/observability` | Structured logger, correlation context, metric emitters. | contracts |
 | `packages/config` | Environment schema and typed configuration loading. | contracts |
 | `packages/ui` | Design system primitives and components. | contracts |
+
+¹ ADR-0036 — confined to `packages/database/src/render-reconciliation.ts`
+(the `VideoProvider`-typed render-reconciliation source both `apps/worker-
+media` and `apps/api`'s `POST /studio/generation-attempts/{id}/reconcile`
+call), so both processes call one shared implementation instead of
+maintaining two. `providers` still depends on `contracts` only — no cycle.
 
 ## 3. System context
 

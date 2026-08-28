@@ -40,7 +40,11 @@ Format: context · decision · alternatives rejected with reason · consequences
 | [0033](0033-qa-policy.md) | VYRA QA `HUMAN_REQUIRED`, distinct from client approval | (approvals, §18) |
 | [0034](0034-ingestion-decoupled-from-billing.md) | Ingestion decoupled from billability | (consumption, §19) |
 | [0035](0035-frontend-toolkit-boundaries.md) | Sanctioned frontend libraries and their boundaries | (design system, §6) |
+| [0036](0036-p15-dependency-closure.md) | P15 dependency closure: additive v1 read/observability surfaces | (P15 backend gap closure) |
 
 All 23 §47-mandated topics are covered; 12 additional ADRs record decisions the
 brief required but did not enumerate. `ADR-0035` supersedes the "charting library
 chosen at implementation time" clause of `ADR-0003` and closes `OQ-P15-02`.
+`ADR-0036` records the owner decision authorizing P15 to add v1-additive read
+routes over already-existing P1–P14 domain objects, closing gaps P15's own
+screens revealed but earlier epics never contracted a route for.

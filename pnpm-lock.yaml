@@ -262,6 +262,9 @@ importers:
       '@vyra/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@vyra/providers':
+        specifier: workspace:*
+        version: link:../providers
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@types/pg@8.23.1)(pg@8.23.0)
