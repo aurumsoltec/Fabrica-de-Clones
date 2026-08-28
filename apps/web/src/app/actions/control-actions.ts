@@ -65,6 +65,91 @@ export async function revokeUserSessionsAction(_prev: FormActionState, formData:
   return { error: null };
 }
 
+/** `POST /control/tenants` — SUPER_ADMIN (api-contracts.md §5). */
+export async function createTenantAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const name = String(formData.get('name') ?? '');
+  const slug = String(formData.get('slug') ?? '');
+  try {
+    await apiCall('POST', '/control/tenants', {
+      body: { name, slug },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
+/** `PATCH /control/tenants/{id}/status` — ADMIN, audited (api-contracts.md §5). */
+export async function updateTenantStatusAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const tenantId = String(formData.get('tenantId') ?? '');
+  const status = String(formData.get('status') ?? '');
+  try {
+    await apiCall('PATCH', `/control/tenants/${tenantId}/status`, {
+      body: { status },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
+/** `POST /control/subscriptions` — ADMIN (api-contracts.md §5). */
+export async function createSubscriptionAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const tenantId = String(formData.get('tenantId') ?? '');
+  const planId = String(formData.get('planId') ?? '');
+  try {
+    await apiCall('POST', '/control/subscriptions', {
+      body: { tenantId, planId },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
+/** `PATCH /control/subscriptions/{id}/payment` — ADMIN (api-contracts.md §5). */
+export async function updatePaymentStatusAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const subscriptionId = String(formData.get('subscriptionId') ?? '');
+  const tenantId = String(formData.get('tenantId') ?? '');
+  const paymentStatus = String(formData.get('paymentStatus') ?? '');
+  try {
+    await apiCall('PATCH', `/control/subscriptions/${subscriptionId}/payment`, {
+      body: { tenantId, paymentStatus },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
+/** `POST /control/usage/adjustments` — ADMIN, audited, Idempotency-Key (api-contracts.md §5). */
+export async function recordUsageAdjustmentAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const tenantId = String(formData.get('tenantId') ?? '');
+  const cycleId = String(formData.get('cycleId') ?? '');
+  const seconds = Number(formData.get('seconds') ?? 0);
+  const direction = String(formData.get('direction') ?? '');
+  const reasonCode = String(formData.get('reasonCode') ?? '');
+  try {
+    await apiCall('POST', '/control/usage/adjustments', {
+      body: { tenantId, cycleId, seconds, direction, reasonCode },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+      idempotencyKey: crypto.randomUUID(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
 /** `POST /control/consents/{id}/revoke` — SUPER_ADMIN, audited, ADR-0024: irreversible. */
 export async function revokeConsentAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const consentId = String(formData.get('consentId') ?? '');
