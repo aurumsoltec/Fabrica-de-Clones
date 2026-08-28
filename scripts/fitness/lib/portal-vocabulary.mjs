@@ -24,7 +24,7 @@
  * vocabulary -> lint RED."
  */
 
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, extname, relative } from 'node:path';
 import ts from 'typescript';
 
