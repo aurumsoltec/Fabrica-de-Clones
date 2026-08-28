@@ -243,7 +243,9 @@ export {
 } from './content/content-item';
 
 export {
+  qaVerdictRequestSchema,
   rejectRequestSchema,
+  type QaVerdictRequest,
   type RejectRequest,
 } from './content/workflow-actions';
 

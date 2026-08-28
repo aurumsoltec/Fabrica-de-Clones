@@ -11,3 +11,17 @@ export const rejectRequestSchema = z.object({
   reason: z.string().min(1),
 });
 export type RejectRequest = z.infer<typeof rejectRequestSchema>;
+
+/**
+ * `POST /studio/content-items/{id}/qa` — `api-contracts.md` §4 (T13/T14,
+ * P12.02). "body: verdict* (pass|fail), findings? -- human verdict, always
+ * required." Internal (Studio) routes accept an explicit `tenantId` rather
+ * than deriving it from the caller's own session — `QA_REVIEWER` reviews
+ * across tenants, unlike a portal actor.
+ */
+export const qaVerdictRequestSchema = z.object({
+  tenantId: z.string().uuid(),
+  verdict: z.enum(['pass', 'fail']),
+  findings: z.record(z.unknown()).optional(),
+});
+export type QaVerdictRequest = z.infer<typeof qaVerdictRequestSchema>;

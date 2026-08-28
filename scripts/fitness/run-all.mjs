@@ -150,6 +150,12 @@ const CHECKS = [
     story: 'P11.10',
     command: [process.execPath, [join(HERE, 'ff-32-no-ingestion-billable-retrigger.mjs')]],
   },
+  {
+    id: 'FF-33',
+    title: 'VYRA QA cannot be skipped by a client approval setting (static half)',
+    story: 'P12.05',
+    command: [process.execPath, [join(HERE, 'ff-33-qa-not-skippable.mjs')]],
+  },
 ];
 
 const results = [];

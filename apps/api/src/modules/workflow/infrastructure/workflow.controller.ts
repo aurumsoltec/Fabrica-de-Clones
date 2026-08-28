@@ -4,10 +4,12 @@ import {
   contentItemSchema,
   contentRequestSchema,
   createContentRequestSchema,
+  qaVerdictRequestSchema,
   rejectRequestSchema,
   type ContentItemView,
   type ContentRequestView,
   type CreateContentRequest,
+  type QaVerdictRequest,
   type RejectRequest,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
@@ -21,7 +23,7 @@ import { DATABASE } from '../../../common/database/database.tokens';
 import { WorkflowEngine } from '../application/engine';
 import { WorkflowCatalog } from '../application/catalog';
 import type { T01Input, T05Input, T06Input } from '../application/t01-t07';
-import type { T15Input, T16Input } from '../application/t13-t16';
+import type { T13Input, T14Input, T15Input, T16Input } from '../application/t13-t16';
 import type { T21Input } from '../application/t17-t23';
 import type { TransitionActor } from '../domain/actor';
 import type { ContentItemRow } from '../domain/content-item';
@@ -218,6 +220,49 @@ export class WorkflowController {
       });
       return signed;
     });
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/qa` — `api-contracts.md` §4 (T13/T14,
+   * P12.02). §2.5's VYRA-QA gate: `QA_REVIEWER` only, `HUMAN_REQUIRED`
+   * (ADR-0033) — never a tenant approval-policy actor, and never bypassed by
+   * one (FF-33, P12.05). A Studio route: `tenantId` is explicit in the body
+   * rather than derived from the caller's own session, since a reviewer
+   * works across tenants.
+   */
+  @Post('studio/content-items/:id/qa')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['QA_REVIEWER'], { note: 'P12.02 — T13/T14, VYRA QA verdict.' }))
+  async submitQaVerdict(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(qaVerdictRequestSchema) body: QaVerdictRequest,
+  ): Promise<ContentItemView> {
+    const attemptId = await this.currentVideoAttemptId(body.tenantId, id);
+    try {
+      if (body.verdict === 'pass') {
+        const item = await this.engine.trigger<T13Input>(this.catalog.get('T13'), {
+          tenantId: body.tenantId, actor: toTransitionActor(actor), contentItemId: id,
+          correlationId: currentCorrelationId() ?? 'unknown',
+          input: { attemptId, findings: body.findings },
+        });
+        return contentItemSchema.parse(toItemView(item));
+      }
+
+      // AC — "verdict* (pass|fail), findings? -- human verdict, always
+      // required." T14's own precondition requires a non-empty reason; for
+      // a fail verdict, `findings.reason` supplies it — the same field T14's
+      // effect already persists into `qa_record.findings`.
+      const reason = typeof body.findings?.reason === 'string' ? (body.findings.reason as string) : '';
+      const item = await this.engine.trigger<T14Input>(this.catalog.get('T14'), {
+        tenantId: body.tenantId, actor: toTransitionActor(actor), contentItemId: id,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input: { attemptId, reason },
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
   }
 
   private async currentScriptId(tenantId: string, contentItemId: string): Promise<string> {

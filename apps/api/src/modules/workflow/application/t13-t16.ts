@@ -62,6 +62,15 @@ const T13: TransitionDeclaration<T13Input> = {
       findings: ctx.input.findings ?? {},
     });
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'VIDEO_REVIEW' });
+    // api-contracts.md §4 — every Studio (internal-role) mutation writes an
+    // audit record; T13/T14 are QA_REVIEWER-only Studio actions (P12.02).
+    if (ctx.actor.kind === 'user') {
+      await ctx.repos.audit.write({
+        tenantId: ctx.tx.tenantId, actorUserId: ctx.actor.userId, actorType: 'internal',
+        action: 'qa.pass', subjectId: ctx.item!.id, correlationId: ctx.correlationId,
+        metadata: { attemptId: ctx.input.attemptId },
+      });
+    }
     return { item, data: { reviewerId: record.reviewerId } };
   },
   events: (ctx, result) => [
@@ -90,6 +99,13 @@ const T14: TransitionDeclaration<T14Input> = {
       findings: { reason: ctx.input.reason },
     });
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'REVISION_REQUESTED' });
+    if (ctx.actor.kind === 'user') {
+      await ctx.repos.audit.write({
+        tenantId: ctx.tx.tenantId, actorUserId: ctx.actor.userId, actorType: 'internal',
+        action: 'qa.fail', subjectId: ctx.item!.id, correlationId: ctx.correlationId,
+        metadata: { attemptId: ctx.input.attemptId, reason: ctx.input.reason },
+      });
+    }
     return { item, data: { reviewerId } };
   },
   events: (ctx, result) => [

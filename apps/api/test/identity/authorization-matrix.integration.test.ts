@@ -362,6 +362,13 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/content-items/:id/media/signed-url':
       return request(t.server).get(`/api/v1/content-items/${randomUUID()}/media/signed-url`).set(cookie);
 
+    case 'POST /api/v1/studio/content-items/:id/qa':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/qa`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), verdict: 'pass' });
+
     case 'POST /api/v1/content-items/:id/cancel':
       return request(t.server).post(`/api/v1/content-items/${randomUUID()}/cancel`).set(cookie).set(csrf);
 
@@ -429,6 +436,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/content-items/:id/video/reject': onlyFor(['portal_user']),
   'POST /api/v1/content-items/:id/cancel': onlyFor(['portal_user', 'OPERATIONS_MANAGER']),
   'GET /api/v1/content-items/:id/media/signed-url': onlyFor(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER']),
+  'POST /api/v1/studio/content-items/:id/qa': onlyFor(['QA_REVIEWER']),
 };
 
 interface ManifestRoute {

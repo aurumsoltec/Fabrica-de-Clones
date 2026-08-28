@@ -14,11 +14,12 @@ import type { AssetStream, ProviderRef } from '@vyra/contracts';
  * on `kind`.
  * AC-3, FF-12 — refused before any provider call when the clone is not
  * `ready`. `voice_clone`'s own CHECK constraint (migration 0009) already
- * makes `status = 'ready'` imply `verification_state = 'verified'` for a
- * PROFESSIONAL clone, so this one read is the whole guard — the same
- * invariant `VoiceCloneService.assertReadyForGeneration` (apps/api) enforces,
- * mirrored here because `apps/worker-media` cannot import apps/api's
- * internals (architecture.md §2.2).
+ * ties a PROFESSIONAL clone's ready status to its verified state (see
+ * `voice_clone_professional_ready_requires_verification`), so this one read
+ * is the whole guard — the same invariant
+ * `VoiceCloneService.assertReadyForGeneration` (apps/api) enforces, mirrored
+ * here because `apps/worker-media` cannot import apps/api's internals
+ * (architecture.md §2.2).
  * AC-4 — a provider failure surfaces as `ProviderError` (P4.02 taxonomy)
  * unmapped further; the caller (the reconciler / retry policy) branches on
  * `.errorClass`/`.retryable`/`.terminalWithoutGeneration`.
