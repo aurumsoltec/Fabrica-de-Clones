@@ -34,3 +34,5 @@ export * from './charts/palette';
 export * from './charts/chart';
 export * from './grid/virtualizer';
 export * from './grid/data-grid';
+export * from './media/signed-url';
+export * from './media/media-player';

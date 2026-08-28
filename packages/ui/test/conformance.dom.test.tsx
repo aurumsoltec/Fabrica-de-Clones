@@ -14,7 +14,7 @@ import {
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
   LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
-  DataGrid,
+  DataGrid, MediaPlayer, MediaComparisonPlayer,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -113,6 +113,16 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
       columns={[{ id: 'n', header: 'Nome', truncation: 'none', render: (r: { id: string; name: string }) => r.name, sortable: true }]}
       rows={[{ id: '1', name: 'Alpha' }, { id: '2', name: 'Beta' }]}
       rowKey={(r: { id: string; name: string }) => r.id} />
+  )],
+  ['MediaPlayer', (
+    <MediaPlayer key="36" title="Vídeo de teste"
+      source={{ url: 'https://cdn.example.com/v.mp4?Signature=abc&Key-Pair-Id=xyz', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }}
+      onRequestRefresh={async (s) => s} />
+  )],
+  ['MediaComparisonPlayer', (
+    <MediaComparisonPlayer key="37"
+      left={{ title: 'v3', source: { url: 'https://cdn.example.com/v3.mp4?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() } }}
+      right={{ title: 'v2', source: { url: 'https://cdn.example.com/v2.mp4?Signature=a&Key-Pair-Id=b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() } }} />
   )],
 ];
 
