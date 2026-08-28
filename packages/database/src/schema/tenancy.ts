@@ -10,7 +10,16 @@ import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-o
  */
 
 export const tenantStatus = pgEnum('tenant_status', ['active', 'suspended', 'closed']);
-export const membershipRole = pgEnum('membership_role', ['owner', 'admin', 'member']);
+
+/**
+ * The tenant-scoped portal role — `prd.md` §3.1, P3.06. Single value today:
+ * "the MVP limit stays a policy, not schema" (P2.03 AC-3, epic P3 NG2).
+ * `identity_owner` is deliberately not a value here — P3.06 AC-5 requires it
+ * modelled as a distinct grant (`identity_owner_grant`), not a second value of
+ * this enum, so a portal user's rights and an identity owner's rights never
+ * merge into one role slot even when the same human holds both.
+ */
+export const portalRole = pgEnum('portal_role', ['portal_user']);
 
 /** Platform-owned (§2). Deliberately has no `tenant_id` and no RLS policy. */
 export const tenant = pgTable('tenant', {
@@ -39,7 +48,7 @@ export const membership = pgTable(
       .notNull()
       .references(() => tenant.id),
     userId: uuid('user_id').notNull(),
-    role: membershipRole('role').notNull(),
+    role: portalRole('role').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

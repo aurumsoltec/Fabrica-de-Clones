@@ -5,11 +5,103 @@
  * policy; FF-01 (P2.08) enumerates the live schema and enforces it.
  */
 export {
-  membership, membershipRole, tenant, tenantStatus,
+  membership, portalRole, tenant, tenantStatus,
   type Membership, type Tenant,
 } from './tenancy';
 
 export {
-  auditRecord, session, user, userStatus, userType,
-  type AuditRecord, type Session, type User,
+  auditRecord, internalRole, session, user, userStatus, userType,
+  type AuditRecord, type InternalRoleValue, type Session, type User,
 } from './identity';
+
+export {
+  consent,
+  consentPropagationState,
+  identityOwner,
+  identityOwnerGrant,
+  type Consent,
+  type IdentityOwner,
+  type IdentityOwnerGrant,
+} from './governance';
+
+export {
+  usageEntryDirection, usageEntryType, usageLedgerEntry, usageReservation,
+  usageReservationStatus,
+  type UsageEntryDirection, type UsageEntryType, type UsageLedgerEntry,
+  type UsageReservation, type UsageReservationStatus,
+} from './usage';
+
+export {
+  providerCostEntry, providerCostSource,
+  type ProviderCostEntry, type ProviderCostSource,
+} from './provider-cost';
+
+export {
+  billingCycle, billingCycleStatus, entitlement, paymentStatus, plan,
+  subscription, subscriptionStatus,
+  type BillingCycle, type BillingCycleStatus, type Entitlement, type Plan,
+  type PaymentStatus, type Subscription, type SubscriptionStatus,
+} from './commercial';
+
+export {
+  domainEvent,
+  type DomainEventRow,
+} from './outbox';
+
+export {
+  idempotencyKey,
+  type IdempotencyKeyRow,
+} from './idempotency';
+
+export {
+  webhookEvent,
+  type WebhookEventRow,
+} from './webhook';
+
+export {
+  briefing,
+  contentItem,
+  contentItemBlockedReason,
+  contentItemState,
+  contentRequest,
+  contextSnapshot,
+  mediaAsset,
+  mediaAssetKind,
+  script,
+  scriptStatus,
+  type Briefing,
+  type ContentItem,
+  type ContentRequest,
+  type ContextSnapshot,
+  type MediaAsset,
+  type Script,
+} from './content';
+
+export {
+  assetIngestion,
+  assetIngestionState,
+  generationAttempt,
+  generationAttemptKind,
+  generationAttemptStatus,
+  qaPolicy,
+  qaRecord,
+  qaVerdict,
+  renderJob,
+  type AssetIngestion,
+  type GenerationAttempt,
+  type QaRecord,
+  type RenderJob,
+} from './generation';
+
+export {
+  scheduledPublication,
+  scheduledPublicationMode,
+  scheduledPublicationStatus,
+  type ScheduledPublication,
+} from './publication';
+
+export {
+  approvalMode,
+  tenantApprovalPolicy,
+  type TenantApprovalPolicy,
+} from './approval-policy';

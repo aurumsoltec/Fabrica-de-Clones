@@ -9,9 +9,17 @@ import {
   cursorPaginationQuerySchema,
   idempotencyKeySchema,
 } from '@vyra/contracts';
+import { createDatabase } from '@vyra/database';
 import { AppModule } from '../src/app.module';
 import { ProblemDetailsFilter } from '../src/common/filters/problem-details.filter';
 import { ContractBody, ContractQuery } from '../src/common/pipes/contract';
+
+// pg.Pool connects lazily — none of this suite's routes touch the database,
+// so a syntactically valid, unreachable URL is enough.
+const testDatabase = createDatabase({
+  url: 'postgres://user:pass@127.0.0.1:5432/vyra_development',
+  role: 'vyra_app',
+});
 
 /**
  * Review finding 1 — the Zod validation pipe must be part of the *executable*
@@ -50,7 +58,7 @@ let app: INestApplication;
 let baseUrl: string;
 
 beforeAll(async () => {
-  const base = AppModule.register({ commitSha: 'validation01' });
+  const base = AppModule.register({ commitSha: 'validation01', database: testDatabase });
   app = await NestFactory.create(
     { ...base, controllers: [...(base.controllers ?? []), ValidationFixtureController] },
     { logger: false },
@@ -62,6 +70,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
+  await testDatabase.close();
 });
 
 type ProblemBody = {

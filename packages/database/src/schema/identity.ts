@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean, customType, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid,
+  bigint, boolean, customType, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid,
 } from 'drizzle-orm/pg-core';
 import { tenant } from './tenancy';
 
 /**
- * Identity and audit tables — `database-schema.md` §3.1 (P2.04, P2.07).
+ * Identity and audit tables — `database-schema.md` §3.1 (P2.04, P2.07),
+ * extended by migration 0004 (P3.02, P3.03, P3.06) with the internal role
+ * column, TOTP replay tracking and the session MFA gate.
  *
  * Three tenancy classifications appear here:
  *   `user`         platform-owned (§2)
@@ -20,6 +22,19 @@ const inet = customType<{ data: string }>({ dataType: () => 'inet' });
 export const userStatus = pgEnum('user_status', ['active', 'suspended', 'locked', 'closed']);
 export const userType = pgEnum('user_type', ['portal', 'internal']);
 
+/**
+ * `prd.md` §3.1 / `security-architecture.md` §2 — the six internal roles.
+ * Platform-wide, held directly by `user`, never tenant-scoped (P3.06).
+ */
+export const internalRole = pgEnum('internal_role', [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'OPERATIONS_MANAGER',
+  'CONTENT_STRATEGIST',
+  'QA_REVIEWER',
+  'PUBLISHER',
+]);
+
 /** Platform-owned (§2): no `tenant_id`, no RLS. */
 export const user = pgTable('user', {
   id: uuid('id').primaryKey(),
@@ -28,8 +43,12 @@ export const user = pgTable('user', {
   passwordHash: text('password_hash').notNull(),
   status: userStatus('status').notNull().default('active'),
   type: userType('type').notNull().default('portal'),
+  /** NOT NULL iff `type = 'internal'` (DB CHECK, migration 0004; P3.06 AC-1). */
+  internalRole: internalRole('internal_role'),
   mfaEnrolled: boolean('mfa_enrolled').notNull().default(false),
   mfaSecretEncrypted: bytea('mfa_secret_encrypted'),
+  /** RFC 6238 step index last accepted, for replay rejection (P3.03 AC-3). */
+  mfaLastUsedStep: bigint('mfa_last_used_step', { mode: 'number' }),
   failedAttempts: integer('failed_attempts').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -56,6 +75,14 @@ export const session = pgTable(
     ip: inet('ip'),
     userAgent: text('user_agent'),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * `true` — this session needs no further verification. Set `false` at
+     * creation when the holder is MFA-enrolled (a challenge is pending) or
+     * holds an MFA-mandatory role and is not yet enrolled
+     * (`security-architecture.md` §1.1, I-ID2). Every route but MFA
+     * enrol/confirm/challenge/logout requires this to be `true` (P3.02, P3.03).
+     */
+    mfaVerified: boolean('mfa_verified').notNull().default(true),
   },
   (table) => [
     index('session_user_active_idx').on(table.userId).where(sql`revoked_at IS NULL`),
@@ -93,3 +120,4 @@ export const auditRecord = pgTable(
 export type User = typeof user.$inferSelect;
 export type Session = typeof session.$inferSelect;
 export type AuditRecord = typeof auditRecord.$inferSelect;
+export type InternalRoleValue = (typeof internalRole.enumValues)[number];

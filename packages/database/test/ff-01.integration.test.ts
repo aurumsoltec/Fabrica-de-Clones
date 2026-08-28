@@ -195,9 +195,10 @@ describe('AC-4 — exceptions come only from the annotated allowlist', () => {
     }
   });
 
-  it('the three sanctioned §2.1 exceptions are exactly those in the architecture', () => {
+  it('the sanctioned §2.1 exceptions are exactly those in the architecture', () => {
     expect(NULLABLE_TENANT_TABLES.map((t) => t.table).sort()).toEqual([
       'audit_record',
+      'domain_event',
       'provider_cost_entry',
       'session',
     ]);
@@ -218,8 +219,9 @@ describe('AC-4 — exceptions come only from the annotated allowlist', () => {
   });
 
   it('no additional exception entered silently', () => {
-    // The architecture sanctions three. A fourth requires an ADR (§2.1).
-    expect(NULLABLE_TENANT_TABLES).toHaveLength(3);
+    // database-schema.md §3.7 sanctions domain_event as the fourth (P7.01); a
+    // fifth requires an ADR (§2.1).
+    expect(NULLABLE_TENANT_TABLES).toHaveLength(4);
   });
 });
 
@@ -258,7 +260,7 @@ describe('P2.10 — tenancy isolation harness (class 7)', () => {
       [u],
     );
     await admin.query(
-      `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'owner'), ($4,$5,$6,'owner')`,
+      `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user'), ($4,$5,$6,'portal_user')`,
       [randomUUID(), TENANT_A, u, randomUUID(), TENANT_B, randomUUID()],
     );
   });

@@ -126,6 +126,127 @@ export {
   type ProviderFailure,
 } from './providers/errors';
 
+// Auth — prd.md §3.1, security-architecture.md §2, §7 (P3.06)
+export {
+  ALL_ROLES,
+  INTERNAL_ROLES,
+  TENANT_ROLES,
+  internalRoleSchema,
+  isInternalRole,
+  isRole,
+  isTenantRole,
+  roleSchema,
+  tenantRoleSchema,
+  type InternalRole,
+  type Role,
+  type TenantRole,
+} from './auth/roles';
+
+export {
+  loginRequestSchema,
+  loginResponseSchema,
+  mfaChallengeRequestSchema,
+  mfaConfirmRequestSchema,
+  roleChangeRequestSchema,
+  sessionInfoSchema,
+  totpCodeSchema,
+  type LoginRequest,
+  type LoginResponse,
+  type MfaChallengeRequest,
+  type MfaConfirmRequest,
+  type RoleChangeRequest,
+  type SessionInfo,
+} from './auth/requests';
+
+// Governance and identity assets — domain-model.md §2, §3, §4 (P5)
+export {
+  CONSENT_PROPAGATION_STATES,
+  consentPropagationStateSchema,
+  consentProhibitedUsesSchema,
+  consentScopeSchema,
+  consentStatusSchema,
+  createIdentityOwnerRequestSchema,
+  grantConsentRequestSchema,
+  revokeConsentRequestSchema,
+  type ConsentPropagationState,
+  type ConsentProhibitedUses,
+  type ConsentScope,
+  type ConsentStatus,
+  type CreateIdentityOwnerRequest,
+  type GrantConsentRequest,
+  type RevokeConsentRequest,
+} from './governance/consent';
+
+export {
+  IDENTITY_ELEMENTS,
+  identityElementSchema,
+  identityVersionSchema,
+  setIdentityVersionRequestSchema,
+  type IdentityElement,
+  type IdentityVersionView,
+  type SetIdentityVersionRequest,
+} from './governance/digital-identity';
+
+export {
+  DIGITAL_TWIN_STATUSES,
+  digitalTwinStatusSchema,
+  provisionDigitalTwinRequestSchema,
+  type DigitalTwinStatus,
+  type ProvisionDigitalTwinRequest,
+} from './governance/digital-twin';
+
+export {
+  VOICE_CLONE_KINDS,
+  VOICE_CLONE_STATUSES,
+  VOICE_VERIFICATION_STATES,
+  createVoiceCloneRequestSchema,
+  voiceCloneKindSchema,
+  voiceCloneStatusSchema,
+  voiceVerificationStateSchema,
+  type CreateVoiceCloneRequest,
+  type VoiceCloneKind,
+  type VoiceCloneStatus,
+  type VoiceVerificationState,
+} from './governance/voice-clone';
+
+export {
+  digitalTwinAndVoiceStatusSchema,
+  type DigitalTwinAndVoiceStatus,
+} from './governance/status';
+
+// Generation-path idempotency declarations — architecture.md §7, FF-28 (P7.09)
+export {
+  GENERATION_IDEMPOTENCY_SURFACES,
+  GENERATION_PATHS,
+  generationIdempotencySurfaceSchema,
+  type GenerationIdempotencySurface,
+  type GenerationPathDeclaration,
+} from './generation/generation-paths';
+
+// Content — domain-model.md §6, prd.md §8.1, workflows-state-machines.md §2.1 (P8.01, P8.02)
+export {
+  createContentRequestSchema,
+  contentRequestSchema,
+  type CreateContentRequest,
+  type ContentRequestView,
+} from './content/content-request';
+
+export {
+  CONTENT_ITEM_STATES,
+  CONTENT_ITEM_BLOCKED_REASONS,
+  contentItemStateSchema,
+  contentItemBlockedReasonSchema,
+  contentItemSchema,
+  type ContentItemState,
+  type ContentItemBlockedReason,
+  type ContentItemView,
+} from './content/content-item';
+
+export {
+  rejectRequestSchema,
+  type RejectRequest,
+} from './content/workflow-actions';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,
@@ -138,3 +259,8 @@ export {
   type DomainEventPayloads,
   type PayloadOf,
 } from './events/domain-event';
+
+// Registers the P8 event payloads onto `DomainEventPayloads` via declaration
+// merging — import-for-side-effect so every consumer of `@vyra/contracts`
+// gets the merge, not only files that happen to import it directly.
+import './events/content-events';

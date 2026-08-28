@@ -38,6 +38,7 @@ export const DOMAIN_EVENT_NAMES = [
   'TwinActivated',
   'TwinRevoked',
   'VoiceCloneReady',
+  'VoiceRevoked',
   'ConsentGranted',
   'ConsentRevoked',
 ] as const;

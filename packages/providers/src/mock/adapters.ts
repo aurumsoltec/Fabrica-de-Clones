@@ -77,6 +77,15 @@ export interface MockOptions {
   scenario?: MockScenario;
   /** Capabilities the mock avatar reports. Defaults to supporting avatar-v. */
   capabilities?: CapabilitySet['capabilities'];
+  /**
+   * `MockVoiceProvider.getCloneState`'s reported state. Defaults to `'ready'`.
+   * P5.05/FF-12: a test drives the "provider has not yet confirmed
+   * verification" case (PVC's voice-captcha step still pending) by
+   * constructing the mock with `cloneState: 'pending'` — without this override
+   * the mock could not represent that scenario, since the success path always
+   * resolves the same way otherwise.
+   */
+  cloneState?: CloneState['state'];
 }
 
 const stream = (contentType: string, body: string): AssetStream => ({
@@ -158,7 +167,7 @@ export class MockVoiceProvider implements VoiceProvider {
 
   async getCloneState(ref: ProviderRef): Promise<CloneState> {
     applyScenario(this.scenario);
-    return { ref, state: 'ready' };
+    return { ref, state: this.options.cloneState ?? 'ready' };
   }
 
   async synthesize(request: SynthesisRequest): Promise<AssetStream> {

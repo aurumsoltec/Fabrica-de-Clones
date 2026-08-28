@@ -1,0 +1,94 @@
+import type { ContentItemBlockedReason, ContentItemState } from '@vyra/contracts';
+
+/**
+ * `content` (module 8, `architecture.md` §4) — "Requests, briefings, scripts,
+ * items." Owns `content_request` end to end; `content_item` and everything
+ * downstream of it (briefing, script, generation, QA, publication) is the
+ * workflow-carrying state machine and is written exclusively by `workflow`
+ * (module 10) — this module only reads them, for the portal-facing list/read
+ * routes `api-contracts.md` §3.1/§3.2 describes.
+ */
+
+export interface ContentRequestRecord {
+  id: string;
+  tenantId: string;
+  objective: string;
+  subject: string | null;
+  channel: string;
+  campaignId: string | null;
+  references: string[];
+  guidance: string | null;
+  format: string | null;
+  priority: string | null;
+  desiredDate: string | null;
+  requestedBy: string;
+  createdAt: Date;
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+/** Read-only — see `content.service.ts`'s doc comment for why there is no `insert` here. */
+export interface ContentRequestRepository {
+  findById(tenantId: string, id: string): Promise<ContentRequestRecord | null>;
+  list(tenantId: string, params: { cursor: string | null; limit: number }): Promise<Page<ContentRequestRecord>>;
+}
+
+/** `content_item`'s read shape — P8.02 AC-4: the item references its request, scripts and attempts. */
+export interface ContentItemRecord {
+  id: string;
+  tenantId: string;
+  requestId: string;
+  state: ContentItemState;
+  currentScriptId: string | null;
+  currentRenderJobId: string | null;
+  mediaAssetId: string | null;
+  campaignId: string | null;
+  blockedReasonCode: ContentItemBlockedReason | null;
+  stateEnteredAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ScriptSummary {
+  id: string;
+  contentItemId: string;
+  versionNumber: number;
+  status: 'current' | 'superseded' | 'rejected';
+  wordCount: number;
+  estimatedDurationSeconds: number;
+  createdAt: Date;
+}
+
+export interface GenerationAttemptSummary {
+  id: string;
+  contentItemId: string;
+  attemptNumber: number;
+  kind: 'voice' | 'video';
+  status: 'pending' | 'submitted' | 'completed' | 'failed';
+  startedAt: Date;
+  completedAt: Date | null;
+}
+
+export interface ContentItemReadRepository {
+  findById(tenantId: string, id: string): Promise<ContentItemRecord | null>;
+  list(
+    tenantId: string,
+    params: { cursor: string | null; limit: number; state?: ContentItemState; campaignId?: string },
+  ): Promise<Page<ContentItemRecord>>;
+  listScriptVersions(tenantId: string, contentItemId: string): Promise<ScriptSummary[]>;
+  listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]>;
+}
+
+export interface ContentRepositories {
+  requests: ContentRequestRepository;
+  items: ContentItemReadRepository;
+}
+
+export const CONTENT_UNIT_OF_WORK = Symbol('CONTENT_UNIT_OF_WORK');
+
+export interface ContentUnitOfWork {
+  run<T>(tenantId: string, fn: (repos: ContentRepositories) => Promise<T>): Promise<T>;
+}

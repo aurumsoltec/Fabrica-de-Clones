@@ -47,7 +47,41 @@ const FF14_MESSAGE =
   'packages/config/src/secrets.ts (ADR-0022). Reading it from process.env here ' +
   'bypasses Secrets Manager, rotation and redaction.';
 
+/**
+ * ADR-0009 / P7.02 AC-3 — the outbox relay is the only publisher.
+ *
+ * Application code writes a `domain_event` row (P7.01) inside its own
+ * transaction; it never talks to the queue directly, which is what makes the
+ * transactional-outbox guarantee hold. `packages/database/src/queue/**` (the
+ * SQS-backed publisher, P7.03) and the relay module itself are the sole
+ * exception.
+ */
+const QUEUE_SDK_FORBIDDEN = [
+  {
+    group: ['@aws-sdk/client-sqs', '@aws-sdk/client-sqs/*'],
+    message:
+      'ADR-0009 / P7.02 AC-3: application code may not publish to the queue directly — write a ' +
+      'domain_event row (P7.01) inside your transaction and let the outbox relay publish it.',
+  },
+];
+
 export default [
+  // ADR-0009 / P7.02 AC-3 — no direct queue publish outside the relay/queue module.
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    ignores: [
+      'packages/database/src/queue/**',
+      'packages/database/src/outbox-relay.ts',
+      // The worker harness consumes from the queue (P7.04) — it never publishes.
+      'packages/database/src/worker-harness.ts',
+      '**/*.test.{ts,mjs}',
+      '**/*.integration.test.{ts,mjs}',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: QUEUE_SDK_FORBIDDEN }],
+    },
+  },
+
   // §4.2 — the domain layer is pure.
   {
     files: ['apps/api/src/modules/*/domain/**/*.ts'],

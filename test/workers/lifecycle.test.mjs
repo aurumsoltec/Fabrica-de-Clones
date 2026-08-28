@@ -159,10 +159,15 @@ describe('AC-6 — the P1.03 dependency assertion covers all three processes', (
   const manifestOf = (worker) =>
     JSON.parse(readFileSync(join(ROOT, 'apps', worker, 'package.json'), 'utf8'));
 
-  it.each(WORKERS)('%s may depend only on packages/config and packages/observability', (worker) => {
+  // P7.04 adds @vyra/database: the worker harness's queue-consumption and
+  // tenant-context dispatch (packages/database/src/worker-harness.ts) is the
+  // one place in the fixed seven-package graph that may depend on both the
+  // queue helpers and TenantContext — see that module's doc comment.
+  it.each(WORKERS)('%s may depend only on packages/config, packages/database and packages/observability', (worker) => {
     const pkg = manifestOf(worker);
     expect([...pkg.vyra.allowedDependencies].sort()).toEqual([
       '@vyra/config',
+      '@vyra/database',
       '@vyra/observability',
     ]);
   });
@@ -170,7 +175,7 @@ describe('AC-6 — the P1.03 dependency assertion covers all three processes', (
   it.each(WORKERS)('%s declares no workspace edge outside that set', (worker) => {
     const pkg = manifestOf(worker);
     const edges = Object.keys(pkg.dependencies ?? {}).filter((d) => d.startsWith('@vyra/'));
-    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/observability']);
+    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/database', '@vyra/observability']);
   });
 
   it('FF-04 is green for the worker processes on the current tree', () => {

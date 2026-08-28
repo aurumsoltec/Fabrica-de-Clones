@@ -1,0 +1,4 @@
+{
+  "name": "governance",
+  "allowedDependencies": ["digital-identity", "digital-twin", "voice-identity"]
+}

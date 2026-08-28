@@ -6,7 +6,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, it, expect } from 'vitest';
 
 const ROOT = process.cwd();
@@ -22,6 +22,12 @@ const env = (extra = {}) => ({
   LOG_LEVEL: 'info',
   PORT: String(PORT),
   HOST: '127.0.0.1',
+  // P3 — the identity module needs a live VyraDatabase; NFR-12 environment
+  // scoping requires the URL to name "development". pg.Pool is lazy (no
+  // connection attempt until a query runs), so no reachable PostgreSQL is
+  // needed for this suite, which never calls an identity route or posts to
+  // the webhook route.
+  DATABASE_URL: 'postgres://vyra_app:x@127.0.0.1:5432/vyra_development',
   ...extra,
 });
 
@@ -133,29 +139,62 @@ describe('AC-4 — the health route returns the running commit SHA over HTTP', (
   }, 90_000);
 });
 
-describe('AC-5 — apps/api depends only on contracts, config and observability', () => {
+describe('AC-5 — apps/api\'s dependency edges are exactly what P1, P3, P5 and P7 declare', () => {
+  /**
+   * Wave 1 (P1.08) shipped exactly `config`, `contracts`, `observability` —
+   * that snapshot is history now, verifiable in the P1 commits, not a live
+   * invariant: `architecture.md` §2.2 always intended `apps/api` to gain
+   * `database` and `security` once a real domain module needed them, and P3's
+   * `identity` module (module 1, architecture.md §4) is that module.
+   * `providers` joined in P5: `digital-twin` and `voice-identity` (modules 5
+   * and 6) construct `AvatarProvider`/`VoiceProvider` instances (mock by
+   * default — GATE-HG02, GATE-EL01) and pass them into the module graph from
+   * `main.ts`, so the edge is `apps/api`'s, not worker-only anymore. `security`
+   * also serves P7.06's webhook signature-verification port, alongside P3's
+   * password/session/MFA primitives. What remains invariant is that the edge
+   * set is *exactly* declared — no undeclared or accidental dependency —
+   * which these tests still check against the current, wider, equally exact
+   * set.
+   */
+  const EXPECTED_EDGES = [
+    '@vyra/config',
+    '@vyra/contracts',
+    '@vyra/database',
+    '@vyra/observability',
+    '@vyra/providers',
+    '@vyra/security',
+  ];
+
   it('declares exactly that set', () => {
     const pkg = JSON.parse(readFileSync(join(API, 'package.json'), 'utf8'));
-    expect([...pkg.vyra.allowedDependencies].sort()).toEqual([
-      '@vyra/config',
-      '@vyra/contracts',
-      '@vyra/observability',
-    ]);
+    expect([...pkg.vyra.allowedDependencies].sort()).toEqual(EXPECTED_EDGES);
   });
 
   it('has no workspace edge outside that set', () => {
     const pkg = JSON.parse(readFileSync(join(API, 'package.json'), 'utf8'));
     const edges = Object.keys(pkg.dependencies).filter((d) => d.startsWith('@vyra/'));
-    expect(edges.sort()).toEqual(['@vyra/config', '@vyra/contracts', '@vyra/observability']);
+    expect(edges.sort()).toEqual(EXPECTED_EDGES);
   });
 
-  it('imports neither packages/database nor packages/providers — they do not exist yet', () => {
+  it('imports @vyra/database (identity P3 / webhook intake P7.06) and @vyra/providers (digital-twin/voice-identity, P5)', () => {
+    // The webhook intake's own module/controller and the two bootstrap files
+    // that wire it in are excluded: they prove nothing about whether the
+    // *domain* modules (identity, governance) still use these packages, which
+    // is the property this test actually pins.
+    const exempt = new Set([
+      'webhooks/webhooks.controller.ts',
+      'webhooks/webhooks.module.ts',
+      'app.module.ts',
+      'main.ts',
+    ]);
     const source = readdirSync(join(API, 'src'), { recursive: true })
       .filter((f) => typeof f === 'string' && f.endsWith('.ts'))
+      .map((f) => f.split(sep).join('/'))
+      .filter((f) => !exempt.has(f))
       .map((f) => readFileSync(join(API, 'src', f), 'utf8'))
       .join('\n');
-    expect(source).not.toContain('@vyra/database');
-    expect(source).not.toContain('@vyra/providers');
+    expect(source).toContain('@vyra/database');
+    expect(source).toContain('@vyra/providers');
   });
 
   it('FF-04 covers apps/* and is green', () => {
@@ -239,20 +278,49 @@ describe('AC-6 — apps/api is stateless (NFR-11, precursor to FF-21)', () => {
   });
 });
 
-describe('AC-2 — the module layout is declared and empty', () => {
+describe('AC-2 — the module layout has a single, still-honoured registration point', () => {
   it('has a single documented domain-module registration point', () => {
     const appModule = readFileSync(join(API, 'src', 'app.module.ts'), 'utf8');
     expect(appModule).toContain('DOMAIN_MODULES');
     expect(existsSync(join(API, 'src', 'modules', 'README.md'))).toBe(true);
   });
 
-  it('registers no domain module in wave 1 (epic P1 NG1)', () => {
+  /**
+   * Epic P1 NG1 forbade shipping any of `architecture.md` §4's 23 modules
+   * ahead of the epic that owns it — true of wave 1 as a historical fact, and
+   * still true today: no module is registered ahead of its epic. `identity`
+   * (module 1) is P3's; `digital-identity`, `digital-twin`, `voice-identity`
+   * and `governance` (modules 4, 5, 6, 21) are P5's; `content` and `workflow`
+   * (modules 8, 10) are P8's — not a placeholder, not a module some other
+   * epic owns.
+   *
+   * `identity`, `governance`, `content` and `workflow` all need a live
+   * `VyraDatabase` at boot, so none sits in the static, options-free
+   * `DOMAIN_MODULES` array a later options-free module still would;
+   * `app.module.ts` documents why. `digital-identity`, `digital-twin` and
+   * `voice-identity` are registered only nested inside `governance`'s own
+   * `imports` (its declared `allowedDependencies`), never a second time at
+   * `AppModule`'s top level — that is what keeps each of their controllers
+   * bound exactly once; `workflow` reuses that same built `governance`
+   * instance rather than importing `digital-twin`/`voice-identity` itself
+   * (P8.08's `WorkflowModuleOptions.governanceModule` doc comment). `
+   * DOMAIN_MODULES` itself stays empty, which is what the first assertion
+   * below still pins.
+   */
+  it('registers exactly the modules the current epic state owns (P3: identity; P5: governance + its dependencies; P8: content, workflow)', () => {
     const appModule = readFileSync(join(API, 'src', 'app.module.ts'), 'utf8');
     expect(appModule).toMatch(/DOMAIN_MODULES[^=]*=\s*\[\s*\]/);
+    expect(appModule).toContain('IdentityModule');
+    expect(appModule).toContain('GovernanceModule');
+    expect(appModule).toContain('ContentModule');
+    expect(appModule).toContain('WorkflowModule');
 
-    const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true }).filter((e) =>
-      e.isDirectory(),
-    );
-    expect(modules).toEqual([]);
+    const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+    expect(modules).toEqual([
+      'content', 'digital-identity', 'digital-twin', 'governance', 'identity', 'voice-identity', 'workflow',
+    ]);
   });
 });

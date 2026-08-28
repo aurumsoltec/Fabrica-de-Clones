@@ -17,6 +17,13 @@ export {
 
 export { createDatabase, withClient, type VyraDatabase, type VyraDrizzle } from './pool';
 
+/**
+ * Re-exported so a consumer (e.g. `apps/api`'s repositories) can type a
+ * transaction client without taking its own dependency on `pg` — this
+ * package is the sole sanctioned driver owner (architecture.md §2.2).
+ */
+export type { PoolClient } from 'pg';
+
 export {
   MIGRATIONS_TABLE,
   checksumOf,
@@ -27,6 +34,7 @@ export {
 } from './migrate';
 
 export {
+  PLATFORM_TENANT_ID,
   SCOPE_GUC,
   TENANT_GUC,
   TenantContextRequiredError,
@@ -48,5 +56,133 @@ export {
   checkNullableExceptions,
   type Ff01Violation,
 } from './fitness/ff-01';
+
+export {
+  APPEND_ONLY_TABLES,
+  checkFf11,
+  type Ff11Violation,
+} from './fitness/ff-11';
+
+export {
+  foldUsageBalance,
+  type FoldableLedgerEntry,
+  type LedgerEntryDirection,
+  type LedgerEntryType,
+  type UsageBalanceInput,
+} from './usage/ledger';
+
+export {
+  getUsageBalance,
+  type UsageBalance,
+} from './usage/balance';
+
+export {
+  UsageCommitIsFinalError,
+  adjustUsage,
+  commitUsage,
+  releaseUsage,
+  reserveUsage,
+  type AdjustUsageInput,
+  type AdjustUsageResult,
+  type CommitUsageInput,
+  type CommitUsageResult,
+  type ReleaseUsageInput,
+  type ReleaseUsageResult,
+  type ReserveUsageInput,
+  type ReserveUsageResult,
+  type UsageLedgerEntryRow,
+  type UsageReservationRow,
+} from './usage/operations';
+
+export {
+  recordPlatformProviderCost,
+  recordProviderCost,
+  recordTenantProviderCost,
+  type KnownProviderCostInput,
+  type ProviderCostEntryRow,
+  type RecordProviderCostInput,
+  type RecordProviderCostResult,
+  type UnknownProviderCostInput,
+} from './provider-cost/operations';
+
+export {
+  createSubscription,
+  deriveEntitlement,
+  getActiveBillingCycle,
+  getEntitlement,
+  getPlanByCode,
+  getSubscription,
+  isSubscriptionActiveState,
+  listPlans,
+  openBillingCycle,
+  recordPaymentStatus,
+  type BillingCycleRow,
+  type CreateSubscriptionInput,
+  type EntitlementRow,
+  type OpenBillingCycleInput,
+  type PlanRow,
+  type RecordPaymentStatusInput,
+  type SubscriptionRow,
+} from './subscription/operations';
+
+export {
+  checkWebhookEventUniqueIndex,
+  type Ff24Violation,
+} from './fitness/ff-24';
+
+export {
+  DomainEventTenantMismatchError,
+  writeDomainEvent,
+  type WriteDomainEventInput,
+} from './outbox';
+
+export {
+  runRelayOnce,
+  type OutboxPublisher,
+  type PublishableDomainEvent,
+  type RelayRunOptions,
+  type RelayRunResult,
+} from './outbox-relay';
+
+export * as queue from './queue';
+
+export {
+  DEFAULT_IDEMPOTENCY_TTL_MS,
+  IdempotencyKeyConflictError,
+  withIdempotencyKey,
+  type WithIdempotencyKeyParams,
+} from './idempotency';
+
+export {
+  runReconciliationOnce,
+  type ReconcileOneOutcome,
+  type ReconciliationItem,
+  type ReconciliationRunOptions,
+  type ReconciliationRunResult,
+  type ReconciliationSource,
+} from './reconciliation';
+
+export {
+  recordWebhookEvent,
+  type RecordWebhookEventInput,
+  type RecordWebhookEventResult,
+} from './webhook-events';
+
+export {
+  MISSING_TENANT_CONTEXT,
+  consumeOnce,
+  type ConsumeOnceOptions,
+  type ConsumeOutcome,
+  type JobHandler,
+} from './worker-harness';
+
+export {
+  DEFAULT_APPROVAL_POLICY,
+  getApprovalPolicy,
+  setApprovalPolicy,
+  type ApprovalMode,
+  type ApprovalPolicy,
+  type SetApprovalPolicyInput,
+} from './approval-policy';
 
 export * as schema from './schema';

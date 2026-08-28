@@ -7,6 +7,8 @@ const validApiEnv = {
   APP_ENV: 'staging',
   PORT: '8080',
   COMMIT_SHA: 'abc1234',
+  // NFR-12 environment-scoped (P3): must name "staging" and no other environment.
+  DATABASE_URL: 'postgres://vyra_app:x@localhost:5432/vyra_staging',
 };
 
 describe('typed loading, parsed once at boot (AC-1)', () => {

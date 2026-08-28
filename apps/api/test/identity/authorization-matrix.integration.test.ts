@@ -1,0 +1,506 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { INTERNAL_ROLES, type InternalRole } from '@vyra/contracts';
+// @ts-expect-error — plain JS analyzer (scripts/fitness/lib), no .d.ts; the
+// class 6 suite deliberately reuses P3.07's own manifest, not a re-declared copy.
+import { analyzeApiRoutes } from '../../../../scripts/fitness/lib/route-manifest.mjs';
+import {
+  bootTestApp,
+  currentTestTotpCode,
+  encryptTestMfaSecret,
+  newTestTotpSecret,
+  stopHarness,
+  type TestApp,
+} from './support/test-app';
+
+/**
+ * P3.09 — the class 6 authorization matrix: every route (from the P3.07
+ * manifest) × every role, with an explicit expected allow/deny (AC-1, AC-2).
+ * A route the manifest finds with no entry in EXPECTATIONS fails the suite
+ * outright — an unspecified cell is a failure, not a skip.
+ *
+ * "Allow" is a guard-level signal, not full business success: a request that
+ * reaches the handler (any status other than 401/403) proves the guard let
+ * it through, which is what P3.06's server-side authorization decides.
+ *
+ * Every cell that would otherwise mutate shared state (logout revokes the
+ * session used; self-delete revokes it too; MFA enrol/confirm/challenge
+ * change `mfa_enrolled` and consume a replay-tracked TOTP step *per user*,
+ * not per session) uses a brand-new, single-use seeded user — never the
+ * long-lived shared `actors` map other cells (GET session, GET sessions,
+ * the two /control/* routes) safely reuse.
+ */
+
+type RoleToken = 'unauthenticated' | InternalRole | 'portal_user';
+const ROLE_TOKENS: readonly RoleToken[] = ['unauthenticated', ...INTERNAL_ROLES, 'portal_user'];
+const MFA_MANDATORY: readonly InternalRole[] = ['SUPER_ADMIN', 'ADMIN'];
+
+interface Actor {
+  cookieHeader: string;
+  csrf: string;
+  userId: string;
+}
+
+let t: TestApp;
+let targetUserId: string; // an internal user, target of the two /control/users/{id}/* routes
+const actors = new Map<RoleToken, Actor>();
+
+function cookiesFrom(res: request.Response): { cookieHeader: string; csrf: string } {
+  const cookies = res.headers['set-cookie'] as unknown as string[];
+  const cookieHeader = cookies.map((c) => c.split(';')[0]).join('; ');
+  const csrfMatch = /vyra_csrf=([^;]+)/.exec(cookies.find((c) => c.startsWith('vyra_csrf=')) ?? '');
+  if (!csrfMatch) throw new Error('cookiesFrom: no vyra_csrf cookie in response');
+  return { cookieHeader, csrf: csrfMatch[1]! };
+}
+
+/** A brand-new, fully authenticated (MFA-verified where mandatory) session for `role`. Never shared. */
+async function freshDisposableSession(
+  role: Exclude<RoleToken, 'unauthenticated'>,
+): Promise<{ cookieHeader: string; csrf: string; userId: string; totpSecret?: string }> {
+  if (role === 'portal_user') {
+    const user = await t.seedPortalUser();
+    const login = await request(t.server).post('/api/v1/auth/login').send({ email: user.email, password: user.password });
+    return { ...cookiesFrom(login), userId: user.id };
+  }
+  if (MFA_MANDATORY.includes(role as InternalRole)) {
+    const secret = newTestTotpSecret();
+    const user = await t.seedInternalUser({
+      internalRole: role as InternalRole,
+      mfaEnrolled: true,
+      mfaSecretEncrypted: encryptTestMfaSecret(secret),
+    });
+    const login = await request(t.server).post('/api/v1/auth/login').send({ email: user.email, password: user.password });
+    const { cookieHeader, csrf } = cookiesFrom(login);
+    await request(t.server)
+      .post('/api/v1/auth/mfa/challenge')
+      .set('Cookie', cookieHeader)
+      .set('X-CSRF-Token', csrf)
+      .send({ code: currentTestTotpCode(secret) });
+    return { cookieHeader, csrf, userId: user.id, totpSecret: secret };
+  }
+  const user = await t.seedInternalUser({ internalRole: role as InternalRole });
+  const login = await request(t.server).post('/api/v1/auth/login').send({ email: user.email, password: user.password });
+  return { ...cookiesFrom(login), userId: user.id };
+}
+
+/**
+ * A brand-new MFA-enrolled user's session, pending challenge (never
+ * consumed) — for the `mfa/challenge` cell specifically, which must present
+ * its own code itself. `freshDisposableSession` already completes one
+ * challenge internally (so its result is usable everywhere else without a
+ * second step), which would make a second `currentTotpCode` call for the
+ * same secret, moments later, a replay of the same 30s-window code.
+ */
+async function freshPendingMfaSession(
+  role: InternalRole,
+): Promise<{ cookieHeader: string; csrf: string; totpSecret: string }> {
+  const secret = newTestTotpSecret();
+  const user = await t.seedInternalUser({
+    internalRole: role,
+    mfaEnrolled: true,
+    mfaSecretEncrypted: encryptTestMfaSecret(secret),
+  });
+  const login = await request(t.server).post('/api/v1/auth/login').send({ email: user.email, password: user.password });
+  return { ...cookiesFrom(login), totpSecret: secret };
+}
+
+/**
+ * A fresh tenant + identity_owner + active consent, seeded directly (bypassing
+ * governance's own HTTP surface, exactly as `test-app.ts` seeds `tenant`/
+ * `user` directly). Used only so the digital-twin/voice-clone provisioning
+ * routes' guard-allow cells reach a real business outcome instead of a
+ * `consent_revoked` 403 that would be indistinguishable from a guard deny.
+ */
+async function seedActiveConsent(): Promise<{ tenantId: string; consentId: string }> {
+  const tenantId = randomUUID();
+  await t.admin.query(`INSERT INTO tenant (id, name, slug) VALUES ($1, $2, $3)`, [
+    tenantId,
+    `Matrix ${tenantId.slice(0, 8)}`,
+    `matrix-${tenantId.slice(0, 8)}`,
+  ]);
+  const ownerId = randomUUID();
+  await t.admin.query('BEGIN');
+  await t.admin.query(`SET LOCAL ROLE vyra_app`);
+  await t.admin.query(`SELECT set_config('vyra.tenant_id', $1, true)`, [tenantId]);
+  await t.admin.query(`INSERT INTO identity_owner (id, tenant_id, full_name) VALUES ($1, $2, 'Matrix Owner')`, [
+    ownerId,
+    tenantId,
+  ]);
+  const consentId = randomUUID();
+  await t.admin.query(
+    `INSERT INTO consent (id, tenant_id, identity_owner_id, scope, prohibited_uses, consent_version, evidence_ref, valid_from, granted_by)
+     VALUES ($1, $2, $3, '{"allowedUses":["marketing_video"]}', '[]', 1, 'matrix-evidence', now(), $4)`,
+    [consentId, tenantId, ownerId, targetUserId],
+  );
+  await t.admin.query('COMMIT');
+  return { tenantId, consentId };
+}
+
+async function fetchOwnSessionId(cookieHeader: string): Promise<string> {
+  const list = await request(t.server).get('/api/v1/auth/sessions').set('Cookie', cookieHeader);
+  const current = list.body.data.find((s: { current: boolean }) => s.current);
+  return current.id;
+}
+
+beforeAll(async () => {
+  t = await bootTestApp();
+
+  const target = await t.seedInternalUser({ internalRole: 'OPERATIONS_MANAGER' });
+  targetUserId = target.id;
+
+  for (const role of INTERNAL_ROLES) {
+    const session = await freshDisposableSession(role);
+    actors.set(role, session);
+  }
+  actors.set('portal_user', await freshDisposableSession('portal_user'));
+}, 60_000);
+
+afterAll(async () => {
+  await t?.close();
+  stopHarness();
+});
+
+/** One HTTP call for `role` against `routeKey`, returning the response. */
+async function callAs(role: RoleToken, routeKey: string) {
+  const actor = role === 'unauthenticated' ? null : actors.get(role)!;
+  const cookie = actor ? { Cookie: actor.cookieHeader } : {};
+  const csrf = actor ? { 'X-CSRF-Token': actor.csrf } : {};
+
+  switch (routeKey) {
+    case 'GET /api/v1/health':
+      return request(t.server).get('/api/v1/health');
+
+    case 'POST /api/v1/auth/logout': {
+      if (role === 'unauthenticated') return request(t.server).post('/api/v1/auth/logout');
+      const fresh = await freshDisposableSession(role);
+      return request(t.server)
+        .post('/api/v1/auth/logout')
+        .set('Cookie', fresh.cookieHeader)
+        .set('X-CSRF-Token', fresh.csrf);
+    }
+
+    case 'GET /api/v1/auth/session':
+      return request(t.server).get('/api/v1/auth/session').set(cookie);
+
+    case 'GET /api/v1/auth/sessions':
+      return request(t.server).get('/api/v1/auth/sessions').set(cookie);
+
+    case 'DELETE /api/v1/auth/sessions/:id': {
+      if (role === 'unauthenticated') return request(t.server).delete('/api/v1/auth/sessions/no-session');
+      const fresh = await freshDisposableSession(role);
+      const id = await fetchOwnSessionId(fresh.cookieHeader);
+      return request(t.server)
+        .delete(`/api/v1/auth/sessions/${id}`)
+        .set('Cookie', fresh.cookieHeader)
+        .set('X-CSRF-Token', fresh.csrf);
+    }
+
+    case 'POST /api/v1/auth/mfa/enroll': {
+      if (role === 'unauthenticated') return request(t.server).post('/api/v1/auth/mfa/enroll');
+      const fresh = await freshDisposableSession(role);
+      return request(t.server)
+        .post('/api/v1/auth/mfa/enroll')
+        .set('Cookie', fresh.cookieHeader)
+        .set('X-CSRF-Token', fresh.csrf);
+    }
+
+    case 'POST /api/v1/auth/mfa/confirm': {
+      // A never-enrolled (or already-enrolled, for the MFA-mandatory two)
+      // disposable user always 409s before the code is even checked — a
+      // guard-allow signal distinct from 401/403, regardless of code content.
+      if (role === 'unauthenticated') {
+        return request(t.server).post('/api/v1/auth/mfa/confirm').send({ code: '000000' });
+      }
+      const fresh = await freshDisposableSession(role);
+      return request(t.server)
+        .post('/api/v1/auth/mfa/confirm')
+        .set('Cookie', fresh.cookieHeader)
+        .set('X-CSRF-Token', fresh.csrf)
+        .send({ code: '000000' });
+    }
+
+    case 'POST /api/v1/auth/mfa/challenge': {
+      if (role === 'unauthenticated') {
+        return request(t.server).post('/api/v1/auth/mfa/challenge').send({ code: '000000' });
+      }
+      if (MFA_MANDATORY.includes(role as InternalRole)) {
+        // Genuinely pending (never challenged) — its current code is unused.
+        const pending = await freshPendingMfaSession(role as InternalRole);
+        return request(t.server)
+          .post('/api/v1/auth/mfa/challenge')
+          .set('Cookie', pending.cookieHeader)
+          .set('X-CSRF-Token', pending.csrf)
+          .send({ code: currentTestTotpCode(pending.totpSecret) });
+      }
+      // Not MFA-enrolled at all — MfaNotEnrolledError (409) regardless of code.
+      const fresh = await freshDisposableSession(role);
+      return request(t.server)
+        .post('/api/v1/auth/mfa/challenge')
+        .set('Cookie', fresh.cookieHeader)
+        .set('X-CSRF-Token', fresh.csrf)
+        .send({ code: '000000' });
+    }
+
+    case 'POST /api/v1/control/users/:id/roles':
+      return request(t.server)
+        .post(`/api/v1/control/users/${targetUserId}/roles`)
+        .set(cookie)
+        .set(csrf)
+        .send({ internalRole: 'OPERATIONS_MANAGER' });
+
+    case 'POST /api/v1/control/users/:id/sessions/revoke':
+      return request(t.server).post(`/api/v1/control/users/${targetUserId}/sessions/revoke`).set(cookie).set(csrf);
+
+    // ── P5 — governance, digital-twin, voice-identity ──────────────────────
+    case 'POST /api/v1/studio/identity-owners':
+      return request(t.server)
+        .post('/api/v1/studio/identity-owners')
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), fullName: 'Matrix Test Owner' });
+
+    case 'POST /api/v1/studio/consents':
+      return request(t.server)
+        .post('/api/v1/studio/consents')
+        .set(cookie)
+        .set(csrf)
+        .send({
+          tenantId: randomUUID(),
+          identityOwnerId: randomUUID(),
+          scope: { allowedUses: ['marketing_video'] },
+          evidenceRef: 'matrix-test-evidence',
+        });
+
+    case 'POST /api/v1/studio/digital-twins/:id/provision': {
+      const { tenantId, consentId } = await seedActiveConsent();
+      return request(t.server)
+        .post(`/api/v1/studio/digital-twins/${randomUUID()}/provision`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId, consentId, displayName: 'Matrix Test Twin' });
+    }
+
+    case 'POST /api/v1/studio/voice-clones/:id/verify-start': {
+      const { tenantId, consentId } = await seedActiveConsent();
+      return request(t.server)
+        .post(`/api/v1/studio/voice-clones/${randomUUID()}/verify-start`)
+        .set(cookie)
+        .set(csrf)
+        .send({
+          tenantId,
+          consentId,
+          kind: 'INSTANT',
+          displayName: 'Matrix Test Voice',
+          sampleAssetRefs: ['sample-1'],
+        });
+    }
+
+    case 'POST /api/v1/control/consents/:id/revoke':
+      return request(t.server)
+        .post(`/api/v1/control/consents/${randomUUID()}/revoke`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), reason: 'matrix test' });
+
+    // No shared actor holds an `identity_owner_grant` (P5.02 AC-3, EX-P5-02a),
+    // so every role — including portal_user — is correctly denied here;
+    // apps/api/test/governance covers the positive (real owner) case.
+    case 'POST /api/v1/consents/:id/revoke':
+      if (role === 'unauthenticated') {
+        return request(t.server).post(`/api/v1/consents/${randomUUID()}/revoke`).send({ reason: 'matrix test' });
+      }
+      return request(t.server)
+        .post(`/api/v1/consents/${randomUUID()}/revoke`)
+        .set(cookie)
+        .set(csrf)
+        .send({ reason: 'matrix test' });
+
+    case 'GET /api/v1/digital-twin/status':
+      return request(t.server).get('/api/v1/digital-twin/status').set(cookie);
+
+    // ── P8 — content requests/items, workflow transitions ──────────────────
+    case 'GET /api/v1/content-requests':
+      return request(t.server).get('/api/v1/content-requests').set(cookie);
+
+    case 'GET /api/v1/content-requests/:id':
+      return request(t.server).get(`/api/v1/content-requests/${randomUUID()}`).set(cookie);
+
+    case 'GET /api/v1/content-items':
+      return request(t.server).get('/api/v1/content-items').set(cookie);
+
+    case 'GET /api/v1/content-items/:id':
+      return request(t.server).get(`/api/v1/content-items/${randomUUID()}`).set(cookie);
+
+    case 'POST /api/v1/content-requests':
+      return request(t.server)
+        .post('/api/v1/content-requests')
+        .set(cookie)
+        .set(csrf)
+        .send({ objective: 'Matrix test objective', channel: 'instagram' });
+
+    case 'POST /api/v1/content-items/:id/script/approve':
+      return request(t.server).post(`/api/v1/content-items/${randomUUID()}/script/approve`).set(cookie).set(csrf);
+
+    case 'POST /api/v1/content-items/:id/script/reject':
+      return request(t.server)
+        .post(`/api/v1/content-items/${randomUUID()}/script/reject`)
+        .set(cookie)
+        .set(csrf)
+        .send({ reason: 'matrix test' });
+
+    case 'POST /api/v1/content-items/:id/video/approve':
+      return request(t.server).post(`/api/v1/content-items/${randomUUID()}/video/approve`).set(cookie).set(csrf);
+
+    case 'POST /api/v1/content-items/:id/video/reject':
+      return request(t.server)
+        .post(`/api/v1/content-items/${randomUUID()}/video/reject`)
+        .set(cookie)
+        .set(csrf)
+        .send({ reason: 'matrix test' });
+
+    case 'POST /api/v1/content-items/:id/cancel':
+      return request(t.server).post(`/api/v1/content-items/${randomUUID()}/cancel`).set(cookie).set(csrf);
+
+    default:
+      throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
+  }
+}
+
+type Verdict = 'allow' | 'deny';
+
+function allFor(verdict: Verdict): Record<RoleToken, Verdict> {
+  return Object.fromEntries(ROLE_TOKENS.map((r) => [r, verdict])) as Record<RoleToken, Verdict>;
+}
+
+function authenticatedOnly(): Record<RoleToken, Verdict> {
+  return { ...allFor('allow'), unauthenticated: 'deny' };
+}
+
+function onlyFor(allowed: RoleToken[]): Record<RoleToken, Verdict> {
+  const table = allFor('deny');
+  for (const role of allowed) table[role] = 'allow';
+  return table;
+}
+
+/** Every route × role cell, explicit. A missing key fails the suite (AC-2). */
+const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
+  'GET /api/v1/health': allFor('allow'),
+  'POST /api/v1/auth/logout': authenticatedOnly(),
+  'GET /api/v1/auth/session': authenticatedOnly(),
+  'GET /api/v1/auth/sessions': authenticatedOnly(),
+  'DELETE /api/v1/auth/sessions/:id': authenticatedOnly(),
+  'POST /api/v1/auth/mfa/enroll': authenticatedOnly(),
+  'POST /api/v1/auth/mfa/confirm': authenticatedOnly(),
+  'POST /api/v1/auth/mfa/challenge': authenticatedOnly(),
+  'POST /api/v1/control/users/:id/roles': onlyFor(['SUPER_ADMIN']),
+  'POST /api/v1/control/users/:id/sessions/revoke': onlyFor(['SUPER_ADMIN', 'ADMIN']),
+  // login is 'public' and role-invariant by construction (every caller is
+  // allowed regardless of identity) — proven directly, not per-role, in
+  // login.integration.test.ts; folding it into this per-role matrix would
+  // conflate the route's own credential-validation 401 with a guard 401.
+
+  // ── P5 — governance, digital-twin, voice-identity ──────────────────────
+  'POST /api/v1/studio/identity-owners': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/consents': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/digital-twins/:id/provision': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/voice-clones/:id/verify-start': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/control/consents/:id/revoke': onlyFor(['SUPER_ADMIN']),
+  'GET /api/v1/digital-twin/status': onlyFor(['portal_user']),
+  // P5.02 AC-3, EX-P5-02a — identity-owner-only, checked in the service
+  // (session-wide roles never compute `identity_owner`, see
+  // session.service.ts): no shared actor holds the grant, so every role
+  // denies here, including portal_user. governance/consent-revoke.
+  // integration.test.ts covers the positive case with a real identity owner.
+  'POST /api/v1/consents/:id/revoke': allFor('deny'),
+
+  // ── P8 — content requests/items, workflow transitions ──────────────────
+  'GET /api/v1/content-requests': onlyFor(['portal_user']),
+  'GET /api/v1/content-requests/:id': onlyFor(['portal_user']),
+  'GET /api/v1/content-items': onlyFor(['portal_user']),
+  'GET /api/v1/content-items/:id': onlyFor(['portal_user']),
+  'POST /api/v1/content-requests': onlyFor(['portal_user', 'CONTENT_STRATEGIST']),
+  'POST /api/v1/content-items/:id/script/approve': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/script/reject': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/video/approve': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/video/reject': onlyFor(['portal_user']),
+  'POST /api/v1/content-items/:id/cancel': onlyFor(['portal_user', 'OPERATIONS_MANAGER']),
+};
+
+interface ManifestRoute {
+  method: string;
+  path: string;
+}
+
+describe('class 6 — authorization matrix, driven by the FF-17 manifest', () => {
+  const { routes } = analyzeApiRoutes(process.cwd()) as { routes: ManifestRoute[] };
+  // login and the webhook intake are both 'public' and role-invariant by
+  // construction (every caller reaches the same guard-independent outcome
+  // regardless of session identity) — each is proven directly, not per-role,
+  // in its own suite (login.integration.test.ts; webhooks.integration.test.ts,
+  // P7.06). Folding either into this per-role matrix would conflate the
+  // route's own credential/signature-validation failure with a guard denial.
+  const EXCLUDED_FROM_MATRIX = new Set(['POST /api/v1/auth/login', 'POST /api/v1/webhooks/:provider']);
+  const manifestKeys: string[] = [...new Set(routes.map((r) => `${r.method} ${r.path}`))].filter(
+    (key: string) => !EXCLUDED_FROM_MATRIX.has(key),
+  );
+
+  it('AC-2 — every manifest route has an explicit expectation row (an unspecified cell fails the suite)', () => {
+    const missing = manifestKeys.filter((key) => !(key in EXPECTATIONS));
+    expect(missing, `routes with no EXPECTATIONS entry: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('every EXPECTATIONS entry corresponds to a real manifest route (no stale rows)', () => {
+    const stale = Object.keys(EXPECTATIONS).filter((key) => !manifestKeys.includes(key));
+    expect(stale, `EXPECTATIONS rows with no matching route: ${stale.join(', ')}`).toEqual([]);
+  });
+
+  for (const routeKey of Object.keys(EXPECTATIONS)) {
+    describe(routeKey, () => {
+      for (const role of ROLE_TOKENS) {
+        const expected = EXPECTATIONS[routeKey]![role];
+        it(`${role} → ${expected}`, async () => {
+          const res = await callAs(role, routeKey);
+          if (expected === 'deny') {
+            // AC-4/EX-P3-04 — a real deny, never a filtered 200.
+            expect([401, 403]).toContain(res.status);
+          } else {
+            expect([401, 403]).not.toContain(res.status);
+          }
+        });
+      }
+    });
+  }
+});
+
+describe('class 6 AC-3 — cross-tenant / cross-user attempts for tenant-scoped roles', () => {
+  it("EX-P3-04 companion: a second portal user cannot revoke the first portal user's session (object-scope, not role)", async () => {
+    const victim = await freshDisposableSession('portal_user');
+    const victimSessionId = await fetchOwnSessionId(victim.cookieHeader);
+    const attacker = actors.get('portal_user')!;
+
+    const res = await request(t.server)
+      .delete(`/api/v1/auth/sessions/${victimSessionId}`)
+      .set('Cookie', attacker.cookieHeader)
+      .set('X-CSRF-Token', attacker.csrf);
+
+    // api-contracts.md §2 — object-scope mismatch renders 404, never 403:
+    // distinct from a role-based deny, and still a real deny either way.
+    expect(res.status).toBe(404);
+
+    const stillWorks = await request(t.server).get('/api/v1/auth/session').set('Cookie', victim.cookieHeader);
+    expect(stillWorks.status).toBe(200);
+  });
+
+  it("an internal role cannot be used to bypass a portal user's own-session object scope", async () => {
+    const victim = await freshDisposableSession('portal_user');
+    const victimSessionId = await fetchOwnSessionId(victim.cookieHeader);
+    const internalActor = actors.get('OPERATIONS_MANAGER')!;
+
+    const res = await request(t.server)
+      .delete(`/api/v1/auth/sessions/${victimSessionId}`)
+      .set('Cookie', internalActor.cookieHeader)
+      .set('X-CSRF-Token', internalActor.csrf);
+    expect(res.status).toBe(404);
+  });
+});
