@@ -67,4 +67,10 @@ export class ContentService {
     if (!script) throw new ScriptNotFoundError(contentItemId);
     return script;
   }
+
+  /** P15.06 AC-3 — "the screen states that approval was applied by policy." */
+  async getScriptApprovalMode(tenantId: string): Promise<'MANUAL' | 'AUTO'> {
+    const policy = await this.uow.run(tenantId, (repos) => repos.approvalPolicy.get());
+    return policy.scriptApprovalMode;
+  }
 }

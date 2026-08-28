@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { withTenant, type VyraDatabase } from '@vyra/database';
+import { getApprovalPolicy, withTenant, type VyraDatabase } from '@vyra/database';
 import { DATABASE } from '../../../common/database/database.tokens';
 import type { ContentRepositories, ContentUnitOfWork } from '../domain/ports';
 import { PgContentItemReadRepository, PgContentRequestRepository } from './content-repositories';
@@ -13,6 +13,7 @@ export class PgContentUnitOfWork implements ContentUnitOfWork {
       const repos: ContentRepositories = {
         requests: new PgContentRequestRepository(tx.client),
         items: new PgContentItemReadRepository(tx.client),
+        approvalPolicy: { get: () => getApprovalPolicy(tx) },
       };
       return fn(repos);
     });

@@ -15,6 +15,9 @@ import type { TestApp } from '../../identity/support/test-app';
 export interface WorkflowFixture {
   tenantId: string;
   portalUserId: string;
+  /** For a test that needs a real HTTP session, not only an engine-level `TransitionActor` (`portalActor`). */
+  portalEmail: string;
+  portalPassword: string;
   internalUsers: Record<InternalRoleToken, string>;
   identityOwnerId: string;
   consentId: string;
@@ -96,6 +99,8 @@ export async function seedWorkflowFixture(t: TestApp): Promise<WorkflowFixture> 
   return {
     tenantId,
     portalUserId: portal.id,
+    portalEmail: portal.email,
+    portalPassword: portal.password,
     internalUsers,
     identityOwnerId,
     consentId,

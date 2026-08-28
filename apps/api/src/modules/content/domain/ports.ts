@@ -110,9 +110,15 @@ export interface ContentItemReadRepository {
   findCurrentScript(tenantId: string, contentItemId: string): Promise<ScriptDetail | null>;
 }
 
+/** P15.06 AC-3 — the tenant's own script/video acceptance-step configuration (P8.09, migration 0021). */
+export interface ApprovalPolicyReader {
+  get(): Promise<{ scriptApprovalMode: 'MANUAL' | 'AUTO'; videoApprovalMode: 'MANUAL' | 'AUTO' }>;
+}
+
 export interface ContentRepositories {
   requests: ContentRequestRepository;
   items: ContentItemReadRepository;
+  approvalPolicy: ApprovalPolicyReader;
 }
 
 export const CONTENT_UNIT_OF_WORK = Symbol('CONTENT_UNIT_OF_WORK');

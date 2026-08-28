@@ -97,9 +97,10 @@ export class ContentController {
   @Guard(authenticatedRoute(['portal_user'], { note: 'ADR-0036 — script text + provenance.' }))
   async getScript(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
     try {
-      const [script, revisions] = await Promise.all([
+      const [script, revisions, tenantScriptApprovalMode] = await Promise.all([
         this.content.getCurrentScript(actor.tenantId!, id),
         this.content.listScriptVersions(actor.tenantId!, id),
+        this.content.getScriptApprovalMode(actor.tenantId!),
       ]);
       return scriptDetailSchema.parse({
         id: script.id,
@@ -119,6 +120,7 @@ export class ContentController {
           estimatedDurationSeconds: r.estimatedDurationSeconds,
           createdAt: r.createdAt.toISOString(),
         })),
+        tenantScriptApprovalMode,
       });
     } catch (error) {
       mapContentError(error);

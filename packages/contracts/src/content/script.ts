@@ -38,5 +38,7 @@ export const scriptDetailSchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
   provenance: scriptProvenanceSchema.nullable(),
   revisions: z.array(scriptRevisionSummarySchema),
+  /** P15.06 AC-3 — the tenant's own script acceptance-step configuration (P8.09). */
+  tenantScriptApprovalMode: z.enum(['MANUAL', 'AUTO']),
 });
 export type ScriptDetailView = z.infer<typeof scriptDetailSchema>;
