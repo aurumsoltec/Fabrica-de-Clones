@@ -6,7 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { loadConfig, type ApiConfig } from '@vyra/config';
 import { createDatabase, runMigrations, type VyraDatabase } from '@vyra/database';
-import { MOCK_PORTS, type AvatarProvider, type VoiceProvider } from '@vyra/providers';
+import { MOCK_PORTS, type AvatarProvider, type StorageProvider, type VoiceProvider } from '@vyra/providers';
 import {
   currentTotpCode,
   encryptMfaSecret,
@@ -68,6 +68,8 @@ export interface TestAppOptions {
    */
   avatarProvider?: AvatarProvider;
   voiceProvider?: VoiceProvider;
+  /** P11.07 — override the mock storage provider (e.g. to assert a signed-URL request shape). */
+  storageProvider?: StorageProvider;
   /** P8.12 — override a catalog threshold (e.g. a tiny `maxScriptRevisions` to test T07's block path fast). */
   workflowCatalogOverrides?: Partial<{
     maxScriptRevisions: number;
@@ -151,6 +153,8 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
           retentionDays: 90,
           ...options.workflowCatalogOverrides,
         },
+        storageProvider: options.storageProvider ?? MOCK_PORTS.storage(),
+        signedUrlTtlSeconds: 15 * 60,
       },
     }),
     { logger: false },

@@ -172,7 +172,7 @@ describe('AC-6 — the P1.03 dependency assertion covers all three processes', (
   // extends it the same way.
   const EXPECTED_DEPENDENCIES = {
     'worker-ai': ['@vyra/config', '@vyra/contracts', '@vyra/database', '@vyra/observability', '@vyra/providers'],
-    'worker-media': ['@vyra/config', '@vyra/database', '@vyra/observability'],
+    'worker-media': ['@vyra/config', '@vyra/contracts', '@vyra/database', '@vyra/observability', '@vyra/providers'],
     'worker-social': ['@vyra/config', '@vyra/database', '@vyra/observability'],
   };
 

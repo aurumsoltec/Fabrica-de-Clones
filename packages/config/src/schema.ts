@@ -33,6 +33,14 @@ const baseShape = {
    * artifact is always traceable to a commit (cicd.md §3).
    */
   COMMIT_SHA: z.string().min(7).default('unknown'),
+
+  /**
+   * T11a/T11b (P8.05) and `apps/worker-media`'s own ingestion pipeline
+   * (P11.06 AC-2) share this exact number — both sides must agree on when
+   * the budget is exhausted, so it lives on `baseShape` rather than being
+   * declared once per process kind.
+   */
+  INGESTION_RETRY_BUDGET: z.coerce.number().int().min(1).default(5),
 } as const;
 
 /** Keys a process that binds a port needs. */
@@ -79,6 +87,16 @@ const workerShape = {
   /** P9.07 — archive/decompression bounds. */
   KNOWLEDGE_ARCHIVE_MAX_RATIO: z.coerce.number().positive().default(100),
   KNOWLEDGE_ARCHIVE_MAX_UNCOMPRESSED_BYTES: z.coerce.number().int().positive().default(200_000_000),
+
+  /**
+   * Voice/video generation (P11) — `provider-architecture.md` §5, §7,
+   * `security-architecture.md` §6, FF-13. Only `apps/worker-media` runs this
+   * pipeline; declared on `workerShape` the same way P9's `KNOWLEDGE_*` keys
+   * are, harmless-unused for the other two workers.
+   */
+  MEDIA_RECONCILIATION_BATCH_LIMIT: z.coerce.number().int().positive().default(100),
+  MEDIA_RECONCILIATION_STUCK_AFTER_MS: z.coerce.number().int().positive().default(1_800_000),
+  MEDIA_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
 
   /**
    * Intelligence engine (P10) — `intelligence-engine.md` §3, §4, FF-13. Every
@@ -144,8 +162,11 @@ const authShape = {
   // workflow engine (P8.04, P8.05, P8.07) — FF-13: configuration, never a
   // literal in `packages/providers` or `modules/workflow`.
   MAX_SCRIPT_REVISIONS: z.coerce.number().int().min(1).default(5),
-  INGESTION_RETRY_BUDGET: z.coerce.number().int().min(1).default(5),
   CONTENT_ITEM_RETENTION_DAYS: z.coerce.number().int().min(1).default(90),
+
+  // media access (P11.07) — security-architecture.md §6: "Signed URL TTL is
+  // configuration, measured in minutes."
+  MEDIA_SIGNED_URL_TTL_MINUTES: z.coerce.number().int().positive().max(1_440).default(15),
 } as const;
 
 /**

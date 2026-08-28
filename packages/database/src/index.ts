@@ -111,6 +111,7 @@ export {
   getActiveBillingCycle,
   getEntitlement,
   getPlanByCode,
+  getPlanById,
   getSubscription,
   isSubscriptionActiveState,
   listPlans,

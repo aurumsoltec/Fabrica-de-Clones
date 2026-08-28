@@ -1,4 +1,4 @@
-import { Controller, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   contentItemSchema,
@@ -13,6 +13,7 @@ import {
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
 import { withTenant, type VyraDatabase } from '@vyra/database';
+import type { StorageProvider } from '@vyra/providers';
 import { ContractBody } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
@@ -36,12 +37,18 @@ import { mapWorkflowError } from './error-mapping';
  * item) are read-only and run outside the engine's own transaction — reading
  * `content_item` is unrestricted; only the `state` write is FF-06's target.
  */
+/** P11.07 — signed URL issuance for `media_asset` access; ADR-0016, `security-architecture.md` §6. */
+export const STORAGE_PROVIDER = Symbol('STORAGE_PROVIDER');
+export const SIGNED_URL_TTL_SECONDS = Symbol('SIGNED_URL_TTL_SECONDS');
+
 @Controller(`${API_BASE_PATH}`)
 export class WorkflowController {
   constructor(
     @Inject(WorkflowEngine) private readonly engine: WorkflowEngine,
     @Inject(WorkflowCatalog) private readonly catalog: WorkflowCatalog,
     @Inject(DATABASE) private readonly database: VyraDatabase,
+    @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
+    @Inject(SIGNED_URL_TTL_SECONDS) private readonly signedUrlTtlSeconds: number,
   ) {}
 
   @Post('content-requests')
@@ -174,6 +181,43 @@ export class WorkflowController {
     } catch (error) {
       mapWorkflowError(error);
     }
+  }
+
+  /**
+   * P11.07 — "access is by expiring signed URL... never a public object."
+   * AC-4: the same `authenticatedRoute` guard every other route uses (the
+   * P3 guards) — an unauthorised actor never reaches `createSignedRead`.
+   */
+  @Get('content-items/:id/media/signed-url')
+  @Guard(authenticatedRoute(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER'], { note: 'P11.07 — media access.' }))
+  async signedMediaUrl(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+  ): Promise<{ url: string; expiresAt: string }> {
+    return withTenant(this.database, { tenantId: actor.tenantId! }, async (tx) => {
+      const item = await tx.client.query<{ media_asset_id: string | null }>(
+        'SELECT media_asset_id FROM content_item WHERE tenant_id = $1 AND id = $2',
+        [actor.tenantId, id],
+      );
+      const mediaAssetId = item.rows[0]?.media_asset_id;
+      if (!mediaAssetId) throw AppError.notFound('the item has no media asset yet');
+
+      const asset = await tx.client.query<{ s3_key: string }>(
+        'SELECT s3_key FROM media_asset WHERE tenant_id = $1 AND id = $2',
+        [actor.tenantId, mediaAssetId],
+      );
+      const s3Key = asset.rows[0]?.s3_key;
+      if (!s3Key) throw AppError.notFound();
+
+      // NG1 — PROVIDER_MODE=mock only until a live storage adapter exists;
+      // `vendor` does not affect `createSignedRead`'s mock behaviour
+      // (packages/providers/src/mock/adapters.ts).
+      const signed = await this.storage.createSignedRead({
+        asset: { vendor: 'mock', externalId: s3Key },
+        ttlSeconds: this.signedUrlTtlSeconds,
+      });
+      return signed;
+    });
   }
 
   private async currentScriptId(tenantId: string, contentItemId: string): Promise<string> {

@@ -359,6 +359,9 @@ async function callAs(role: RoleToken, routeKey: string) {
         .set(csrf)
         .send({ reason: 'matrix test' });
 
+    case 'GET /api/v1/content-items/:id/media/signed-url':
+      return request(t.server).get(`/api/v1/content-items/${randomUUID()}/media/signed-url`).set(cookie);
+
     case 'POST /api/v1/content-items/:id/cancel':
       return request(t.server).post(`/api/v1/content-items/${randomUUID()}/cancel`).set(cookie).set(csrf);
 
@@ -425,6 +428,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/content-items/:id/video/approve': onlyFor(['portal_user']),
   'POST /api/v1/content-items/:id/video/reject': onlyFor(['portal_user']),
   'POST /api/v1/content-items/:id/cancel': onlyFor(['portal_user', 'OPERATIONS_MANAGER']),
+  'GET /api/v1/content-items/:id/media/signed-url': onlyFor(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER']),
 };
 
 interface ManifestRoute {

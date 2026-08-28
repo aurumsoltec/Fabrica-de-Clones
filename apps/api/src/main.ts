@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { loadConfigOrExit, SecretResolver } from '@vyra/config';
 import { createDatabase, type VyraDatabase } from '@vyra/database';
 import { createLogger, type Logger } from '@vyra/observability';
-import { MOCK_PORTS, type AvatarProvider, type VoiceProvider } from '@vyra/providers';
+import { MOCK_PORTS, type AvatarProvider, type StorageProvider, type VoiceProvider } from '@vyra/providers';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { resolveIdentitySecrets } from './modules/identity/infrastructure/secrets';
@@ -29,6 +29,14 @@ function resolveGovernanceProviders(providerMode: 'mock' | 'live'): {
     );
   }
   return { avatarProvider: MOCK_PORTS.avatar(), voiceProvider: MOCK_PORTS.voice() };
+}
+
+/** ADR-0016 — no live S3/CloudFront adapter exists yet; P11 ships it against mocks only. */
+function resolveStorageProvider(providerMode: 'mock' | 'live'): StorageProvider {
+  if (providerMode === 'live') {
+    throw new Error('PROVIDER_MODE=live has no storage adapter yet (P11). Refusing to fall back to mock silently.');
+  }
+  return MOCK_PORTS.storage();
 }
 
 /**
@@ -78,6 +86,8 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
   const secretResolver = new SecretResolver({ environment: config.APP_ENV, mode: 'mock' });
   const identitySecrets = await resolveIdentitySecrets(secretResolver);
   const { avatarProvider, voiceProvider } = resolveGovernanceProviders(config.PROVIDER_MODE);
+  // GATE-HG02/GATE-EL01 apply here too — same "no silent live fallback" rule.
+  const storageProvider = resolveStorageProvider(config.PROVIDER_MODE);
 
   const app = await NestFactory.create(
     AppModule.register({
@@ -91,6 +101,8 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
           ingestionRetryBudget: config.INGESTION_RETRY_BUDGET,
           retentionDays: config.CONTENT_ITEM_RETENTION_DAYS,
         },
+        storageProvider,
+        signedUrlTtlSeconds: config.MEDIA_SIGNED_URL_TTL_MINUTES * 60,
       },
       database,
     }),

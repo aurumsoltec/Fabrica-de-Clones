@@ -55,6 +55,19 @@ export interface ReconciliationRunOptions {
   limit?: number;
   /** An item pending longer than this counts toward the AC-4 stuck-item metric. */
   stuckAfterMs?: number;
+  /**
+   * Run this pass scoped to one tenant instead of the platform scope.
+   *
+   * `generation_attempt` (the render/ingestion reconciler's own target,
+   * P11.06) is client-owned and RLS-enforced like any other table under
+   * `database-schema.md` §2 — `scope: 'platform'` only widens visibility for
+   * the §2.1 nullable-tenant exceptions, so a tenant-owned reconciliation
+   * target needs one pass per tenant. A caller iterating tenants (readable
+   * from the platform-owned `tenant` table) supplies this per call; omitted,
+   * the pass runs platform-scoped exactly as before (P7.07's original
+   * behaviour, unchanged for its existing callers).
+   */
+  tenantId?: string;
 }
 
 export interface ReconciliationRunResult {
@@ -84,12 +97,11 @@ export async function runReconciliationOnce<T extends ReconciliationItem>(
 ): Promise<ReconciliationRunResult> {
   const limit = options.limit ?? DEFAULT_LIMIT;
   const stuckAfterMs = options.stuckAfterMs ?? DEFAULT_STUCK_AFTER_MS;
+  const contextOptions = options.tenantId
+    ? { tenantId: options.tenantId }
+    : { tenantId: PLATFORM_TENANT_ID, scope: 'platform' as const };
 
-  const items = await withTenant(
-    db,
-    { tenantId: PLATFORM_TENANT_ID, scope: 'platform' },
-    (tx) => source.findPending(tx, limit),
-  );
+  const items = await withTenant(db, contextOptions, (tx) => source.findPending(tx, limit));
 
   let resolved = 0;
   let stillPending = 0;
@@ -100,11 +112,7 @@ export async function runReconciliationOnce<T extends ReconciliationItem>(
   for (const item of items) {
     let outcome: ReconcileOneOutcome;
     try {
-      outcome = await withTenant(
-        db,
-        { tenantId: PLATFORM_TENANT_ID, scope: 'platform' },
-        (tx) => source.reconcileOne(tx, item),
-      );
+      outcome = await withTenant(db, contextOptions, (tx) => source.reconcileOne(tx, item));
     } catch {
       // One item's failure (a transient provider error, say) must not abort
       // the pass — it is simply still pending, and the next pass retries it.

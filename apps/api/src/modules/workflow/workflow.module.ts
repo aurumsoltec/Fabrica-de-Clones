@@ -1,15 +1,19 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import type { VyraDatabase } from '@vyra/database';
+import type { StorageProvider } from '@vyra/providers';
 import { DATABASE } from '../../common/database/database.tokens';
 import { WorkflowCatalog, type WorkflowCatalogOptions } from './application/catalog';
 import { WorkflowEngine } from './application/engine';
 import { WorkflowGuards } from './application/guards';
 import { WORKFLOW_CATALOG_OPTIONS, WORKFLOW_UNIT_OF_WORK } from './domain/ports';
-import { WorkflowController } from './infrastructure/workflow.controller';
+import { SIGNED_URL_TTL_SECONDS, STORAGE_PROVIDER, WorkflowController } from './infrastructure/workflow.controller';
 import { PgWorkflowUnitOfWork } from './infrastructure/workflow-unit-of-work';
 
 export interface WorkflowModuleOptions {
   database: VyraDatabase;
+  /** P11.07 — signed URL issuance for `media_asset` access. */
+  storageProvider: StorageProvider;
+  signedUrlTtlSeconds: number;
   /**
    * The already-built `GovernanceModule.register(...)` instance — not fresh
    * options. `governance` re-registering `digital-twin`/`voice-identity`
@@ -42,6 +46,8 @@ export class WorkflowModule {
         { provide: DATABASE, useValue: options.database },
         { provide: WORKFLOW_UNIT_OF_WORK, useClass: PgWorkflowUnitOfWork },
         { provide: WORKFLOW_CATALOG_OPTIONS, useValue: options.catalog },
+        { provide: STORAGE_PROVIDER, useValue: options.storageProvider },
+        { provide: SIGNED_URL_TTL_SECONDS, useValue: options.signedUrlTtlSeconds },
         WorkflowGuards,
         WorkflowCatalog,
         WorkflowEngine,

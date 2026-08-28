@@ -53,6 +53,16 @@ export async function getPlanByCode(client: PoolClient, code: string): Promise<P
   return result.rows[0] ? mapPlan(result.rows[0]) : null;
 }
 
+/**
+ * `usage-ledger.md` §4 — `minimumBillableSeconds` "defaults to 60 and is
+ * configuration per plan, not a constant." T08/T11 (P11.08) resolve it
+ * through here rather than a literal at the call site.
+ */
+export async function getPlanById(client: PoolClient, id: string): Promise<PlanRow | null> {
+  const result = await client.query<PlanRowDb>('SELECT * FROM plan WHERE id = $1', [id]);
+  return result.rows[0] ? mapPlan(result.rows[0]) : null;
+}
+
 // ── subscription ─────────────────────────────────────────────────────────
 
 export interface SubscriptionRow {

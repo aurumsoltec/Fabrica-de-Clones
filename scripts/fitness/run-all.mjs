@@ -138,6 +138,18 @@ const CHECKS = [
     story: 'P10.09',
     command: [process.execPath, [join(HERE, 'ff-27-prompt-injection-containment.mjs')]],
   },
+  {
+    id: 'FF-21',
+    title: 'No media persists on the local filesystem',
+    story: 'P11.09',
+    command: [process.execPath, [join(HERE, 'ff-21-no-local-media.mjs')]],
+  },
+  {
+    id: 'FF-32',
+    title: 'An ingestion failure never causes a billable re-render',
+    story: 'P11.10',
+    command: [process.execPath, [join(HERE, 'ff-32-no-ingestion-billable-retrigger.mjs')]],
+  },
 ];
 
 const results = [];

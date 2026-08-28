@@ -3,6 +3,7 @@ import {
   commitUsage,
   getActiveBillingCycle,
   getEntitlement,
+  getPlanById,
   getSubscription,
   getUsageBalance,
   isSubscriptionActiveState,
@@ -88,6 +89,28 @@ async function findHeldReservation(tx: TenantTransaction, contentItemId: string)
   return result.rows[0]?.id ?? null;
 }
 
+/**
+ * `usage-ledger.md` §4 — "minimumBillableSeconds defaults to 60 and is
+ * configuration per plan, not a constant." Used only as the fallback when a
+ * tenant's plan cannot be resolved (P11.08 AC-3) — every real path resolves
+ * the tenant's own plan via `resolveMinimumBillableSeconds`.
+ */
+const DEFAULT_MINIMUM_BILLABLE_SECONDS = 60;
+
+/** P11.08 AC-3 — the plan's `minimum_billable_seconds`, never a literal at the reserve/commit call site. */
+async function resolveMinimumBillableSeconds(tx: TenantTransaction): Promise<number> {
+  const result = await tx.client.query<{ id: string }>(
+    'SELECT id FROM subscription WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 1',
+    [tx.tenantId],
+  );
+  const subscriptionId = result.rows[0]?.id;
+  if (!subscriptionId) return DEFAULT_MINIMUM_BILLABLE_SECONDS;
+  const subscription = await getSubscription(tx, subscriptionId);
+  if (!subscription) return DEFAULT_MINIMUM_BILLABLE_SECONDS;
+  const plan = await getPlanById(tx.client, subscription.planId);
+  return plan?.minimumBillableSeconds ?? DEFAULT_MINIMUM_BILLABLE_SECONDS;
+}
+
 async function findActiveCycleId(tx: TenantTransaction): Promise<string | null> {
   const result = await tx.client.query<{ id: string }>(
     'SELECT id FROM subscription WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 1',
@@ -138,7 +161,7 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
         cycleId,
         contentItemId: ctx.item!.id,
         estimatedDurationSeconds: ctx.input.estimatedDurationSeconds,
-        minimumBillableSeconds: 1,
+        minimumBillableSeconds: await resolveMinimumBillableSeconds(ctx.tx),
         createdBy: ctx.actor.kind === 'user' ? ctx.actor.userId : 'system',
       });
       return ok();
@@ -480,7 +503,7 @@ async function commitReservedUsage(
   tx: TenantTransaction,
   input: { reservationId: string; generationAttemptId: string; cycleId: string; producedDurationSeconds: number; createdBy: string },
 ) {
-  return commitUsage(tx, { ...input, minimumBillableSeconds: 1 });
+  return commitUsage(tx, { ...input, minimumBillableSeconds: await resolveMinimumBillableSeconds(tx) });
 }
 
 async function currentReservationCycle(tx: TenantTransaction, reservationId: string | null): Promise<string | null> {

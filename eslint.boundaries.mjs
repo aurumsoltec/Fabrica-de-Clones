@@ -65,7 +65,31 @@ const QUEUE_SDK_FORBIDDEN = [
   },
 ];
 
+/** FF-21 / NFR-11 (P11.09) — no media path may touch local disk; stream in memory only. */
+const FS_WRITE_FORBIDDEN = [
+  {
+    group: ['node:fs', 'fs'],
+    message:
+      'FF-21 / NFR-11: the media pipeline may not import node:fs — no local disk write path exists ' +
+      'here (ADR-0016). Stream via AssetStream/StorageProvider.putStream instead.',
+  },
+  {
+    group: ['node:fs/promises', 'fs/promises'],
+    message:
+      'FF-21 / NFR-11: the media pipeline may not import node:fs/promises — no local disk write path ' +
+      'exists here (ADR-0016). Stream via AssetStream/StorageProvider.putStream instead.',
+  },
+];
+
 export default [
+  // FF-21 / NFR-11 — no local disk write in the media pipeline (P11.09).
+  {
+    files: ['apps/worker-media/src/media/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: FS_WRITE_FORBIDDEN }],
+    },
+  },
+
   // ADR-0009 / P7.02 AC-3 — no direct queue publish outside the relay/queue module.
   {
     files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
