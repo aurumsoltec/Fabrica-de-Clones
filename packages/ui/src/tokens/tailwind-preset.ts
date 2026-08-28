@@ -57,11 +57,14 @@ export const vyraTailwindPreset = {
       0: '0px',
       DEFAULT: '1px',
     },
+    // §9.3 — only e3/e4 float; e0-e2 carry no shadow at all. The two
+    // composited values below are the only shadows the spec defines, so the
+    // preset's keys match `SHADOW_TOKENS` (`scales.ts`) exactly rather than a
+    // placeholder 1/2/3 index that had no third value to point at (P15.01).
     boxShadow: {
       none: 'none',
-      1: 'var(--vyra-shadow-1)',
-      2: 'var(--vyra-shadow-2)',
       3: 'var(--vyra-shadow-3)',
+      4: 'var(--vyra-shadow-4)',
     },
     fontFamily: {
       sans: ['var(--vyra-font-sans)'],

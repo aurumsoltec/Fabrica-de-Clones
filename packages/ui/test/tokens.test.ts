@@ -203,7 +203,10 @@ describe('AC-3 — the Tailwind preset removes the default scales', () => {
       ['full', 'lg', 'md', 'none', 'sm'],
     );
     // Numeric-like keys sort first in JS object key order, so compare as sets.
-    expect(Object.keys(vyraTailwindPreset.theme.boxShadow).sort()).toEqual(['1', '2', '3', 'none']);
+    // §9.3 defines exactly two composited shadows (e3, e4); e0-e2 float on
+    // surface lightness alone and carry none (P15.01 fix — the preset
+    // previously carried an unpopulated 1/2/3 placeholder index).
+    expect(Object.keys(vyraTailwindPreset.theme.boxShadow).sort()).toEqual(['3', '4', 'none']);
   });
 
   it('§4.3 — one border weight only', () => {

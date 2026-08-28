@@ -1,8 +1,14 @@
 /* GENERATED FILE — DO NOT EDIT.
  *
  * Produced by `pnpm tokens:generate` from packages/ui/src/tokens/*.ts, which
- * transcribe VYRA_PRODUCT_EXPERIENCE.md §4 and §5. A test asserts regeneration
+ * transcribe VYRA_PRODUCT_EXPERIENCE.md §4-§10. A test asserts regeneration
  * is byte-identical, so editing this file by hand is caught in CI.
+ *
+ * Colour (§4-§5) was the original P18.01 scope; spacing/radius/shadow/glow/
+ * motion/typography/density (§6-§10) were added by P15.01 once
+ * packages/ui/styles/components.css needed them as var() references rather
+ * than component-side literals — scales.ts already carried this data, it was
+ * simply never rendered to CSS.
  */
 
 :root {
@@ -113,6 +119,185 @@
   --vyra-status-identity-text: var(--vyra-violet-300);
   --vyra-status-identity-fill: var(--vyra-violet-500);
   --vyra-status-identity-surface: rgba(139,92,246,0.10);
+
+  /* ── §5.4 Data-visualisation palette — ordered, fixed assignment ─ */
+  --vyra-viz-1: #B2EE2F;
+  --vyra-viz-2: #A78BFA;
+  --vyra-viz-3: #4FD1E8;
+  --vyra-viz-4: #F7C465;
+  --vyra-viz-5: #7FC0FF;
+  --vyra-viz-6: #F472B6;
+  --vyra-viz-7: #4FDCA0;
+  --vyra-viz-8: #94A3B8;
+
+  /* ── §7.1 Spacing scale — the only source of margin/padding/gap ── */
+  --vyra-space-0: 0px;
+  --vyra-space-1: 2px;
+  --vyra-space-2: 4px;
+  --vyra-space-3: 8px;
+  --vyra-space-4: 12px;
+  --vyra-space-5: 16px;
+  --vyra-space-6: 20px;
+  --vyra-space-7: 24px;
+  --vyra-space-8: 32px;
+  --vyra-space-9: 40px;
+  --vyra-space-10: 48px;
+  --vyra-space-11: 64px;
+  --vyra-space-12: 80px;
+  --vyra-space-13: 96px;
+  --vyra-space-14: 128px;
+
+  /* ── §9.1 Radius scale ────────────────────────────────────────── */
+  --vyra-radius-xs: 2px;
+  --vyra-radius-sm: 4px;
+  --vyra-radius-md: 6px;
+  --vyra-radius-lg: 8px;
+  --vyra-radius-xl: 12px;
+  --vyra-radius-2xl: 16px;
+  --vyra-radius-full: 9999px;
+
+  /* ── §9.2 Indicator widths — the two sanctioned 2px exceptions ─── */
+  --vyra-indicator-rail-w: 2px;
+  --vyra-indicator-focus-w: 2px;
+
+  /* ── §9.3 Elevation shadows — e3/e4 only; e0-e2 float on surface ─ */
+  --vyra-shadow-3: 0 6px 20px -6px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.4);
+  --vyra-shadow-4: 0 24px 64px -16px rgba(0,0,0,.70), 0 2px 8px rgba(0,0,0,.5);
+
+  /* ── §9.4 Glow — four sanctioned triggers, no fifth ──────────────*/
+  --vyra-glow-focus: 0 0 0 2px var(--vyra-bg-base), 0 0 0 4px var(--vyra-lime-400);
+  --vyra-glow-accent: 0 0 24px -8px rgba(178,238,47,.55);
+  --vyra-glow-live: 0 0 0 3px rgba(178,238,47,.14);
+  --vyra-glow-danger: 0 0 0 3px rgba(244,81,78,.18);
+
+  /* ── §10.1 Motion durations ───────────────────────────────────── */
+  --vyra-dur-instant: 80ms;
+  --vyra-dur-fast: 120ms;
+  --vyra-dur-base: 180ms;
+  --vyra-dur-slow: 240ms;
+  --vyra-dur-slower: 320ms;
+  --vyra-dur-slowest: 480ms;
+
+  /* ── §10.2 Motion easing ──────────────────────────────────────── */
+  --vyra-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --vyra-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --vyra-ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --vyra-ease-drop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ── §16.2 rule 4 Modal scrim / §5.6 sanctioned gradients ───────── */
+  --vyra-scrim: rgba(4,5,6,.72);
+  --vyra-gradient-area-fill: linear-gradient(to bottom, rgba(178,238,47,0.14), rgba(178,238,47,0));
+  --vyra-gradient-media-scrim: linear-gradient(to bottom, rgba(5,6,7,0), rgba(5,6,7,0.85));
+
+  /* ── §8.2 Grid ────────────────────────────────────────────────── */
+  --vyra-grid-gutter-lg: 24px;
+  --vyra-grid-gutter-below-lg: 16px;
+  --vyra-grid-content-max: 1440px;
+  --vyra-grid-reading-column-max: 760px;
+
+  /* ── §3.1 Shell chrome dimensions — mirrors app-shell.tsx (P20.01) ── */
+  /* Not on the §7.1 spacing scale (chrome, not a margin/padding/gap);
+     tokenised so packages/ui/styles/components.css never re-guesses them. */
+  --vyra-shell-topbar-h: 56px;
+  --vyra-shell-rail-w-expanded: 248px;
+  --vyra-shell-rail-w-collapsed: 64px;
+
+  /* ── §6.2 Typography scale — indivisible role: size+line+tracking+weight ── */
+  --vyra-type-display-2xl-size: 72px;
+  --vyra-type-display-2xl-line: 1;
+  --vyra-type-display-2xl-tracking: -0.04em;
+  --vyra-type-display-2xl-weight: 620;
+  --vyra-type-display-xl-size: 56px;
+  --vyra-type-display-xl-line: 1.02;
+  --vyra-type-display-xl-tracking: -0.035em;
+  --vyra-type-display-xl-weight: 620;
+  --vyra-type-display-lg-size: 44px;
+  --vyra-type-display-lg-line: 1.05;
+  --vyra-type-display-lg-tracking: -0.03em;
+  --vyra-type-display-lg-weight: 600;
+  --vyra-type-metric-xl-size: 40px;
+  --vyra-type-metric-xl-line: 1;
+  --vyra-type-metric-xl-tracking: -0.03em;
+  --vyra-type-metric-xl-weight: 600;
+  --vyra-type-metric-lg-size: 32px;
+  --vyra-type-metric-lg-line: 1.05;
+  --vyra-type-metric-lg-tracking: -0.025em;
+  --vyra-type-metric-lg-weight: 600;
+  --vyra-type-metric-md-size: 24px;
+  --vyra-type-metric-md-line: 1.1;
+  --vyra-type-metric-md-tracking: -0.02em;
+  --vyra-type-metric-md-weight: 600;
+  --vyra-type-heading-xl-size: 28px;
+  --vyra-type-heading-xl-line: 1.15;
+  --vyra-type-heading-xl-tracking: -0.02em;
+  --vyra-type-heading-xl-weight: 600;
+  --vyra-type-heading-lg-size: 22px;
+  --vyra-type-heading-lg-line: 1.2;
+  --vyra-type-heading-lg-tracking: -0.015em;
+  --vyra-type-heading-lg-weight: 600;
+  --vyra-type-heading-md-size: 18px;
+  --vyra-type-heading-md-line: 1.3;
+  --vyra-type-heading-md-tracking: -0.01em;
+  --vyra-type-heading-md-weight: 600;
+  --vyra-type-heading-sm-size: 15px;
+  --vyra-type-heading-sm-line: 1.35;
+  --vyra-type-heading-sm-tracking: -0.005em;
+  --vyra-type-heading-sm-weight: 600;
+  --vyra-type-body-lg-size: 16px;
+  --vyra-type-body-lg-line: 1.55;
+  --vyra-type-body-lg-tracking: 0;
+  --vyra-type-body-lg-weight: 400;
+  --vyra-type-body-md-size: 14px;
+  --vyra-type-body-md-line: 1.55;
+  --vyra-type-body-md-tracking: 0;
+  --vyra-type-body-md-weight: 400;
+  --vyra-type-body-sm-size: 13px;
+  --vyra-type-body-sm-line: 1.5;
+  --vyra-type-body-sm-tracking: 0;
+  --vyra-type-body-sm-weight: 400;
+  --vyra-type-label-md-size: 13px;
+  --vyra-type-label-md-line: 1.2;
+  --vyra-type-label-md-tracking: 0.005em;
+  --vyra-type-label-md-weight: 500;
+  --vyra-type-label-sm-size: 11px;
+  --vyra-type-label-sm-line: 1.2;
+  --vyra-type-label-sm-tracking: 0.06em;
+  --vyra-type-label-sm-weight: 600;
+  --vyra-type-mono-md-size: 13px;
+  --vyra-type-mono-md-line: 1.5;
+  --vyra-type-mono-md-tracking: 0;
+  --vyra-type-mono-md-weight: 400;
+  --vyra-type-mono-sm-size: 11px;
+  --vyra-type-mono-sm-line: 1.45;
+  --vyra-type-mono-sm-tracking: 0.02em;
+  --vyra-type-mono-sm-weight: 400;
+
+  /* ── §7.4 Density — comfortable (Portal) is the root default ───── */
+  /* `.vyra-density[data-density]` below overrides per surface root. */
+  --vyra-control-h: 36px;
+  --vyra-row-h: 52px;
+  --vyra-row-h-compact: 44px;
+  --vyra-card-pad: 20px;
+  --vyra-stack-gap: 16px;
+  --vyra-font-body: 14px;
+}
+
+/* ── §7.4 Density modes — PD-08: data, never a component branch ─── */
+.vyra-density[data-density="comfortable"] {
+  --vyra-control-h: 36px;
+  --vyra-row-h: 52px;
+  --vyra-row-h-compact: 44px;
+  --vyra-card-pad: 20px;
+  --vyra-stack-gap: 16px;
+  --vyra-font-body: 14px;
+}
+.vyra-density[data-density="compact"] {
+  --vyra-control-h: 28px;
+  --vyra-row-h: 36px;
+  --vyra-row-h-compact: 32px;
+  --vyra-card-pad: 12px;
+  --vyra-stack-gap: 12px;
+  --vyra-font-body: 13px;
 }
 
 /* ── §4.6 light theme — a remap of the same semantic tokens ───── */

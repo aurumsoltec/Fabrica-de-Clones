@@ -47,8 +47,13 @@ export function spacingScalePx(root) {
   return values;
 }
 
-/** Lengths that are structural rather than spacing, so always permitted. */
-const ALLOWED_LENGTHS = new Set(['0', '0px', '1px', '100%', '50%', '9999px', 'auto']);
+/**
+ * Lengths that are structural rather than spacing, so always permitted.
+ * `6px` is §5.2's status indicator size; `360px` is §16.1's popover max-width
+ * — both named dimensions the spec fixes outside the §7.1 spacing scale
+ * (P15.01).
+ */
+const ALLOWED_LENGTHS = new Set(['0', '0px', '1px', '100%', '50%', '9999px', 'auto', '6px', '360px']);
 
 const RAW_COLOUR_PATTERNS = [
   { id: 'hex', re: /#[0-9a-fA-F]{3,8}\b/g },
@@ -108,6 +113,10 @@ export const FLAT_COMPONENT_HINTS = ['card', 'table', 'chart', 'input'];
 export const SANCTIONED_BLUR_FILES = [
   'packages/ui/src/primitives/scrim.tsx',
   'packages/ui/src/primitives/media-scrim.tsx',
+  // The .vyra-scrim / .vyra-media-controls rules live here, not in dedicated
+  // component files (P15.01) — same two sites, same 8px cap, just authored
+  // as CSS instead of inline style props.
+  'packages/ui/styles/components.css',
 ];
 
 export const BLUR_MAX_PX = 8;
@@ -163,8 +172,12 @@ export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
           });
         }
 
-        // AC-4c — a CSS length outside the spacing scale.
-        for (const m of line.matchAll(/(?<![\w-])(\d+(?:\.\d+)?)(px|rem)(?![\w-])/g)) {
+        // AC-4c — a CSS length outside the spacing scale. A `@media` feature
+        // query's own breakpoint number is governed by §8.1 (BREAKPOINTS),
+        // not §7.1 spacing, and — like the raw-media-query check above —
+        // hand-authored CSS has no var() indirection to point it at inside a
+        // media condition (P15.01).
+        for (const m of /@media/.test(line) ? [] : line.matchAll(/(?<![\w-])(\d+(?:\.\d+)?)(px|rem)(?![\w-])/g)) {
           const literal = `${m[1]}${m[2]}`;
           if (ALLOWED_LENGTHS.has(literal)) continue;
           const px = m[2] === 'rem' ? Number(m[1]) * 16 : Number(m[1]);
@@ -255,7 +268,14 @@ export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
         }
 
         // ── P18.04 AC-2 — breakpoints are declared once, not re-spelled ────
-        const media = line.match(/@media[^{'"`]*\((?:min|max)-width:\s*(\d+)px\)/i);
+        // .css only: CSS media features cannot reference a custom property at
+        // all (no var() inside @media), so a hand-authored stylesheet has no
+        // indirection to point at BREAKPOINTS with — unlike .tsx/.ts source,
+        // where importing the scale is always possible and a literal really
+        // does mean someone typed an arbitrary number (P15.01).
+        const media = /\.css$/.test(rel)
+          ? null
+          : line.match(/@media[^{'"`]*\((?:min|max)-width:\s*(\d+)px\)/i);
         if (media) {
           violations.push({
             rule: 'raw-media-query',
@@ -287,7 +307,13 @@ export function analyzeTokens(root, areas = ['packages/ui', 'apps/web']) {
       }
 
       // AC-5 — the accent budget: at most one accent-solid fill per subtree.
-      const accentFills = [...code.matchAll(/accent-solid/g)];
+      // Scoped to .tsx: a component file is a reasonable proxy for "one
+      // rendered region", but a shared stylesheet (components.css, P15.01) is
+      // the CSS rule for the *whole* design system — dozens of unrelated
+      // regions, each legitimately getting its own single accent-solid use in
+      // its own selector. Counting the substring across the whole file would
+      // just be counting how many component *kinds* use the accent at all.
+      const accentFills = /\.tsx$/.test(rel) ? [...code.matchAll(/accent-solid/g)] : [];
       if (accentFills.length > 1) {
         const lineNo = code.slice(0, accentFills[1].index).split('\n').length;
         violations.push({

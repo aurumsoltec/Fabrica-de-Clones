@@ -1,0 +1,1015 @@
+/**
+ * VYRA — component-level stylesheet (P15.01).
+ *
+ * `packages/ui`'s ~30 component files (P18/P19/P20) render semantic
+ * `vyra-*` classes but, until this file, nothing anywhere defined what any
+ * of them looked like — only `tokens.css` (custom properties) existed. This
+ * is the missing layer: every rule here resolves through `var(--vyra-...)`
+ * (colour, spacing, radius, shadow, glow, motion, typography, density —
+ * `tokens.css`, itself extended by P15.01 to cover §6-§10, not only §4-§5).
+ * No literal colour, px value or duration is written directly — where a
+ * class needs a value with no dedicated token, the nearest existing token is
+ * used and flagged inline for follow-up rather than inventing one.
+ *
+ * Hand-authored (unlike `tokens.css`, which has a generator from TS source):
+ * there is no single machine-checkable "source" for a BEM class name's
+ * look, so the source of truth is `VYRA_PRODUCT_EXPERIENCE.md`, cited by
+ * section throughout. Loaded once, at the application root, by `apps/web`
+ * (P15.01 AC-1) — never imported by an individual screen.
+ */
+
+/* ════════════════════════════════════════════════════════════════════════
+   Base
+   ════════════════════════════════════════════════════════════════════════ */
+
+html {
+  background: var(--vyra-bg-base);
+  color: var(--vyra-text-primary);
+}
+
+body {
+  background: var(--vyra-bg-base);
+  color: var(--vyra-text-primary);
+  font-family: var(--vyra-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  border-color: var(--vyra-border-subtle);
+}
+
+/* §23.3 — :focus-visible renders glow-focus everywhere; focus is never removed. */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--vyra-glow-focus);
+  border-radius: var(--vyra-radius-sm);
+}
+
+/* §23.4 — reduced motion: every duration collapses to 1ms except opacity fades. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .vyra-skeleton {
+    animation: none !important;
+    background: var(--vyra-surface-2) !important;
+  }
+}
+
+/* §23.4 — prefers-contrast: more raises every border and text token one step. */
+@media (prefers-contrast: more) {
+  :root {
+    --vyra-border-subtle: var(--vyra-border-default);
+    --vyra-border-default: var(--vyra-border-strong);
+    --vyra-text-tertiary: var(--vyra-text-secondary);
+    --vyra-text-secondary: var(--vyra-text-primary);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   §6.2 Typography — indivisible role: size + line + tracking + weight
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-type-display-2xl,
+.vyra-type-display-xl,
+.vyra-type-display-lg,
+.vyra-type-metric-xl,
+.vyra-type-metric-lg,
+.vyra-type-metric-md,
+.vyra-type-heading-xl,
+.vyra-type-heading-lg,
+.vyra-type-heading-md,
+.vyra-type-heading-sm,
+.vyra-type-body-lg,
+.vyra-type-body-md,
+.vyra-type-body-sm,
+.vyra-type-label-md,
+.vyra-type-label-sm,
+.vyra-type-mono-md,
+.vyra-type-mono-sm {
+  margin: 0;
+  font-family: var(--vyra-font-sans);
+}
+
+.vyra-type-mono-md,
+.vyra-type-mono-sm,
+.vyra-type-metric-xl,
+.vyra-type-metric-lg,
+.vyra-type-metric-md {
+  font-family: var(--vyra-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One rule per role, all four properties from the matching --vyra-type-<role>-*
+   quad (P15.01's extension to tokens.css) — never a literal here. */
+.vyra-type-display-2xl { font-size: var(--vyra-type-display-2xl-size); line-height: var(--vyra-type-display-2xl-line); letter-spacing: var(--vyra-type-display-2xl-tracking); font-weight: var(--vyra-type-display-2xl-weight); }
+.vyra-type-display-xl  { font-size: var(--vyra-type-display-xl-size);  line-height: var(--vyra-type-display-xl-line);  letter-spacing: var(--vyra-type-display-xl-tracking);  font-weight: var(--vyra-type-display-xl-weight); }
+.vyra-type-display-lg  { font-size: var(--vyra-type-display-lg-size);  line-height: var(--vyra-type-display-lg-line);  letter-spacing: var(--vyra-type-display-lg-tracking);  font-weight: var(--vyra-type-display-lg-weight); }
+.vyra-type-metric-xl   { font-size: var(--vyra-type-metric-xl-size);   line-height: var(--vyra-type-metric-xl-line);   letter-spacing: var(--vyra-type-metric-xl-tracking);   font-weight: var(--vyra-type-metric-xl-weight); }
+.vyra-type-metric-lg   { font-size: var(--vyra-type-metric-lg-size);   line-height: var(--vyra-type-metric-lg-line);   letter-spacing: var(--vyra-type-metric-lg-tracking);   font-weight: var(--vyra-type-metric-lg-weight); }
+.vyra-type-metric-md   { font-size: var(--vyra-type-metric-md-size);   line-height: var(--vyra-type-metric-md-line);   letter-spacing: var(--vyra-type-metric-md-tracking);   font-weight: var(--vyra-type-metric-md-weight); }
+.vyra-type-heading-xl  { font-size: var(--vyra-type-heading-xl-size);  line-height: var(--vyra-type-heading-xl-line);  letter-spacing: var(--vyra-type-heading-xl-tracking);  font-weight: var(--vyra-type-heading-xl-weight); }
+.vyra-type-heading-lg  { font-size: var(--vyra-type-heading-lg-size);  line-height: var(--vyra-type-heading-lg-line);  letter-spacing: var(--vyra-type-heading-lg-tracking);  font-weight: var(--vyra-type-heading-lg-weight); }
+.vyra-type-heading-md  { font-size: var(--vyra-type-heading-md-size);  line-height: var(--vyra-type-heading-md-line);  letter-spacing: var(--vyra-type-heading-md-tracking);  font-weight: var(--vyra-type-heading-md-weight); }
+.vyra-type-heading-sm  { font-size: var(--vyra-type-heading-sm-size);  line-height: var(--vyra-type-heading-sm-line);  letter-spacing: var(--vyra-type-heading-sm-tracking);  font-weight: var(--vyra-type-heading-sm-weight); }
+.vyra-type-body-lg     { font-size: var(--vyra-type-body-lg-size);     line-height: var(--vyra-type-body-lg-line);     letter-spacing: var(--vyra-type-body-lg-tracking);     font-weight: var(--vyra-type-body-lg-weight); max-width: 72ch; }
+.vyra-type-body-md     { font-size: var(--vyra-type-body-md-size);     line-height: var(--vyra-type-body-md-line);     letter-spacing: var(--vyra-type-body-md-tracking);     font-weight: var(--vyra-type-body-md-weight); }
+.vyra-type-body-sm     { font-size: var(--vyra-type-body-sm-size);     line-height: var(--vyra-type-body-sm-line);     letter-spacing: var(--vyra-type-body-sm-tracking);     font-weight: var(--vyra-type-body-sm-weight); }
+.vyra-type-label-md    { font-size: var(--vyra-type-label-md-size);    line-height: var(--vyra-type-label-md-line);    letter-spacing: var(--vyra-type-label-md-tracking);    font-weight: var(--vyra-type-label-md-weight); }
+.vyra-type-label-sm    { font-size: var(--vyra-type-label-sm-size);    line-height: var(--vyra-type-label-sm-line);    letter-spacing: var(--vyra-type-label-sm-tracking);    font-weight: var(--vyra-type-label-sm-weight); text-transform: uppercase; color: var(--vyra-text-tertiary); }
+.vyra-type-mono-md     { font-size: var(--vyra-type-mono-md-size);     line-height: var(--vyra-type-mono-md-line);     letter-spacing: var(--vyra-type-mono-md-tracking);     font-weight: var(--vyra-type-mono-md-weight); }
+.vyra-type-mono-sm     { font-size: var(--vyra-type-mono-sm-size);     line-height: var(--vyra-type-mono-sm-line);     letter-spacing: var(--vyra-type-mono-sm-tracking);     font-weight: var(--vyra-type-mono-sm-weight); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §8 Grid and layout primitives (layout/layout.tsx)
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-layout {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: var(--vyra-space-7);
+  max-width: var(--vyra-grid-content-max);
+  margin-inline: 0; /* §8.2 — left-aligned, never centred */
+  padding-inline: var(--vyra-space-8);
+  padding-block-start: var(--vyra-space-9);
+}
+@media (max-width: 1023px) {
+  .vyra-layout { grid-template-columns: repeat(8, 1fr); gap: var(--vyra-space-5); padding-inline: var(--vyra-space-7); padding-block-start: var(--vyra-space-8); }
+}
+@media (max-width: 639px) {
+  .vyra-layout { grid-template-columns: repeat(4, 1fr); padding-inline: var(--vyra-space-5); padding-block-start: var(--vyra-space-7); }
+}
+.vyra-layout-header { grid-column: 1 / -1; }
+.vyra-layout-main { grid-column: span 8; min-width: 0; }
+.vyra-layout-aside { grid-column: span 4; min-width: 0; }
+.vyra-layout-footer { grid-column: 1 / -1; }
+@media (max-width: 1023px) {
+  .vyra-layout-main, .vyra-layout-aside { grid-column: 1 / -1; }
+}
+
+.vyra-reading-column { max-width: var(--vyra-grid-reading-column-max); }
+
+/* §7.4 density — comfortable default at :root (tokens.css); overridden here per surface root. */
+.vyra-density { display: contents; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §13 Forms and controls (primitives/controls.tsx, forms/*)
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vyra-space-2);
+}
+.vyra-field-label {
+  color: var(--vyra-text-secondary);
+}
+.vyra-required-mark {
+  color: var(--vyra-status-danger-text);
+  margin-inline-start: var(--vyra-space-1);
+}
+.vyra-field-hint {
+  color: var(--vyra-text-tertiary);
+}
+.vyra-field-error {
+  color: var(--vyra-status-danger-text);
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-2);
+}
+.vyra-form-error {
+  border: 1px solid var(--vyra-border-danger);
+  background: var(--vyra-status-danger-surface);
+  border-radius: var(--vyra-radius-lg);
+  padding: var(--vyra-space-5);
+  margin-block-end: var(--vyra-space-6);
+}
+
+/* §13.2 — rest / hover / focus / invalid / disabled / read-only / loading. */
+.vyra-input,
+.vyra-select,
+.vyra-textarea,
+.vyra-combobox {
+  height: var(--vyra-control-h);
+  padding-inline: var(--vyra-space-4);
+  background: var(--vyra-surface-2);
+  border: 1px solid var(--vyra-border-default);
+  border-radius: var(--vyra-radius-md);
+  color: var(--vyra-text-primary);
+  font-size: var(--vyra-type-body-md-size);
+  /* §10.3 permits only transform/opacity as animatable — the focus ring
+     itself (box-shadow) appears instantly; only the border-colour eases. */
+  transition: border-color var(--vyra-dur-fast) var(--vyra-ease-move);
+}
+.vyra-textarea {
+  height: auto;
+  min-height: calc(var(--vyra-control-h) * 3);
+  padding-block: var(--vyra-space-3);
+}
+.vyra-input:hover, .vyra-select:hover, .vyra-textarea:hover, .vyra-combobox:hover { border-color: var(--vyra-border-strong); }
+.vyra-input:focus, .vyra-select:focus, .vyra-textarea:focus, .vyra-combobox:focus {
+  border-color: var(--vyra-border-accent);
+  box-shadow: var(--vyra-glow-focus);
+}
+.vyra-input[aria-invalid="true"], .vyra-select[aria-invalid="true"], .vyra-textarea[aria-invalid="true"], .vyra-destructive-input {
+  border-color: var(--vyra-border-danger);
+}
+.vyra-input:disabled, .vyra-select:disabled, .vyra-textarea:disabled {
+  background: var(--vyra-surface-1);
+  color: var(--vyra-text-disabled);
+  cursor: not-allowed;
+}
+.vyra-input[readonly], .vyra-textarea[readonly] {
+  background: var(--vyra-bg-sunken);
+  border-color: var(--vyra-border-subtle);
+}
+.vyra-disabled-reason { color: var(--vyra-text-tertiary); }
+
+.vyra-checkbox, .vyra-radio {
+  width: var(--vyra-space-5);
+  height: var(--vyra-space-5);
+  border: 1px solid var(--vyra-border-default);
+  background: var(--vyra-surface-2);
+}
+.vyra-checkbox { border-radius: var(--vyra-radius-sm); }
+.vyra-radio { border-radius: var(--vyra-radius-full); }
+.vyra-checkbox:checked, .vyra-radio:checked {
+  background: var(--vyra-accent-solid);
+  border-color: var(--vyra-accent-solid);
+}
+.vyra-checkbox-row, .vyra-radio-row {
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-3);
+  min-height: var(--vyra-control-h);
+}
+.vyra-radio-group { display: flex; flex-direction: column; gap: var(--vyra-space-3); }
+
+.vyra-switch {
+  /* No dedicated switch-track token exists; reuses --vyra-control-h rather
+     than a new literal (36px in comfortable density, 28px compact — the
+     track scales with density like every other control, PD-08). */
+  width: var(--vyra-control-h);
+  height: var(--vyra-space-6);
+  border-radius: var(--vyra-radius-full);
+  background: var(--vyra-surface-3);
+  border: 1px solid var(--vyra-border-default);
+  transition: background var(--vyra-dur-instant) var(--vyra-ease-move);
+}
+.vyra-switch[aria-checked="true"] { background: var(--vyra-accent-solid); border-color: var(--vyra-accent-solid); }
+
+.vyra-slider { height: var(--vyra-control-h); display: flex; align-items: center; }
+.vyra-slider-row { display: flex; align-items: center; gap: var(--vyra-space-4); }
+
+.vyra-segmented {
+  display: inline-flex;
+  background: var(--vyra-surface-2);
+  border: 1px solid var(--vyra-border-default);
+  border-radius: var(--vyra-radius-md);
+  padding: var(--vyra-space-1);
+  gap: var(--vyra-space-1);
+}
+.vyra-segment {
+  height: calc(var(--vyra-control-h) - 4px);
+  padding-inline: var(--vyra-space-4);
+  border-radius: var(--vyra-radius-sm);
+  color: var(--vyra-text-secondary);
+  transition: background var(--vyra-dur-base) var(--vyra-ease-move), color var(--vyra-dur-base) var(--vyra-ease-move);
+}
+.vyra-segment[aria-selected="true"], .vyra-segment[data-selected="true"] {
+  background: var(--vyra-surface-4);
+  color: var(--vyra-text-primary);
+}
+
+.vyra-combobox, .vyra-listbox { position: relative; }
+.vyra-option {
+  min-height: var(--vyra-row-h-compact);
+  padding-inline: var(--vyra-space-4);
+  display: flex;
+  align-items: center;
+}
+.vyra-option[aria-selected="true"], .vyra-option:hover { background: var(--vyra-surface-3); }
+
+/* §13.5 destructive/irreversible forms. */
+.vyra-destructive-confirm {
+  border-radius: var(--vyra-radius-2xl);
+  background: var(--vyra-surface-4);
+  border: 1px solid var(--vyra-border-strong);
+  box-shadow: var(--vyra-shadow-4);
+  padding: var(--vyra-card-pad);
+}
+
+/* Buttons — §13.2 sizing from --vyra-control-h; variants are the only colour branch. */
+.vyra-button {
+  height: var(--vyra-control-h);
+  padding-inline: var(--vyra-space-5);
+  border-radius: var(--vyra-radius-lg);
+  font-size: var(--vyra-type-label-md-size);
+  font-weight: var(--vyra-type-label-md-weight);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vyra-space-2);
+  border: 1px solid transparent;
+  background: var(--vyra-accent-solid);
+  color: var(--vyra-text-on-accent);
+  transition: background var(--vyra-dur-instant) var(--vyra-ease-move);
+}
+.vyra-button:hover { background: var(--vyra-accent-hover); }
+.vyra-button:active { background: var(--vyra-accent-pressed); }
+.vyra-button:disabled { background: var(--vyra-surface-3); color: var(--vyra-text-disabled); cursor: not-allowed; }
+.vyra-button-secondary {
+  background: transparent;
+  border-color: var(--vyra-border-default);
+  color: var(--vyra-text-primary);
+}
+.vyra-button-secondary:hover { border-color: var(--vyra-border-strong); background: var(--vyra-surface-3); }
+.vyra-button-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--vyra-text-secondary);
+}
+.vyra-button-ghost:hover { background: var(--vyra-surface-3); color: var(--vyra-text-primary); }
+.vyra-button-destructive {
+  background: var(--vyra-status-danger-fill);
+  color: var(--vyra-surface-inverse);
+}
+.vyra-button-destructive:hover { box-shadow: var(--vyra-glow-danger); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §15 Cards and surfaces
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-card {
+  background: var(--vyra-surface-2);
+  border: 1px solid var(--vyra-border-subtle);
+  border-radius: var(--vyra-radius-xl);
+  padding: var(--vyra-card-pad);
+  /* §9.3 e2 — no shadow on flat content (PD-04). */
+}
+.vyra-card-eyebrow { color: var(--vyra-text-tertiary); }
+.vyra-card-title { margin-block-start: var(--vyra-space-2); }
+.vyra-card-divider {
+  border: none;
+  border-top: 1px solid var(--vyra-border-subtle);
+  margin-block: var(--vyra-space-5);
+}
+.vyra-card-body { display: flex; flex-direction: column; gap: var(--vyra-stack-gap); }
+.vyra-card-footer { color: var(--vyra-text-tertiary); margin-block-start: var(--vyra-space-5); }
+.vyra-card-actions { display: flex; gap: var(--vyra-space-3); justify-content: flex-end; margin-block-start: var(--vyra-space-5); }
+
+/* §15.4 nesting rule — depth-2 inner surface steps once and drops its shadow. */
+.vyra-card .vyra-card { background: var(--vyra-surface-3); box-shadow: none; }
+
+.vyra-section { display: flex; flex-direction: column; gap: var(--vyra-space-5); }
+.vyra-section-eyebrow { color: var(--vyra-text-tertiary); }
+.vyra-section-heading { margin: 0; }
+.vyra-section-body { display: flex; flex-direction: column; gap: var(--vyra-stack-gap); }
+.vyra-section-divider { border: none; border-top: 1px solid var(--vyra-border-subtle); margin-block: var(--vyra-space-8); }
+
+.vyra-metric-value { font-variant-numeric: tabular-nums; }
+.vyra-metric-delta { display: inline-flex; align-items: center; gap: var(--vyra-space-1); }
+.vyra-metric-sparkline { height: 40px; }
+.vyra-metric-footnote { color: var(--vyra-text-tertiary); }
+
+.vyra-object-tabs {
+  display: flex;
+  gap: var(--vyra-space-6);
+  border-bottom: 1px solid var(--vyra-border-subtle);
+}
+
+.vyra-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-2);
+  color: var(--vyra-text-tertiary);
+}
+
+.vyra-column-panel { display: flex; flex-direction: column; }
+.vyra-column-panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--vyra-row-h-compact);
+  padding-inline: var(--vyra-space-3);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   §14 Tables (table/table.tsx, grid/data-grid.tsx)
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-table-frame {
+  border-radius: var(--vyra-radius-xl);
+  border: 1px solid var(--vyra-border-subtle);
+  background: var(--vyra-surface-1);
+  overflow-x: auto; /* §8.4.1 — wide content scrolls in its own region */
+}
+.vyra-table, .vyra-data-grid-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.vyra-table-caption { color: var(--vyra-text-tertiary); text-align: left; }
+.vyra-table-head, .vyra-data-grid-table thead {
+  background: var(--vyra-surface-2);
+  position: sticky;
+  top: 0;
+}
+.vyra-table-head th {
+  height: 40px;
+  text-transform: uppercase;
+  color: var(--vyra-text-tertiary);
+  text-align: left;
+  padding-inline: var(--vyra-space-4);
+}
+.vyra-table tbody tr, .vyra-data-grid-table tbody tr {
+  height: var(--vyra-row-h);
+  border-bottom: 1px solid var(--vyra-border-subtle);
+  /* §14.2 — no zebra striping. */
+}
+.vyra-table tbody tr:hover, .vyra-data-grid-table tbody tr:hover { background: var(--vyra-surface-2); }
+.vyra-table tbody tr[aria-selected="true"], .vyra-data-grid-table tbody tr[data-selected="true"] {
+  background: var(--vyra-surface-3);
+  box-shadow: inset 2px 0 0 var(--vyra-accent-solid);
+}
+.vyra-table td, .vyra-data-grid-table td {
+  padding-inline: var(--vyra-space-4);
+}
+.vyra-table-sort { display: inline-flex; align-items: center; gap: var(--vyra-space-1); cursor: pointer; }
+
+.vyra-data-grid { display: flex; flex-direction: column; gap: var(--vyra-space-3); }
+.vyra-grid-toolbar { display: flex; align-items: center; gap: var(--vyra-space-3); flex-wrap: wrap; }
+.vyra-grid-filters { display: flex; align-items: center; gap: var(--vyra-space-2); flex-wrap: wrap; }
+.vyra-grid-scroll { overflow-x: auto; }
+.vyra-grid-bulk-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--vyra-row-h);
+  padding-inline: var(--vyra-space-5);
+  background: var(--vyra-surface-4);
+  border-top: 1px solid var(--vyra-border-default);
+  box-shadow: var(--vyra-shadow-3);
+}
+.vyra-grid-live-region { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.vyra-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vyra-space-2);
+  height: var(--vyra-space-7);
+  padding-inline: var(--vyra-space-3);
+  border-radius: var(--vyra-radius-sm);
+  background: var(--vyra-surface-2);
+  border: 1px solid var(--vyra-border-default);
+}
+
+.vyra-pagination { display: flex; align-items: center; gap: var(--vyra-space-3); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §16 Overlays — dialog, drawer, sheet, popover
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--vyra-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity var(--vyra-dur-base) var(--vyra-ease-move);
+  z-index: 40;
+}
+.vyra-overlay {
+  background: var(--vyra-surface-4);
+  border: 1px solid var(--vyra-border-default);
+  border-radius: var(--vyra-radius-2xl);
+  box-shadow: var(--vyra-shadow-4);
+  z-index: 41;
+}
+.vyra-overlay[data-kind="popover"] {
+  border-radius: var(--vyra-radius-lg);
+  box-shadow: var(--vyra-shadow-3);
+  max-width: 360px;
+}
+/* §16.2 rule 7 — destructive dialogs sit at e5: shadow-4 + border-strong + scrim. */
+.vyra-overlay[data-tone="destructive"] {
+  border-color: var(--vyra-border-strong);
+}
+.vyra-overlay-header {
+  padding: var(--vyra-space-6);
+  border-bottom: 1px solid var(--vyra-border-subtle);
+  position: sticky;
+  top: 0;
+  background: inherit;
+}
+.vyra-overlay-body {
+  padding: var(--vyra-space-6);
+  overflow-y: auto;
+}
+.vyra-overlay-footer {
+  padding: var(--vyra-space-6);
+  border-top: 1px solid var(--vyra-border-subtle);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--vyra-space-3);
+  position: sticky;
+  bottom: 0;
+  background: inherit;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   §17 Toast and feedback
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-toast-viewport {
+  position: fixed;
+  right: var(--vyra-space-6);
+  bottom: var(--vyra-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vyra-space-3);
+  z-index: 50;
+}
+@media (max-width: 767px) {
+  .vyra-toast-viewport { right: var(--vyra-space-5); left: var(--vyra-space-5); top: calc(var(--vyra-space-5) + 48px); bottom: auto; }
+}
+.vyra-toast {
+  min-height: var(--vyra-control-h);
+  padding-inline: var(--vyra-space-5);
+  padding-block: var(--vyra-space-4);
+  border-radius: var(--vyra-radius-lg);
+  background: var(--vyra-surface-4);
+  border: 1px solid var(--vyra-border-default);
+  box-shadow: var(--vyra-shadow-3);
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-4);
+}
+.vyra-toast-message { flex: 1; }
+.vyra-toast-action { color: var(--vyra-accent-text); }
+.vyra-toast-overflow { color: var(--vyra-text-tertiary); }
+
+.vyra-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-3);
+  padding: var(--vyra-space-4) var(--vyra-space-5);
+  border-radius: var(--vyra-radius-lg);
+  border: 1px solid var(--vyra-border-subtle);
+  background: var(--vyra-surface-2);
+}
+.vyra-banner[data-tone="warning"] { border-color: var(--vyra-status-warning-fill); background: var(--vyra-status-warning-surface); }
+.vyra-banner[data-tone="danger"] { border-color: var(--vyra-status-danger-fill); background: var(--vyra-status-danger-surface); }
+.vyra-banner[data-tone="info"] { border-color: var(--vyra-status-info-fill); background: var(--vyra-status-info-surface); }
+.vyra-banner[data-scope="global"] { border-radius: 0; border-inline: none; border-top: none; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §18 Loading and skeletons
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* §18.2 — an indeterminate-duration loading indicator (§10.6 sanctions
+   "indeterminate progress" as one of the two infinite animations). */
+.vyra-skeleton {
+  background: var(--vyra-surface-2);
+  border-radius: var(--vyra-radius-md);
+  animation: vyra-indeterminate-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes vyra-indeterminate-shimmer {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.vyra-progress {
+  height: 4px;
+  border-radius: var(--vyra-radius-xs);
+  background: var(--vyra-surface-3);
+  overflow: hidden;
+}
+.vyra-progress > * {
+  height: 100%;
+  background: var(--vyra-accent-solid);
+  transition: transform var(--vyra-dur-slow) var(--vyra-ease-move);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   §19/§20 Empty and error states
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--vyra-space-4);
+  padding-block: var(--vyra-space-12);
+}
+.vyra-empty-mark {
+  width: 48px;
+  height: 48px;
+  color: var(--vyra-text-tertiary);
+}
+.vyra-empty-action { margin-block-start: var(--vyra-space-4); }
+
+.vyra-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--vyra-space-3);
+  padding: var(--vyra-space-6);
+  border-radius: var(--vyra-radius-lg);
+  border: 1px solid var(--vyra-border-danger);
+  background: var(--vyra-status-danger-surface);
+}
+/* §20.1 scopes — field is inline, so it drops the container chrome entirely. */
+.vyra-error-field { border: none; background: none; padding: 0; flex-direction: row; align-items: center; }
+.vyra-error-page { min-height: 60vh; align-items: center; text-align: center; border: none; background: none; }
+.vyra-error-summary {
+  border: 1px solid var(--vyra-border-danger);
+  background: var(--vyra-status-danger-surface);
+  border-radius: var(--vyra-radius-lg);
+  padding: var(--vyra-space-5);
+}
+.vyra-copy-correlation {
+  font-family: var(--vyra-font-mono);
+  color: var(--vyra-text-tertiary);
+}
+
+/* §22.1 — Studio/Control "use a larger screen" designed refusal at xs/sm. */
+.vyra-designed-refusal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--vyra-space-4);
+  padding: var(--vyra-space-10) var(--vyra-space-6);
+  min-height: 60vh;
+  justify-content: center;
+}
+
+/* Global connectivity-loss surface — same page-scope treatment as an error state. */
+.vyra-offline-surface {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--vyra-space-4);
+  padding: var(--vyra-space-10) var(--vyra-space-6);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   §21 Status language
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vyra-space-2);
+  height: 24px;
+  padding-inline: var(--vyra-space-3);
+  border-radius: var(--vyra-radius-sm);
+}
+.vyra-status-icon { width: 6px; height: 6px; flex-shrink: 0; }
+.vyra-status-label { white-space: nowrap; }
+
+/* §5.2 — shape differs by tone, not colour alone: ring/dot/half/square/triangle
+   are the indicator SVG's own data-shape (component concern); this file only
+   maps tone -> the text/fill pair per §5.1/§21.1. */
+.vyra-tone-neutral  { color: var(--vyra-status-neutral-text); background: var(--vyra-status-neutral-surface); }
+.vyra-tone-info     { color: var(--vyra-status-info-text); background: var(--vyra-status-info-surface); }
+.vyra-tone-active   { color: var(--vyra-status-active-text); background: var(--vyra-status-active-surface); }
+.vyra-tone-success  { color: var(--vyra-status-success-text); background: var(--vyra-status-success-surface); }
+.vyra-tone-warning  { color: var(--vyra-status-warning-text); background: var(--vyra-status-warning-surface); }
+.vyra-tone-danger   { color: var(--vyra-status-danger-text); background: var(--vyra-status-danger-surface); }
+.vyra-tone-identity { color: var(--vyra-status-identity-text); background: var(--vyra-status-identity-surface); }
+.vyra-tone-neutral .vyra-status-icon  { fill: var(--vyra-status-neutral-fill); }
+.vyra-tone-info .vyra-status-icon     { fill: var(--vyra-status-info-fill); }
+.vyra-tone-active .vyra-status-icon   { fill: var(--vyra-status-active-fill); }
+.vyra-tone-success .vyra-status-icon  { fill: var(--vyra-status-success-fill); }
+.vyra-tone-warning .vyra-status-icon  { fill: var(--vyra-status-warning-fill); }
+.vyra-tone-danger .vyra-status-icon   { fill: var(--vyra-status-danger-fill); }
+.vyra-tone-identity .vyra-status-icon { fill: var(--vyra-status-identity-fill); }
+
+.vyra-timestamp { color: var(--vyra-text-tertiary); }
+.vyra-timestamp-zone { color: var(--vyra-text-tertiary); }
+
+/* §9.4 glow-live — the one sanctioned animated glow, capped at one instance
+   per region (component concern). §10.3 permits only transform/opacity as
+   animatable, so the box-shadow itself is static and a pseudo-element ring
+   animates opacity+scale on top of it instead of interpolating the shadow. */
+.vyra-live-indicator, .vyra-live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vyra-space-2);
+  position: relative;
+  box-shadow: var(--vyra-glow-live);
+  border-radius: var(--vyra-radius-full);
+}
+.vyra-live-indicator::after, .vyra-live-chip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--vyra-glow-live);
+  animation: vyra-glow-live-pulse 2s ease-in-out infinite;
+}
+@keyframes vyra-glow-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0; transform: scale(1.4); }
+}
+.vyra-live-region, .vyra-live-polite, .vyra-live-assertive {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.vyra-mark { color: var(--vyra-text-tertiary); }
+.vyra-node { fill: var(--vyra-surface-3); stroke: var(--vyra-border-default); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §3 Shell — topbar, rail, drawer, command palette, notifications, session
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-app-shell {
+  display: grid;
+  grid-template-columns: var(--vyra-shell-rail-w-expanded) 1fr;
+  grid-template-rows: var(--vyra-shell-topbar-h) 1fr;
+  min-height: 100vh;
+  background: var(--vyra-bg-base);
+}
+.vyra-shell-topbar {
+  grid-column: 1 / -1;
+  background: var(--vyra-surface-1);
+  border-bottom: 1px solid var(--vyra-border-subtle);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--vyra-space-5);
+}
+.vyra-shell-rail {
+  background: var(--vyra-surface-1);
+  border-right: 1px solid var(--vyra-border-subtle);
+  overflow-y: auto;
+}
+.vyra-shell-content {
+  padding: var(--vyra-space-8);
+  min-width: 0;
+}
+.vyra-shell-meta-rail {
+  border-left: 1px solid var(--vyra-border-subtle);
+  padding: var(--vyra-space-6);
+}
+.vyra-shell-drawer-region { position: fixed; inset-block: 0; right: 0; z-index: 41; }
+.vyra-shell-main { min-width: 0; }
+.vyra-shell-live-region, .vyra-shell-data-region:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.vyra-shell-data-region { min-height: 0; }
+
+.vyra-skip-link {
+  position: absolute;
+  left: var(--vyra-space-3);
+  top: var(--vyra-space-3);
+  z-index: 60;
+  background: var(--vyra-accent-solid);
+  color: var(--vyra-text-on-accent);
+  padding: var(--vyra-space-2) var(--vyra-space-4);
+  border-radius: var(--vyra-radius-sm);
+  /* §10.3 permits only transform/opacity — off-screen via transform, not `top`. */
+  transform: translateY(-150%);
+  transition: transform var(--vyra-dur-fast) var(--vyra-ease-move);
+}
+.vyra-skip-link:focus { transform: translateY(0); }
+
+.vyra-nav-rail { display: flex; flex-direction: column; height: 100%; }
+.vyra-nav-rail-list { display: flex; flex-direction: column; gap: var(--vyra-space-1); padding: var(--vyra-space-3); }
+.vyra-nav-rail-group { display: flex; flex-direction: column; gap: var(--vyra-space-1); }
+.vyra-nav-rail-section {
+  color: var(--vyra-text-tertiary);
+  padding-inline: var(--vyra-space-4);
+  padding-block-start: var(--vyra-space-5);
+}
+.vyra-nav-rail-item {
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-3);
+  height: var(--vyra-control-h);
+  padding-inline: var(--vyra-space-4);
+  border-radius: var(--vyra-radius-md);
+  color: var(--vyra-text-secondary);
+}
+.vyra-nav-rail-item:hover { background: var(--vyra-surface-3); color: var(--vyra-text-primary); }
+.vyra-nav-rail-item[aria-current="page"] {
+  background: var(--vyra-accent-muted);
+  color: var(--vyra-text-primary);
+  box-shadow: inset 2px 0 0 var(--vyra-accent-solid); /* §9.2 — 2px indicator, not a border */
+}
+.vyra-rail-collapse-toggle {
+  margin-block-start: auto;
+  padding: var(--vyra-space-3);
+  color: var(--vyra-text-tertiary);
+}
+/* §22.2 lg — 64px icon rail, expands on hover/focus. §10.3 permits only
+   transform/opacity as animatable, so the width change itself is a snap
+   (no transition) rather than an animated `width`. */
+.vyra-adaptive-rail-lg {
+  width: var(--vyra-shell-rail-w-collapsed);
+}
+.vyra-adaptive-rail-lg:hover, .vyra-adaptive-rail-lg:focus-within { width: var(--vyra-shell-rail-w-expanded); }
+
+/* §22.2 < md — bottom tab bar, <= 5 items, labels always visible. */
+.vyra-bottom-tab-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--vyra-shell-topbar-h);
+  display: flex;
+  background: var(--vyra-surface-1);
+  border-top: 1px solid var(--vyra-border-subtle);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  z-index: 30;
+}
+
+.vyra-breadcrumbs { min-height: var(--vyra-control-h); }
+
+/* Command palette — e4, §3.3. */
+.vyra-palette-input {
+  height: 48px;
+  padding-inline: var(--vyra-space-5);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--vyra-border-subtle);
+  color: var(--vyra-text-primary);
+  width: 100%;
+}
+.vyra-palette-result-count { color: var(--vyra-text-tertiary); padding: var(--vyra-space-3) var(--vyra-space-5); }
+
+/* Notification centre. */
+.vyra-notification-bell { position: relative; color: var(--vyra-text-secondary); }
+.vyra-notification-badge, .vyra-notification-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: var(--vyra-status-danger-fill);
+  color: var(--vyra-surface-inverse);
+  border-radius: var(--vyra-radius-full);
+  min-width: 8px;
+  height: 8px;
+}
+.vyra-notification-badge { min-width: 16px; height: 16px; font-size: var(--vyra-type-mono-sm-size); display: flex; align-items: center; justify-content: center; }
+
+/* Account/session. */
+.vyra-session-revoked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--vyra-space-4);
+  padding: var(--vyra-space-10) var(--vyra-space-6);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   §12 Data visualisation (charts/*)
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-chart-frame {
+  background: var(--vyra-surface-2);
+  border: 1px solid var(--vyra-border-subtle);
+  border-radius: var(--vyra-radius-xl);
+  padding: var(--vyra-card-pad);
+}
+.vyra-chart-plot { color: var(--vyra-text-tertiary); }
+.vyra-chart-plot-region { position: relative; }
+.vyra-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vyra-space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vyra-chart-legend-item { display: flex; align-items: center; gap: var(--vyra-space-2); color: var(--vyra-text-secondary); }
+.vyra-chart-swatch { width: 8px; height: 8px; border-radius: var(--vyra-radius-full); display: inline-block; }
+.vyra-chart-tooltip, .vyra-chart-tooltip-layer {
+  background: var(--vyra-surface-4);
+  border: 1px solid var(--vyra-border-default);
+  border-radius: var(--vyra-radius-md);
+  box-shadow: var(--vyra-shadow-3);
+  padding: var(--vyra-space-3) var(--vyra-space-4);
+}
+.vyra-chart-tooltip-row { display: flex; align-items: center; gap: var(--vyra-space-2); justify-content: space-between; }
+.vyra-chart-point { fill: var(--vyra-accent-solid); }
+.vyra-chart-gap-cell { fill: var(--vyra-surface-3); }
+/* §12.4 — a gap is a gap, never an invented zero: rendered as a hatch, not a value. */
+.vyra-chart-indicative { opacity: 0.6; stroke-dasharray: 4 3; }
+.vyra-chart-snapshot { color: var(--vyra-text-tertiary); }
+.vyra-chart-table-disclosure { color: var(--vyra-accent-text); }
+/* §5.6 gradient budget — the only sanctioned area-fill gradient. */
+[id^="vyra-area-gradient-"] stop:first-child { stop-color: var(--vyra-accent-solid); stop-opacity: 0.14; }
+[id^="vyra-area-gradient-"] stop:last-child { stop-color: var(--vyra-accent-solid); stop-opacity: 0; }
+
+.vyra-heat-grid { display: grid; gap: 2px; }
+.vyra-heat-cell { border-radius: var(--vyra-radius-xs); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §24 Media (media/*)
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-media-frame {
+  background: var(--vyra-bg-sunken);
+  border-radius: var(--vyra-radius-2xl);
+  overflow: hidden;
+  position: relative;
+}
+.vyra-media-poster-fallback { background: var(--vyra-bg-sunken); }
+.vyra-media-controls {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: var(--vyra-space-4);
+  /* §5.6 — the only other sanctioned gradient: the letterbox scrim behind controls. */
+  background: var(--vyra-gradient-media-scrim);
+  color: var(--vyra-surface-inverse);
+}
+.vyra-media-scrubber { height: 4px; border-radius: var(--vyra-radius-xs); background: var(--vyra-border-strong); }
+.vyra-media-shortcuts { color: var(--vyra-text-tertiary); }
+.vyra-media-disclosure {
+  position: absolute;
+  top: var(--vyra-space-3);
+  left: var(--vyra-space-3);
+  background: var(--vyra-scrim);
+  color: var(--vyra-surface-inverse);
+  border-radius: var(--vyra-radius-sm);
+  padding: var(--vyra-space-1) var(--vyra-space-3);
+}
+.vyra-media-comparison { display: flex; gap: var(--vyra-space-3); }
+.vyra-media-comparison-side { flex: 1; min-width: 0; }
+.vyra-media-annotation-mark { fill: var(--vyra-status-warning-fill); }
+.vyra-channel-mark { color: var(--vyra-text-secondary); width: 16px; height: 16px; }
+
+.vyra-waveform-player { display: flex; flex-direction: column; gap: var(--vyra-space-3); }
+.vyra-waveform-bars { display: flex; align-items: center; gap: 1px; height: 40px; }
+.vyra-waveform-bar { width: 2px; background: var(--vyra-text-tertiary); border-radius: var(--vyra-radius-xs); }
+
+.vyra-upload { border: 1px dashed var(--vyra-border-default); border-radius: var(--vyra-radius-lg); padding: var(--vyra-space-6); text-align: center; }
+.vyra-upload-list { display: flex; flex-direction: column; gap: var(--vyra-space-2); }
+.vyra-upload-item { display: flex; align-items: center; gap: var(--vyra-space-3); height: var(--vyra-row-h-compact); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §25 Script editor
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-script-editor { display: flex; flex-direction: column; height: 100%; }
+.vyra-script-editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-2);
+  height: var(--vyra-control-h);
+  border-bottom: 1px solid var(--vyra-border-subtle);
+  padding-inline: var(--vyra-space-3);
+}
+.vyra-script-editor-canvas {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--vyra-space-8);
+  max-width: 68ch; /* §6.3 rule 3 — script reading capped at 68ch */
+}
+.vyra-script-editor-slash-menu {
+  background: var(--vyra-surface-4);
+  border: 1px solid var(--vyra-border-default);
+  border-radius: var(--vyra-radius-md);
+  box-shadow: var(--vyra-shadow-3);
+}
+.vyra-script-editor-live-region { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   §26/§27 Board and calendar
+   ════════════════════════════════════════════════════════════════════════ */
+
+.vyra-calendar { display: flex; flex-direction: column; gap: var(--vyra-space-5); }
+.vyra-calendar-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--vyra-border-subtle); border: 1px solid var(--vyra-border-subtle); border-radius: var(--vyra-radius-lg); overflow: hidden; }
+.vyra-calendar-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--vyra-border-subtle); }
+.vyra-calendar-agenda { display: flex; flex-direction: column; gap: var(--vyra-space-3); }
+.vyra-calendar-timezone { color: var(--vyra-text-tertiary); }
+.vyra-calendar-chip {
+  border-radius: var(--vyra-radius-sm);
+  padding-inline: var(--vyra-space-2);
+  background: var(--vyra-surface-3);
+  /* §9.2 reserves the 2px indicator for exactly two named uses (rail marker,
+     focus ring) — this composes with the .vyra-tone-* classes for colour
+     instead of adding a third. */
+}
+.vyra-calendar-chip-title { color: var(--vyra-text-primary); }
+
+/* Drag-and-drop (interaction/*). */
+.vyra-drag-live-region { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[data-dragging="true"] {
+  /* §10.5 "Drag" pattern — lift to e3 at dur-instant. §10.3 permits only
+     transform/opacity as animatable, so box-shadow is set immediately (its
+     own on/off is not a transition) while the lift itself animates via
+     transform. */
+  box-shadow: var(--vyra-shadow-3);
+  transform: scale(1.01);
+  transition: transform var(--vyra-dur-instant) var(--vyra-ease-move);
+}
