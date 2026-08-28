@@ -7,19 +7,28 @@ import { errorPresentation } from '../../../../lib/error-presentation';
 
 const INITIAL_STATE: FormActionState = { error: null };
 
+interface ScriptDetail {
+  versionNumber: number;
+  body: string;
+  wordCount: number;
+  estimatedDurationSeconds: number;
+  provenance: {
+    contextSnapshotId: string;
+    retrievalTraceId: string | null;
+    promptVersionId: string | null;
+    resolvedModelRef: string | null;
+  } | null;
+  tenantScriptApprovalMode: 'MANUAL' | 'AUTO';
+}
+
 /**
- * P15.06. AC-2/AC-4 (approve, reject-with-reason, `state_transition_not_allowed`
- * rendering) are real and wired to the real T05/T06 routes.
- *
- * AC-1 (the script text and retrieval/prompt-version trace) and AC-3 (the
- * tenant's AUTO/MANUAL approval policy) are **not built**: no endpoint
- * anywhere in `apps/api` returns script content, a retrieval trace, or a
- * tenant's approval-policy mode (`ContentItemView` carries only
- * `currentScriptId`, an id with nothing to read it by). This is disclosed
- * on-screen rather than silently omitted, so a reviewer is never left
- * assuming a blank screen means an empty script.
+ * P15.06. AC-1 (script text + retrieval/prompt-version provenance) and AC-3
+ * (AUTO-policy disclosure) are real, sourced from `GET /content-items/{id}/
+ * script` (ADR-0036). AC-2/AC-4 (approve, reject-with-reason,
+ * `state_transition_not_allowed` rendering) were already wired to the real
+ * T05/T06 routes.
  */
-export function ScriptApprovalSection({ itemId }: { itemId: string }) {
+export function ScriptApprovalSection({ itemId, script }: { itemId: string; script: ScriptDetail | null }) {
   const [approveKey] = useState(() => crypto.randomUUID());
   const [approveState, approveDispatch, approvePending] = useActionState(
     async () => approveScriptAction(itemId, approveKey),
@@ -31,7 +40,39 @@ export function ScriptApprovalSection({ itemId }: { itemId: string }) {
 
   return (
     <Card variant="panel" title={translate('scriptApproval.title')}>
-      <Banner scope="region" tone="warning" message={translate('scriptApproval.contentUnavailable')} />
+      {script ? (
+        <>
+          <p className="vyra-type-body-sm">
+            {translate('scriptApproval.versionLabel', undefined, {
+              version: script.versionNumber,
+              wordCount: script.wordCount,
+              duration: script.estimatedDurationSeconds,
+            })}
+          </p>
+          <p className="vyra-type-body-md vyra-script-body">{script.body}</p>
+          {script.provenance && (
+            <div>
+              <p className="vyra-type-body-sm">
+                {translate('scriptApproval.provenanceLabel', undefined, {
+                  contextSnapshotId: script.provenance.contextSnapshotId,
+                })}
+              </p>
+              {script.provenance.resolvedModelRef && (
+                <p className="vyra-type-body-sm">
+                  {translate('scriptApproval.provenanceModelLabel', undefined, {
+                    model: script.provenance.resolvedModelRef,
+                  })}
+                </p>
+              )}
+            </div>
+          )}
+          {script.tenantScriptApprovalMode === 'AUTO' && (
+            <Banner scope="region" tone="neutral" message={translate('scriptApproval.autoPolicyNote')} />
+          )}
+        </>
+      ) : (
+        <Banner scope="region" tone="error" message={translate('scriptApproval.loadError')} />
+      )}
 
       {approveError && <Banner scope="region" tone="error" message={`${approveError.message} ${approveError.nextAction}`} />}
       <form action={approveDispatch}>

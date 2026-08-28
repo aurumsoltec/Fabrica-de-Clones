@@ -19,6 +19,20 @@ interface ContentItemDetail {
   updatedAt: string;
 }
 
+interface ScriptDetail {
+  versionNumber: number;
+  body: string;
+  wordCount: number;
+  estimatedDurationSeconds: number;
+  provenance: {
+    contextSnapshotId: string;
+    retrievalTraceId: string | null;
+    promptVersionId: string | null;
+    resolvedModelRef: string | null;
+  } | null;
+  tenantScriptApprovalMode: 'MANUAL' | 'AUTO';
+}
+
 /**
  * Every state comparison below is derived from `CONTENT_ITEM_STATES`'s fixed
  * index (`packages/ui`'s status-table, P18.13; `workflows-state-machines.md`
@@ -65,6 +79,16 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
     throw err;
   }
 
+  let script: ScriptDetail | null = null;
+  if (item.state === SCRIPT_REVIEW) {
+    try {
+      const result = await apiCall<ScriptDetail>('GET', `/content-items/${item.id}/script`, { cookieHeader: cookieHdr });
+      script = result.body;
+    } catch {
+      script = null;
+    }
+  }
+
   return (
     <div>
       <Card variant="panel" title={translate('contentDetail.summaryTitle')}>
@@ -75,7 +99,7 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
         </p>
       </Card>
 
-      {item.state === SCRIPT_REVIEW && <ScriptApprovalSection itemId={item.id} />}
+      {item.state === SCRIPT_REVIEW && <ScriptApprovalSection itemId={item.id} script={script} />}
       {item.state === VIDEO_REVIEW && <VideoApprovalSection itemId={item.id} />}
       {!TERMINAL_STATES.has(item.state) && <CancelButton itemId={item.id} />}
     </div>
