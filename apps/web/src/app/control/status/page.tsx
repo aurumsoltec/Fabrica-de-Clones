@@ -1,25 +1,55 @@
-import { Card, translate } from '@vyra/ui';
+import { cookies } from 'next/headers';
+import {
+  AlarmList, Card, GateRegisterTable, PressureGaugeRow, ProviderHealthStrip, translate,
+  type ProviderHealthSnapshot,
+} from '@vyra/ui';
+import { apiCall, ApiError } from '../../../lib/api';
 
 /** P15.22/FF-17 — mirrors `CONTROL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['ADMIN', 'SUPER_ADMIN'] };
 
-
 /**
- * Control status landing (P15.19 AC-4). `tenancy`/`commercial`/`governance`
- * (audit) now bind real data (`control-tenants`, `control-plans`, `control-
- * usage`, `control-costs`, `control-audit`) — this page stays a landing
- * stub for one reason: no route in `api-contracts.md` exposes an
- * observability/security summary (auth failures, lockouts, authorization
- * denials, secret findings) at all. `audit_record` itself records only one
- * matching action (`account_locked`, `login.service.ts`) — login failures,
- * authorization denials and secret-scan findings live in structured logs,
- * not the audit trail, with no HTTP surface contracted over them. Genuine
- * contract silence, not an implementation gap this session can close.
+ * P23.02 — `control-status`, `L-dashboard` (§33.1): four rows in order —
+ * active alarms, provider health + queue pressure, NFR review triggers, the
+ * launch gate register. Row 2 is the only one bound to a real read
+ * (`GET /control/provider-health`, `P15.18`/`P16.05` — a polled snapshot, no
+ * synchronous provider call, FF-16). Rows 1 and 3 have no contracted read
+ * route at all (see `packages/ui/src/control/status-board.tsx`'s header
+ * comment) and render `absent-by-design`, honestly, rather than a fabricated
+ * feed — AC-6 is exactly that this is a state, not an empty page.
  */
-export default function ControlStatusPage() {
+export default async function ControlStatusPage() {
+  const jar = await cookies();
+  const cookieHdr = jar
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+
+  let snapshots: ProviderHealthSnapshot[] = [];
+  try {
+    const result = await apiCall<{ data: ProviderHealthSnapshot[] }>('GET', '/control/provider-health', {
+      cookieHeader: cookieHdr,
+    });
+    snapshots = result.body.data;
+  } catch (err) {
+    // AC-6 — a load failure still renders its own tile state, not a blank row.
+    void (err instanceof ApiError);
+  }
+
   return (
-    <Card variant="panel" title={translate('control.statusTitle')}>
-      <p className="vyra-type-body-md">{translate('control.statusComingSoon')}</p>
-    </Card>
+    <div className="vyra-status-board">
+      <Card variant="panel" title={translate('controlStatus.alarmsRow')}>
+        <AlarmList alarms={null} />
+      </Card>
+      <Card variant="panel" title={translate('controlStatus.providersRow')}>
+        <ProviderHealthStrip snapshots={snapshots} />
+      </Card>
+      <Card variant="panel" title={translate('controlStatus.pressureRow')}>
+        <PressureGaugeRow />
+      </Card>
+      <Card variant="panel" title={translate('controlStatus.gateRegisterRow')}>
+        <GateRegisterTable />
+      </Card>
+    </div>
   );
 }

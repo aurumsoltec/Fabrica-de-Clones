@@ -46,6 +46,7 @@ export * from './calendar/calendar';
 export * from './shell/route-manifest';
 export * from './shell/sensitive-actions';
 export * from './overlays/mfa-reassertion';
+export * from './control/status-board';
 export * from './shell/app-shell';
 export * from './shell/nav-rail';
 export * from './shell/command-palette';

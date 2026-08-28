@@ -67,7 +67,89 @@ function useMfaReassertionWindow(now: () => number) {
   return { withinWindow, assert: ctx.assert };
 }
 
+/**
+ * The general re-assertion window, shared by `SensitiveActionButton` (the
+ * backend-derived `SENSITIVE_ACTIONS` set) and `MfaGatedConfirm` below —
+ * every other Control screen's dangerous action (tenant suspension, a plan's
+ * entitlement change) that composes `DestructiveConfirm` (P18.09) with the
+ * *same real* `POST /auth/mfa/challenge` re-assertion, without being added
+ * to the strict, cross-checked `SENSITIVE_ACTIONS` registry that only names
+ * routes the backend itself declares `requireMfa: true` for.
+ */
+export function useMfaReassertion(now: () => number = () => Date.now()) {
+  return useMfaReassertionWindow(now);
+}
+
 export type MfaVerify = (code: string) => Promise<boolean>;
+
+export interface MfaCodePromptProps {
+  open: boolean;
+  onClose: () => void;
+  onVerified: () => void | Promise<void>;
+  verifyCode: MfaVerify;
+  destructive?: boolean;
+}
+
+/** The re-usable "enter your MFA code" dialog, independent of any fixed action id. */
+export function MfaCodePrompt({ open, onClose, onVerified, verifyCode, destructive = false }: MfaCodePromptProps) {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const close = () => {
+    onClose();
+    setCode('');
+    setError(null);
+    setPending(false);
+  };
+
+  const submit = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const ok = await verifyCode(code);
+      if (!ok) {
+        setError(translate('sensitiveAction.invalidCode'));
+        setPending(false);
+        return;
+      }
+      await onVerified();
+      close();
+    } catch {
+      setError(translate('sensitiveAction.invalidCode'));
+      setPending(false);
+    }
+  };
+
+  return (
+    <Overlay
+      kind="dialog"
+      open={open}
+      onClose={close}
+      title={translate('sensitiveAction.mfaTitle')}
+      singleFieldForm
+      destructive={destructive}
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={close}>{translate('common.cancel')}</Button>
+          <Button type="button" variant={destructive ? 'destructive' : 'primary'} onClick={submit} loading={pending}>
+            {translate('common.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <p className="vyra-type-body-sm">{translate('sensitiveAction.mfaBody')}</p>
+      <TextInput
+        label={translate('sensitiveAction.mfaCodeLabel')}
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        error={error ?? undefined}
+      />
+    </Overlay>
+  );
+}
 
 export interface SensitiveActionButtonProps {
   /** Must be one of `SENSITIVE_ACTIONS` (P23.01 AC-2) — an id outside that set is a type error, not a runtime guess. */
