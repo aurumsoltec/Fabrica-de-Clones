@@ -16,10 +16,15 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { translate, BREAKPOINTS, type Surface } from '@vyra/ui';
 
 vi.mock('server-only', () => ({}));
-vi.mock('next/navigation', () => ({ usePathname: () => '/studio/overview' }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/studio/overview',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('../src/app/actions/session-actions', () => ({
   signOutAction: vi.fn(),
   setThemeAction: vi.fn(),
+  setStudioClientScopeAction: vi.fn(),
 }));
 
 import { SurfaceShell } from '../src/components/surface-shell';

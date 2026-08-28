@@ -18,6 +18,20 @@ export interface NavRailProps {
   currentPath: string;
   collapsed: boolean;
   onNavigate?: (entry: RouteManifestEntry) => void;
+  /**
+   * P22.01 AC-2 — a caller-supplied override for the link target, e.g. to
+   * fold a persistent client scope into the href of a scoped entry so the
+   * scope survives navigation through the rail. Defaults to `entry.path`.
+   */
+  entryHref?: (entry: RouteManifestEntry) => string;
+  /**
+   * P22.01 AC-3 — an entry with a reason here renders **disabled, not
+   * hidden**: focusable, `aria-disabled`, the reason discoverable (§23.3,
+   * the same soft-disable pattern `Button`'s own `disabledReason` uses) —
+   * an operator must be able to see the capability exists and what it needs,
+   * never guess why a rail item quietly vanished.
+   */
+  disabledReasonFor?: (entry: RouteManifestEntry) => string | undefined;
 }
 
 interface NavGroup {
@@ -42,7 +56,7 @@ function groupByL1(manifest: readonly RouteManifestEntry[]): NavGroup[] {
   });
 }
 
-export function NavRail({ manifest, currentPath, collapsed, onNavigate }: NavRailProps) {
+export function NavRail({ manifest, currentPath, collapsed, onNavigate, entryHref, disabledReasonFor }: NavRailProps) {
   const groups = groupByL1(manifest);
 
   return (
@@ -51,14 +65,28 @@ export function NavRail({ manifest, currentPath, collapsed, onNavigate }: NavRai
         {groups.map((group) => (
           <li key={group.l1} className="vyra-nav-rail-group">
             {group.singleItem ? (
-              <RailLink entry={group.singleItem} active={group.singleItem.path === currentPath} collapsed={collapsed} onNavigate={onNavigate} />
+              <RailLink
+                entry={group.singleItem}
+                active={group.singleItem.path === currentPath}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+                href={entryHref?.(group.singleItem)}
+                disabledReason={disabledReasonFor?.(group.singleItem)}
+              />
             ) : (
               <>
                 {!collapsed && <p className="vyra-type-label-sm vyra-nav-rail-section">{group.l1}</p>}
                 <ul>
                   {group.items.map((entry) => (
                     <li key={entry.id}>
-                      <RailLink entry={entry} active={entry.path === currentPath} collapsed={collapsed} onNavigate={onNavigate} />
+                      <RailLink
+                        entry={entry}
+                        active={entry.path === currentPath}
+                        collapsed={collapsed}
+                        onNavigate={onNavigate}
+                        href={entryHref?.(entry)}
+                        disabledReason={disabledReasonFor?.(entry)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -72,11 +100,40 @@ export function NavRail({ manifest, currentPath, collapsed, onNavigate }: NavRai
 }
 
 function RailLink({
-  entry, active, collapsed, onNavigate,
-}: { entry: RouteManifestEntry; active: boolean; collapsed: boolean; onNavigate?: (entry: RouteManifestEntry) => void }) {
+  entry, active, collapsed, onNavigate, href, disabledReason,
+}: {
+  entry: RouteManifestEntry;
+  active: boolean;
+  collapsed: boolean;
+  onNavigate?: (entry: RouteManifestEntry) => void;
+  href?: string;
+  disabledReason?: string;
+}) {
+  const reasonId = `${entry.id}-disabled-reason`;
+
+  // §23.3 — soft-disable: still focusable, still announced, the reason
+  // discoverable rather than the item just quietly not navigating.
+  if (disabledReason) {
+    return (
+      <span
+        className="vyra-nav-rail-item"
+        data-disabled="true"
+        tabIndex={0}
+        role="link"
+        aria-disabled="true"
+        aria-describedby={reasonId}
+        aria-label={collapsed && !entry.icon ? entry.label : undefined}
+      >
+        {entry.icon && <Icon glyph={entry.icon} size={20} label={collapsed ? entry.label : undefined} />}
+        {!collapsed && <span className="vyra-type-label-md">{entry.label}</span>}
+        <span id={reasonId} className="vyra-type-body-sm vyra-nav-rail-disabled-reason">{disabledReason}</span>
+      </span>
+    );
+  }
+
   return (
     <a
-      href={entry.path}
+      href={href ?? entry.path}
       className="vyra-nav-rail-item"
       data-active={active || undefined}
       aria-current={active ? 'page' : undefined}
