@@ -28,7 +28,7 @@ vi.mock('../src/lib/session', async (importOriginal) => {
 });
 
 import { resolveSession, type Role } from '../src/lib/session';
-import { middleware } from '../src/middleware';
+import { middleware, SURFACE_ROLES } from '../src/middleware';
 
 const mockResolveSession = vi.mocked(resolveSession);
 
@@ -48,11 +48,11 @@ const SURFACE_PATH = {
   control: '/control/status',
 } as const;
 
-/** Mirrors `middleware.ts`'s own `SURFACE_ROLES` — the expected-allow table this test proves against. */
+/** `middleware.ts`'s own exported `SURFACE_ROLES`, not a second hand-typed copy (P15.20). */
 const ALLOWED: Record<keyof typeof SURFACE_PATH, ReadonlySet<string>> = {
-  portal: new Set(['portal_user', 'identity_owner']),
-  studio: new Set(['OPERATIONS_MANAGER', 'CONTENT_STRATEGIST', 'QA_REVIEWER', 'PUBLISHER', 'ADMIN', 'SUPER_ADMIN']),
-  control: new Set(['ADMIN', 'SUPER_ADMIN']),
+  portal: new Set(SURFACE_ROLES.portal),
+  studio: new Set(SURFACE_ROLES.studio),
+  control: new Set(SURFACE_ROLES.control),
 };
 
 function sessionFor(role: Role) {

@@ -27,7 +27,18 @@ const PUBLIC_PATHS = new Set(['/login']);
  */
 const MFA_BOOTSTRAP_PATHS = new Set(['/mfa/enroll', '/mfa/challenge']);
 
-const SURFACE_ROLES: Record<'portal' | 'studio' | 'control', readonly Role[]> = {
+/**
+ * P15.20 — the one hand-maintained copy of `packages/ui`'s canonical
+ * `PORTAL_ROLES`/`STUDIO_ROLES`/`CONTROL_ROLES` (`route-manifest.ts`).
+ * Not imported directly: middleware runs on the Edge runtime, and
+ * `@vyra/ui`'s barrel pulls in React component code this runtime is not
+ * exercised against. Kept in sync by
+ * `apps/web/test/route-manifest-consistency.test.ts`, which fails the build
+ * the moment this literal and the canonical source disagree — this is the
+ * one exception the P15.20 "no silently divergent copy" rule allows, made
+ * explicit and checked rather than silent.
+ */
+export const SURFACE_ROLES: Record<'portal' | 'studio' | 'control', readonly Role[]> = {
   portal: ['portal_user', 'identity_owner'],
   studio: ['OPERATIONS_MANAGER', 'CONTENT_STRATEGIST', 'QA_REVIEWER', 'PUBLISHER', 'ADMIN', 'SUPER_ADMIN'],
   control: ['ADMIN', 'SUPER_ADMIN'],
