@@ -398,6 +398,10 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'DELETE /api/v1/social-connections/:id':
       return request(t.server).delete(`/api/v1/social-connections/${randomUUID()}`).set(cookie).set(csrf);
 
+    // ── P14 — performance read path ──────────────────────────────────────────
+    case 'GET /api/v1/performance':
+      return request(t.server).get('/api/v1/performance').set(cookie);
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -471,6 +475,9 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'GET /api/v1/social-connections': onlyFor(['portal_user']),
   'POST /api/v1/social-connections/:platform/start': onlyFor(['portal_user']),
   'DELETE /api/v1/social-connections/:id': onlyFor(['portal_user']),
+
+  // ── P14 — performance read path ──────────────────────────────────────────
+  'GET /api/v1/performance': onlyFor(['portal_user']),
 };
 
 interface ManifestRoute {

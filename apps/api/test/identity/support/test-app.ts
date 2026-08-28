@@ -169,6 +169,7 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
           },
         },
       },
+      performance: { database },
       // P8.12 — small, fast, deterministic thresholds unless a test overrides them.
       workflow: {
         catalog: {

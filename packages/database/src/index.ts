@@ -143,6 +143,16 @@ export {
 } from './social/operations';
 
 export {
+  findExistingBuckets,
+  insertPerformanceSnapshot,
+  listPerformanceSnapshots,
+  type InsertPerformanceSnapshotInput,
+  type NormalizedMetrics,
+  type PerformanceQueryFilter,
+  type PerformanceSnapshotRow,
+} from './performance/operations';
+
+export {
   checkWebhookEventUniqueIndex,
   type Ff24Violation,
 } from './fitness/ff-24';

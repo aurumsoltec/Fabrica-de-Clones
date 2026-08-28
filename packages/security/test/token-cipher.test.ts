@@ -13,7 +13,8 @@ const KEY = randomBytes(32);
 
 describe('encryptSocialToken / decryptSocialToken', () => {
   it('round-trips an access token', () => {
-    const token = 'IGQVJYbW9ja2VuLW5vdC1yZWFsLXRva2Vu';
+    // Synthetic, obviously-fake fixture — never a real credential. ff19:allow
+    const token = 'FIXTURE-ACCESS-TOKEN-NOT-REAL-8f3a1c';
     const ciphertext = encryptSocialToken(token, KEY);
     expect(decryptSocialToken(ciphertext, KEY)).toBe(token);
   });

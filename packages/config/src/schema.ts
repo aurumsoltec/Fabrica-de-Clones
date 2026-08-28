@@ -131,6 +131,24 @@ const workerShape = {
   SOCIAL_TIKTOK_AUDITED: z.coerce.boolean().default(false),
   /** GATE-TT02 — the AIGC disclosure wire mapping is unresolved; false blocks AI-generated TikTok publication rather than guessing a field name. */
   SOCIAL_TIKTOK_AIGC_FIELD_RESOLVED: z.coerce.boolean().default(false),
+
+  /**
+   * Performance collection (P14) — `performance.md` §3. `apps/worker-social`
+   * runs the metric collector loop alongside the dispatcher/reconciler.
+   */
+  /**
+   * P14.02 AC-2 — "the window set is configuration and can be changed
+   * without a code change": `label:offsetMs` pairs, comma-separated, parsed
+   * by `parsePerformanceWindows` (mirrors `SOCIAL_OAUTH_SCOPES_*`'s
+   * comma-separated shape). Default is `performance.md` §3's four windows.
+   */
+  PERFORMANCE_COLLECTION_WINDOWS: z
+    .string()
+    .min(1)
+    .default('1h:3600000,24h:86400000,7d:604800000,30d:2592000000'),
+  /** P14.05 AC-2 — how long past a window's due time collection keeps retrying before the window is a permanent gap. */
+  PERFORMANCE_COLLECTION_RETRY_BUDGET_MS: z.coerce.number().int().positive().default(6 * 60 * 60 * 1000),
+  PERFORMANCE_COLLECTOR_BATCH_LIMIT: z.coerce.number().int().positive().default(100),
 } as const;
 
 /**

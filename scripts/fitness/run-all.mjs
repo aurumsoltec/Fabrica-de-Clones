@@ -174,6 +174,12 @@ const CHECKS = [
     story: 'P13.12',
     command: [process.execPath, [join(HERE, 'ff-29-publication-deduplicated.mjs')]],
   },
+  {
+    id: 'FF-16',
+    title: 'Dashboards never call providers synchronously (static half)',
+    story: 'P14.07',
+    command: [process.execPath, [join(HERE, 'ff-16-performance-no-provider-call.mjs')]],
+  },
 ];
 
 const results = [];

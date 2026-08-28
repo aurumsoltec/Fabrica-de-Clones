@@ -278,6 +278,16 @@ export {
   type StartOAuthResponse,
 } from './social/connections';
 
+// Performance — performance.md, api-contracts.md §3.5 (P14)
+export {
+  performanceEntrySchema,
+  performanceQuerySchema,
+  performanceResponseSchema,
+  type PerformanceEntry,
+  type PerformanceQuery,
+  type PerformanceResponse,
+} from './content/performance';
+
 // Domain events — architecture.md §6
 export {
   DOMAIN_EVENT_NAMES,

@@ -15,6 +15,7 @@ import { IdentityModule, type IdentityModuleOptions } from './modules/identity/i
 import { ContentModule, type ContentModuleOptions } from './modules/content/content.module';
 import { CalendarModule, type CalendarModuleOptions } from './modules/calendar/calendar.module';
 import { SocialConnectionsModule, type SocialConnectionsModuleOptions } from './modules/social-connections/social-connections.module';
+import { PerformanceModule, type PerformanceModuleOptions } from './modules/performance/performance.module';
 import { WorkflowModule, type WorkflowModuleOptions } from './modules/workflow/workflow.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 
@@ -72,6 +73,10 @@ export interface AppModuleOptions {
    */
   socialConnections?: SocialConnectionsModuleOptions;
   /**
+   * `performance` (module 15, P14.06) needs the same live `VyraDatabase`.
+   */
+  performance?: PerformanceModuleOptions;
+  /**
    * `workflow` (module 10, P8.03) needs `governance` present too — G-1/G-3
    * (`WorkflowGuards`) inject `GenerationConsentGuard`/`DigitalTwinService`/
    * `VoiceCloneService`, all of which only exist once `governanceModule` is
@@ -105,6 +110,7 @@ export class AppModule implements NestModule {
     const socialConnectionsModule = options.socialConnections
       ? SocialConnectionsModule.register(options.socialConnections)
       : null;
+    const performanceModule = options.performance ? PerformanceModule.register(options.performance) : null;
     // `workflow` reuses the *same* `governanceModule` instance passed into
     // `imports` below — see `WorkflowModuleOptions.governanceModule`'s doc
     // comment for why a second `GovernanceModule.register(...)` call would
@@ -123,6 +129,7 @@ export class AppModule implements NestModule {
         ...(contentModule ? [contentModule] : []),
         ...(calendarModule ? [calendarModule] : []),
         ...(socialConnectionsModule ? [socialConnectionsModule] : []),
+        ...(performanceModule ? [performanceModule] : []),
         ...(workflowModule ? [workflowModule] : []),
         // Platform infrastructure, not a domain module — see WebhooksModule's
         // own doc comment.

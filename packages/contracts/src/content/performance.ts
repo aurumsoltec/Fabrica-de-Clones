@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+/**
+ * `GET /performance?contentItemId=&platform=&window=` — `api-contracts.md`
+ * §3.5, P14.06. AC-4 — no `tenantId` here: the read derives tenant from the
+ * session, same as `calendar.ts`. Every filter is optional (`api-contracts.
+ * md` §1's "explicit allowlisted query params" — an allowlist does not
+ * require every entry to be mandatory).
+ */
+export const performanceQuerySchema = z.object({
+  contentItemId: z.string().uuid().optional(),
+  platform: z.enum(['instagram', 'facebook', 'tiktok']).optional(),
+  window: z.string().min(1).optional(),
+});
+export type PerformanceQuery = z.infer<typeof performanceQuerySchema>;
+
+/**
+ * FR-PF02/FR-PF03, I-PF1 (`performance.md` §1, §2) — every normalized field
+ * is nullable and no default coerces absence to zero. `rawPayload` is
+ * omitted from the read response deliberately: it is a re-normalization
+ * source (I-PF2), not a dashboard field, and platform-native keys are not a
+ * contract this route publishes.
+ */
+export const performanceEntrySchema = z.object({
+  id: z.string().uuid(),
+  publicationId: z.string().uuid(),
+  platform: z.enum(['instagram', 'facebook', 'tiktok']),
+  externalContentId: z.string(),
+  capturedAt: z.string().datetime({ offset: true }),
+  capturedBucket: z.string(),
+  views: z.number().int().nonnegative().nullable(),
+  reach: z.number().int().nonnegative().nullable(),
+  likes: z.number().int().nonnegative().nullable(),
+  comments: z.number().int().nonnegative().nullable(),
+  shares: z.number().int().nonnegative().nullable(),
+  saves: z.number().int().nonnegative().nullable(),
+  watchTime: z.number().int().nonnegative().nullable(),
+  avgWatchTime: z.number().int().nonnegative().nullable(),
+  engagement: z.number().nonnegative().nullable(),
+});
+export type PerformanceEntry = z.infer<typeof performanceEntrySchema>;
+
+/**
+ * AC-3 — results are per-platform; no cross-platform aggregate is computed
+ * here (ASM-PF01, `performance.md` §6).
+ */
+export const performanceResponseSchema = z.object({
+  data: z.array(performanceEntrySchema),
+});
+export type PerformanceResponse = z.infer<typeof performanceResponseSchema>;

@@ -116,6 +116,11 @@ export {
 } from './social';
 
 export {
+  performanceSnapshot,
+  type PerformanceSnapshot,
+} from './performance';
+
+export {
   brandComplianceCheck,
   brandComplianceVerdict,
   modelPolicy,

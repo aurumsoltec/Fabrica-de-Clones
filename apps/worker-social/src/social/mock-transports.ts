@@ -29,9 +29,27 @@ export class MockMetaTransport implements MetaTransport {
     return { postId, permalink: `https://meta.mock.invalid/p/${postId}` };
   }
 
+  /**
+   * P14.04 — the Meta Graph API's own insight field names (never a VYRA
+   * vocabulary word), so the per-platform normalizer has something real to
+   * map. Meta returns no watch-time metric here, matching a photo/reel
+   * insights response: `watch_time`/`avg_watch_time` stay unmapped, proving
+   * I-PF1's "absence never means zero" rather than every field being
+   * incidentally present in every fixture.
+   */
   async fetchMetrics(ref: ExternalPostRef) {
-    const digest = createHash('sha256').update(ref.externalId).digest();
-    return { capturedAt: '2026-01-01T00:00:00.000Z', values: { views: digest[0]!, likes: digest[1]! } };
+    const digest = createHash('sha256').update(`meta-metrics:${ref.externalId}`).digest();
+    return {
+      capturedAt: new Date().toISOString(),
+      values: {
+        impressions: digest[0]! * 37,
+        reach: digest[1]! * 29,
+        like_count: digest[2]! * 3,
+        comment_count: digest[3]!,
+        share_count: digest[4]!,
+        saved_count: digest[5]!,
+      },
+    };
   }
 
   async refreshToken(connection: ProviderRef) {
@@ -55,9 +73,27 @@ export class MockTikTokTransport implements TikTokTransport {
     return { postId, permalink: `https://tiktok.mock.invalid/p/${postId}` };
   }
 
+  /**
+   * P14.04 — the TikTok Display/Research API's own field names. TikTok
+   * returns no reach or saved-post equivalent here (its public video-query
+   * fields do not expose them the way Meta's insights do), proving the same
+   * platforms-do-not-return-the-same-metrics rule from the other side:
+   * `reach`/`saves` stay unmapped for TikTok while `watch_time`/
+   * `avg_watch_time` do not for Meta.
+   */
   async fetchMetrics(ref: ExternalPostRef) {
-    const digest = createHash('sha256').update(ref.externalId).digest();
-    return { capturedAt: '2026-01-01T00:00:00.000Z', values: { views: digest[0]!, likes: digest[1]! } };
+    const digest = createHash('sha256').update(`tiktok-metrics:${ref.externalId}`).digest();
+    return {
+      capturedAt: new Date().toISOString(),
+      values: {
+        play_count: digest[0]! * 41,
+        digg_count: digest[1]! * 5,
+        comment_count: digest[2]!,
+        share_count: digest[3]!,
+        total_time_watched: digest[4]! * 1000,
+        average_time_watched: digest[5]!,
+      },
+    };
   }
 
   async refreshToken(connection: ProviderRef) {

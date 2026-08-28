@@ -10,3 +10,15 @@
 # suppresses the historical commit that introduced the original name, which
 # rewriting history to remove would be disproportionate to a false positive.
 8527981efd20eba42b52462992778acdece34066:packages/security/test/mfa-cipher.test.ts:generic-api-key:22
+
+# packages/security/test/token-cipher.test.ts:16 (commit 5ec179d, P13.11) —
+# `IGQVJYbW9ja2VuLW5vdC1yZWFsLXRva2Vu` was a synthetic round-trip fixture; its
+# `IGQVJY` prefix happens to match the real shape of an Instagram Graph API
+# long-lived access token, which is what gitleaks' generic-api-key heuristic
+# keyed on. It decodes as neither valid base64 nor any real token — it was
+# never a credential. The current tree (P14) renames the fixture to
+# `FIXTURE-ACCESS-TOKEN-NOT-REAL-8f3a1c` to avoid re-triggering the
+# heuristic; this entry suppresses the already-pushed historical commit,
+# which rewriting history to remove would be disproportionate to a false
+# positive (same precedent as the mfa-cipher.test.ts entry above).
+5ec179d83b6c51ba42d6316ef6a0c9c6722426f4:packages/security/test/token-cipher.test.ts:generic-api-key:16

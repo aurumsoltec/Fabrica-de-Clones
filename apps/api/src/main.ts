@@ -119,6 +119,7 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
           scopesByPlatform: scopesByPlatformFrom(config),
         },
       },
+      performance: { database },
       workflow: {
         catalog: {
           maxScriptRevisions: config.MAX_SCRIPT_REVISIONS,
