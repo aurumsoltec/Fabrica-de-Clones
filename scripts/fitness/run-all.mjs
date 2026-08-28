@@ -55,6 +55,24 @@ const CHECKS = [
     command: [process.execPath, [join(HERE, 'ff-24-webhook-signature-gated.mjs')]],
   },
   {
+    id: 'FF-05',
+    title: 'Vector retrieval filters tenancy in SQL (static half)',
+    story: 'P9.05, P9.10',
+    command: [process.execPath, [join(HERE, 'ff-05-vector-tenancy.mjs')]],
+  },
+  {
+    id: 'FF-25',
+    title: 'SSRF/egress controls hold on every outbound fetch path',
+    story: 'P9.06, P9.10',
+    command: [process.execPath, [join(HERE, 'ff-25-egress-guarded.mjs')]],
+  },
+  {
+    id: 'FF-26',
+    title: 'Upload validation is applied on every upload route',
+    story: 'P9.07, P9.10',
+    command: [process.execPath, [join(HERE, 'ff-26-upload-validated.mjs')]],
+  },
+  {
     id: 'FF-28',
     title: 'Every generation path declares an enforced idempotency key',
     story: 'P7.09',

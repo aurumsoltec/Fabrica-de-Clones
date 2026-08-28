@@ -108,11 +108,13 @@ describe('headers (api-contracts.md §1)', () => {
 });
 
 describe('domain events (architecture.md §6) — AC-3', () => {
-  it('declares the 28 canonical event names', () => {
-    expect(DOMAIN_EVENT_NAMES).toHaveLength(28);
+  it('declares the 28 architecture.md §6 + P8 events plus P9s 3 knowledge events', () => {
+    expect(DOMAIN_EVENT_NAMES).toHaveLength(31);
     expect(DOMAIN_EVENT_NAMES).toContain('ContentRequested');
     expect(DOMAIN_EVENT_NAMES).toContain('ConsentRevoked');
     expect(DOMAIN_EVENT_NAMES).toContain('VoiceRevoked');
+    expect(DOMAIN_EVENT_NAMES).toContain('KnowledgeSourceIngested');
+    expect(DOMAIN_EVENT_NAMES).toContain('KnowledgeSourceFailed');
     expect(new Set(DOMAIN_EVENT_NAMES).size).toBe(DOMAIN_EVENT_NAMES.length);
   });
 

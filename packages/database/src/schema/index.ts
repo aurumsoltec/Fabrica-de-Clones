@@ -105,3 +105,16 @@ export {
   tenantApprovalPolicy,
   type TenantApprovalPolicy,
 } from './approval-policy';
+
+export {
+  knowledgeChunk,
+  knowledgeFailureReason,
+  knowledgeSource,
+  knowledgeSourceKind,
+  knowledgeSourceOrigin,
+  knowledgeSourceStatus,
+  retrievalTrace,
+  type KnowledgeChunkRow,
+  type KnowledgeSourceRow,
+  type RetrievalTraceRow,
+} from './knowledge';
