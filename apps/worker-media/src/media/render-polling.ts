@@ -7,7 +7,7 @@ import type { ProviderJobRef, ProviderJobState } from '@vyra/contracts';
  * accelerator only. `provider-architecture.md` §7, §8; ADR-0031 (P11.05).
  *
  * AC-1 — resolves render status by polling `VideoProvider.poll`; this is the
- * function both the scheduled reconciliation pass (`render-reconciler.ts`)
+ * function both the scheduled reconciliation pass (`@vyra/database`'s `render-reconciliation.ts`)
  * and a webhook-triggered check call.
  * AC-2, ADR-0031 — `onVerifiedWebhookHint` never writes a status itself; its
  * entire body is "poll now" — the same function AC-1 already names, so a

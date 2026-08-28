@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { attachHarness, detachHarness, withHarnessLock } from '../../../../test/support/harness-lock';
+import {
+  attachHarness,
+  detachHarness,
+  discoverHostPort,
+  readHarnessState,
+  withHarnessLock,
+  writeHarnessState,
+} from '../../../../test/support/harness-lock';
 
 /**
  * Class 9 integration harness — ephemeral LocalStack SQS (`testing-strategy.md`
@@ -7,10 +14,12 @@ import { attachHarness, detachHarness, withHarnessLock } from '../../../../test/
  *
  * Mirrors `ephemeral-postgres.ts`'s resolution order, synchronous
  * module-scope-call shape and skip-not-pass semantics: `VYRA_TEST_SQS_ENDPOINT`
- * first, then a Docker container started here. A distinct container name and
- * host port from the P2 Postgres harness (`vyra-test-pg:55432`) — required by
- * the fast-track lane isolation rule, so this container never collides with a
- * concurrent worktree's own LocalStack.
+ * first, then a Docker container started here. A distinct container name,
+ * required by the fast-track lane isolation rule, so this container never
+ * collides with a concurrent worktree's own LocalStack. ADR-0036 — the host
+ * port itself is OS-assigned (ephemeral), never a fixed constant, so it also
+ * cannot collide with a fixed port an unrelated process on the same shared
+ * machine happens to also bind.
  *
  * Creation and teardown are serialized through `harness-lock.ts` and
  * refcounted: within one lane, more than one integration suite (P7's own
@@ -20,7 +29,6 @@ import { attachHarness, detachHarness, withHarnessLock } from '../../../../test/
 
 const IMAGE = 'localstack/localstack:3';
 const CONTAINER = 'vyra-test-localstack-p7';
-const HOST_PORT = 45_566;
 
 export interface EphemeralLocalstack {
   endpoint: string;
@@ -68,10 +76,9 @@ export function startEphemeralLocalstack(): EphemeralLocalstack {
     };
   }
 
-  const endpoint = `http://127.0.0.1:${HOST_PORT}`;
-
   return withHarnessLock(CONTAINER, () => {
-    if (!containerRunning()) {
+    const knownPort = readHarnessState(CONTAINER, 'port');
+    if (!containerRunning() || knownPort === undefined) {
       spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
       const run = spawnSync(
         'docker',
@@ -79,7 +86,7 @@ export function startEphemeralLocalstack(): EphemeralLocalstack {
           'run', '-d', '--name', CONTAINER,
           '-e', 'SERVICES=sqs',
           '-e', 'EAGER_SERVICE_LOADING=1',
-          '-p', `${HOST_PORT}:4566`,
+          '-p', '127.0.0.1:0:4566',
           IMAGE,
         ],
         { encoding: 'utf8' },
@@ -87,6 +94,9 @@ export function startEphemeralLocalstack(): EphemeralLocalstack {
       if (run.status !== 0) {
         return { endpoint: '', available: false, reason: `docker run failed: ${run.stderr}` };
       }
+      const hostPort = discoverHostPort(CONTAINER, 4566);
+      writeHarnessState(CONTAINER, 'port', String(hostPort));
+      writeHarnessState(CONTAINER, 'refcount', '0');
     }
 
     if (!waitReady()) {
@@ -94,7 +104,8 @@ export function startEphemeralLocalstack(): EphemeralLocalstack {
     }
 
     attachHarness(CONTAINER);
-    return { endpoint, available: true };
+    const effectivePort = readHarnessState(CONTAINER, 'port')!;
+    return { endpoint: `http://127.0.0.1:${effectivePort}`, available: true };
   });
 }
 

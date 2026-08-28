@@ -23,7 +23,7 @@ import { assertEngineCapability } from './capability';
  * it rather than recomputing it, so the domain owns the one true key
  * (mirrors `SynthesisRequest`'s own "port takes it" convention).
  * AC-2 (P11.04) — "poll instead of resubmit" is the *caller's*
- * responsibility (`render-reconciler.ts`): this function is only ever
+ * responsibility (`@vyra/database`'s `render-reconciliation.ts`): this function is only ever
  * invoked once per attempt, from T10's own effect, which the engine's
  * `withIdempotencyKey` wrapper (P7.05) already makes replay-safe (a second
  * `trigger('T10', ...)` with the same input never re-runs this effect).

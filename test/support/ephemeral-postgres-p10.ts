@@ -1,16 +1,17 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { attachHarness, detachHarness, readHarnessState, withHarnessLock, writeHarnessState } from './harness-lock';
+import { attachHarness, detachHarness, discoverHostPort, readHarnessState, withHarnessLock, writeHarnessState } from './harness-lock';
 
 /**
  * Class 2 integration harness for the P10 fast-track lane — mirrors
- * `ephemeral-postgres-p9.ts` exactly, but with its own container name and
- * host port so this lane never collides with a concurrent worktree's own
- * PostgreSQL container (P17/P19 may be running simultaneously in other
- * worktrees — the fast-track lane isolation rule).
+ * `ephemeral-postgres-p9.ts` exactly, but with its own container name so
+ * this lane never collides with a concurrent worktree's own PostgreSQL
+ * container (P17/P19 may be running simultaneously in other worktrees —
+ * the fast-track lane isolation rule). ADR-0036 — the host port itself is
+ * OS-assigned (ephemeral), never a fixed constant.
  *
- * `vyra-test-pg` (55432) and `vyra-test-pg-p9` (55433) are other lanes' own
- * containers; this file exists so P10's suites never touch either.
+ * `vyra-test-pg` and `vyra-test-pg-p9` are other lanes' own containers;
+ * this file exists so P10's suites never touch either.
  *
  * Container creation, password discovery and teardown are serialized through
  * `harness-lock.ts` and refcounted — see `ephemeral-postgres-p9.ts`.
@@ -19,7 +20,6 @@ import { attachHarness, detachHarness, readHarnessState, withHarnessLock, writeH
 const IMAGE = 'pgvector/pgvector:pg16';
 
 const CONTAINER = 'vyra-test-pg-p10';
-const HOST_PORT = 55_434;
 
 export interface EphemeralPostgres {
   adminUrl: string;
@@ -78,7 +78,7 @@ export function startEphemeralPostgres(): EphemeralPostgres {
           '-e', `POSTGRES_USER=${user}`,
           '-e', `POSTGRES_PASSWORD=${password}`,
           '-e', `POSTGRES_DB=${database}`,
-          '-p', `${HOST_PORT}:5432`,
+          '-p', '127.0.0.1:0:5432',
           IMAGE,
         ],
         { encoding: 'utf8' },
@@ -89,13 +89,16 @@ export function startEphemeralPostgres(): EphemeralPostgres {
       if (!waitReady(user, database)) {
         return { adminUrl: '', available: false, reason: 'PostgreSQL did not become ready in time' };
       }
+      const hostPort = discoverHostPort(CONTAINER, 5432);
       writeHarnessState(CONTAINER, 'password', password);
+      writeHarnessState(CONTAINER, 'port', String(hostPort));
       writeHarnessState(CONTAINER, 'refcount', '0');
     }
     attachHarness(CONTAINER);
     const effectivePassword = readHarnessState(CONTAINER, 'password')!;
+    const effectivePort = readHarnessState(CONTAINER, 'port')!;
     return {
-      adminUrl: `postgres://${user}:${effectivePassword}@127.0.0.1:${HOST_PORT}/${database}`,
+      adminUrl: `postgres://${user}:${effectivePassword}@127.0.0.1:${effectivePort}/${database}`,
       available: true,
     };
   });

@@ -4,6 +4,37 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 /**
+ * ADR-0036 — every `ephemeral-*.ts` harness binds its container to an
+ * OS-assigned ("ephemeral", port 0) host port rather than a hardcoded
+ * constant, so it can never collide with a fixed port an unrelated
+ * process/container on the same shared machine happens to also bind (the
+ * original P9/P10/P11/P13 fixed-port scheme could and did: an unrelated
+ * repository's own test container took the exact port a VYRA lane assumed
+ * was its own).
+ *
+ * The container's *creator* is the only process that can discover this
+ * (`docker port` after `docker run -p 127.0.0.1:0:5432 ...`); every other
+ * process attaching to an already-running container reads it back from
+ * harness state (`readHarnessState(name, 'port')`) instead of assuming a
+ * constant, the same pattern already used for the generated password.
+ */
+export function discoverHostPort(container: string, containerPort: number): number {
+  const result = spawnSync('docker', ['port', container, `${containerPort}/tcp`], { encoding: 'utf8' });
+  if (result.status !== 0) {
+    throw new Error(`discoverHostPort: "docker port ${container} ${containerPort}/tcp" failed: ${result.stderr}`);
+  }
+  // One or more lines like "127.0.0.1:34567" (IPv4) / "[::1]:34567" (IPv6);
+  // the loopback-only bind below means there is exactly one, but parsing the
+  // trailing ":<port>" off whichever line is first is robust either way.
+  const firstLine = result.stdout.trim().split('\n')[0] ?? '';
+  const match = /:(\d+)$/.exec(firstLine);
+  if (!match) {
+    throw new Error(`discoverHostPort: could not parse a port from "docker port" output: ${JSON.stringify(result.stdout)}`);
+  }
+  return Number(match[1]);
+}
+
+/**
  * Cross-process coordination for a docker container shared by more than one
  * vitest worker process within a single `pnpm test:integration` run.
  *
