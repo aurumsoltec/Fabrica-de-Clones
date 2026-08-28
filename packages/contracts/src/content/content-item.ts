@@ -49,6 +49,19 @@ export const contentItemSchema = z.object({
 export type ContentItemView = z.infer<typeof contentItemSchema>;
 
 /**
+ * `GET /content-items/{id}` (Portal detail read) — ADR-0036 (P15.07 AC-4).
+ * The tenant's own video acceptance-step configuration (P8.09), so the
+ * screen can state "client acceptance was applied by policy" when AUTO,
+ * rather than a silent MANUAL assumption. Not carried by `contentItemSchema`
+ * itself — Studio's cross-tenant list/queue views have no single tenant
+ * policy to attach to a row.
+ */
+export const contentItemDetailSchema = contentItemSchema.extend({
+  tenantVideoApprovalMode: z.enum(['MANUAL', 'AUTO']),
+});
+export type ContentItemDetailView = z.infer<typeof contentItemDetailSchema>;
+
+/**
  * `GET /content-items` query — `api-contracts.md` §3.2: "list (filter:
  * state, campaignId, channel)". `ContentService.listItems`/the repository
  * already accept `state`/`campaignId` (P8's read side); this schema was the

@@ -73,4 +73,10 @@ export class ContentService {
     const policy = await this.uow.run(tenantId, (repos) => repos.approvalPolicy.get());
     return policy.scriptApprovalMode;
   }
+
+  /** P15.07 AC-4 — "the screen states that client acceptance was applied by policy." */
+  async getVideoApprovalMode(tenantId: string): Promise<'MANUAL' | 'AUTO'> {
+    const policy = await this.uow.run(tenantId, (repos) => repos.approvalPolicy.get());
+    return policy.videoApprovalMode;
+  }
 }

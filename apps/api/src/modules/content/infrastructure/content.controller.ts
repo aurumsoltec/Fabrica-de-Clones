@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, Param } from '@nestjs/common';
 import {
   API_BASE_PATH,
+  contentItemDetailSchema,
   contentItemSchema,
   contentRequestSchema,
   cursorPaginationQuerySchema,
@@ -81,8 +82,11 @@ export class ContentController {
   @Guard(authenticatedRoute(['portal_user']))
   async getItem(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
     try {
-      const record = await this.content.getItem(actor.tenantId!, id);
-      return contentItemSchema.parse(toItemView(record));
+      const [record, tenantVideoApprovalMode] = await Promise.all([
+        this.content.getItem(actor.tenantId!, id),
+        this.content.getVideoApprovalMode(actor.tenantId!),
+      ]);
+      return contentItemDetailSchema.parse({ ...toItemView(record), tenantVideoApprovalMode });
     } catch (error) {
       mapContentError(error);
     }

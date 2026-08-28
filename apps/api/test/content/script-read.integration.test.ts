@@ -99,3 +99,43 @@ describe('GET /content-items/:id/script', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('GET /content-items/:id — P15.07 AC-4', () => {
+  it('discloses the tenant video-approval policy alongside the item, MANUAL by default', async () => {
+    const t = await app();
+    const engine = t.app.get(WorkflowEngine);
+    const catalog = t.app.get(WorkflowCatalog);
+    const fixture = await seedWorkflowFixture(t);
+    const state = await walkHappyPath({ admin: t.admin, engine, catalog, fixture }, 'T04');
+
+    const login = await request(t.server)
+      .post('/api/v1/auth/login')
+      .send({ email: fixture.portalEmail, password: fixture.portalPassword });
+    const { cookieHeader } = cookiesFrom(login);
+
+    const res = await request(t.server).get(`/api/v1/content-items/${state.item.id}`).set('Cookie', cookieHeader);
+    expect(res.status).toBe(200);
+    expect(res.body.tenantVideoApprovalMode).toBe('MANUAL');
+  });
+
+  it('discloses AUTO rather than a silent MANUAL assumption', async () => {
+    const t = await app();
+    const engine = t.app.get(WorkflowEngine);
+    const catalog = t.app.get(WorkflowCatalog);
+    const fixture = await seedWorkflowFixture(t);
+    const state = await walkHappyPath({ admin: t.admin, engine, catalog, fixture }, 'T04');
+
+    await withTenant(t.database, { tenantId: fixture.tenantId }, (tx) =>
+      setApprovalPolicy(tx, { videoApprovalMode: 'AUTO', updatedBy: fixture.internalUsers.ADMIN }),
+    );
+
+    const login = await request(t.server)
+      .post('/api/v1/auth/login')
+      .send({ email: fixture.portalEmail, password: fixture.portalPassword });
+    const { cookieHeader } = cookiesFrom(login);
+
+    const res = await request(t.server).get(`/api/v1/content-items/${state.item.id}`).set('Cookie', cookieHeader);
+    expect(res.status).toBe(200);
+    expect(res.body.tenantVideoApprovalMode).toBe('AUTO');
+  });
+});
