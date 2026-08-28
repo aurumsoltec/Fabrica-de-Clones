@@ -15,6 +15,7 @@ import {
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
   LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
   DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive, ScriptEditor,
+  DragIntentProvider, Draggable, DropTarget,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -139,6 +140,21 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
     <ScriptEditor key="40"
       initialDocument={{ type: 'doc', content: [{ type: 'hook', content: [{ type: 'text', text: 'Abertura' }] }] }}
       onSave={async () => {}} />
+  )],
+  ['DragIntentProvider', (
+    <DragIntentProvider key="41" targets={[{ id: 't1', label: 'Alvo', valid: true }]} onMoveIntent={async () => true}>
+      <div />
+    </DragIntentProvider>
+  )],
+  ['Draggable', (
+    <DragIntentProvider key="42" targets={[{ id: 't1', label: 'Alvo', valid: true }]} onMoveIntent={async () => true}>
+      <Draggable id="item-1" currentTargetId="t1" draggable>Cartão</Draggable>
+    </DragIntentProvider>
+  )],
+  ['DropTarget', (
+    <DragIntentProvider key="43" targets={[{ id: 't1', label: 'Alvo', valid: true }]} onMoveIntent={async () => true}>
+      <DropTarget target={{ id: 't1', label: 'Alvo', valid: true }}>Coluna</DropTarget>
+    </DragIntentProvider>
   )],
 ];
 
