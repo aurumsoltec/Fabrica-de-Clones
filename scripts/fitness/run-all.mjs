@@ -180,6 +180,12 @@ const CHECKS = [
     story: 'P14.07',
     command: [process.execPath, [join(HERE, 'ff-16-performance-no-provider-call.mjs')]],
   },
+  {
+    id: 'Portal-vocab',
+    title: 'No provider/model/queue/job/engine vocabulary renders in the Portal',
+    story: 'P21.01',
+    command: [process.execPath, [join(HERE, 'portal-vocabulary-lint.mjs')]],
+  },
 ];
 
 const results = [];
