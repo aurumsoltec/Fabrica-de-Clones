@@ -34,7 +34,11 @@ describe('AE3/EX-P21-01 — the lint turns red on a seeded provider name', () =>
   it('flags a rendered model identifier in a string-literal attribute', () => {
     const violations = scanSourceForBannedVocabulary(
       'apps/web/src/app/portal/fixture.tsx',
-      `export function X() { return <Card title="Model identifier: gpt-x" />; }`,
+      // No vendor-shaped id here on purpose — FF-09 (model-identifier
+      // isolation) separately bans anything id-shaped outside
+      // packages/config anywhere in the repo, this test file included; the
+      // phrase itself is what this lint's own pattern must catch.
+      `export function X() { return <Card title="Shows the model identifier here" />; }`,
     );
     expect(violations.some((v: { term: string }) => v.term === 'model identifier')).toBe(true);
   });
