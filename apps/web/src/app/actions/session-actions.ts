@@ -134,3 +134,33 @@ export async function setThemeAction(theme: 'dark' | 'light' | 'system'): Promis
     jar.set(THEME_COOKIE_NAME, theme, { httpOnly: false, secure: true, sameSite: 'lax', path: '/', maxAge: 31536000 });
   }
 }
+
+export interface OwnSession {
+  id: string;
+  issuedAt: string;
+  expiresAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
+
+/** `GET /auth/sessions` — profile/security screen (P15's manifest `portal-profile` entry). */
+export async function listOwnSessions(): Promise<OwnSession[]> {
+  const result = await apiCall<{ data: OwnSession[] }>('GET', '/auth/sessions', {
+    cookieHeader: await incomingCookieHeader(),
+  });
+  return result.body.data;
+}
+
+/** `DELETE /auth/sessions/{id}` — a foreign session id renders `not_found`, never `forbidden` (api-contracts.md §2). */
+export async function revokeOwnSessionAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const sessionId = String(formData.get('sessionId') ?? '');
+  try {
+    await apiCall('DELETE', `/auth/sessions/${sessionId}`, {
+      cookieHeader: await incomingCookieHeader(),
+      csrfToken: await incomingCsrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
