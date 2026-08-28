@@ -9,7 +9,6 @@
  */
 import { describe, it, expect } from 'vitest';
 import { join } from 'node:path';
-// @ts-expect-error — plain .mjs library, no type declarations (same pattern as route-manifest-consistency.test.ts).
 import { scanPortalVocabulary, scanSourceForBannedVocabulary, BANNED_TERMS } from '../../../scripts/fitness/lib/portal-vocabulary.mjs';
 
 const REPO_ROOT = join(__dirname, '..', '..', '..');
@@ -28,8 +27,8 @@ describe('AE3/EX-P21-01 — the lint turns red on a seeded provider name', () =>
       `export function X() { return <p>Powered by HeyGen</p>; }`,
     );
     expect(violations).toHaveLength(1);
-    expect(violations[0].term).toBe('HeyGen');
-    expect(violations[0].line).toBe(1);
+    expect(violations[0]?.term).toBe('HeyGen');
+    expect(violations[0]?.line).toBe(1);
   });
 
   it('flags a rendered model identifier in a string-literal attribute', () => {
