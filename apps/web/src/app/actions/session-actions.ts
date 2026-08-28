@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { apiCall, ApiError, type RelayCookie } from '../../lib/api';
-import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME } from '../../lib/session';
+import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, THEME_COOKIE_NAME } from '../../lib/session';
 
 /**
  * Server actions backing P15.03's login/MFA/session screens. Every one is a
@@ -123,4 +123,14 @@ export async function signOutAction(): Promise<void> {
   jar.delete(SESSION_COOKIE_NAME);
   jar.delete(CSRF_COOKIE_NAME);
   redirect('/login');
+}
+
+/** PX §4.6's "explicit user choice" step (P15.01 AC-2) — see `THEME_COOKIE_NAME`'s comment. */
+export async function setThemeAction(theme: 'dark' | 'light' | 'system'): Promise<void> {
+  const jar = await cookies();
+  if (theme === 'system') {
+    jar.delete(THEME_COOKIE_NAME);
+  } else {
+    jar.set(THEME_COOKIE_NAME, theme, { httpOnly: false, secure: true, sameSite: 'lax', path: '/', maxAge: 31536000 });
+  }
 }

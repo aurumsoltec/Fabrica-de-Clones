@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { STUDIO_IA, type RouteManifestEntry } from '@vyra/ui';
-import { getSession } from '../../lib/session';
+import { getSession, readInitialTheme } from '../../lib/session';
 import { SurfaceShell } from '../../components/surface-shell';
 
 const STUDIO_SURFACE_ROLES = new Set([
@@ -15,9 +15,16 @@ export default async function StudioLayout({ children }: { children: ReactNode }
   if (!STUDIO_SURFACE_ROLES.has(session.role)) redirect('/');
 
   const manifest: RouteManifestEntry[] = STUDIO_IA.filter((entry) => entry.roles?.includes(session.role));
+  const initialTheme = await readInitialTheme();
 
   return (
-    <SurfaceShell surface="studio" manifest={manifest} userName={session.email} profileHref="/studio/overview">
+    <SurfaceShell
+      surface="studio"
+      manifest={manifest}
+      userName={session.email}
+      profileHref="/studio/overview"
+      initialTheme={initialTheme}
+    >
       {children}
     </SurfaceShell>
   );

@@ -1,3 +1,5 @@
+'use client';
+
 import type { Key } from 'react';
 import {
   Area, AreaChart as RAreaChart, Bar, BarChart as RBarChart, CartesianGrid,

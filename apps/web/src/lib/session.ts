@@ -17,6 +17,20 @@ import 'server-only';
 export const SESSION_COOKIE_NAME = 'vyra_session';
 export const CSRF_COOKIE_NAME = 'vyra_csrf';
 
+/**
+ * The explicit-choice step of PX §4.6's theme order ("explicit user choice
+ * -> prefers-color-scheme -> dark"). P15.01 AC-2 calls this "resolved from
+ * the user profile", but NG4 forbids this epic adding a new API
+ * resource/field, and no such field exists anywhere in `packages/contracts`
+ * or the database schema — there is no user-profile theme column to read.
+ * A plain cookie is the mechanism that is both genuinely server-resolved
+ * (read in the root layout before first paint, so there is no flash the way
+ * a `localStorage` read after hydration would cause) and adds no backend
+ * surface. Not `HttpOnly`: it carries no secret, and `next/headers`'
+ * `cookies()` reads it identically either way.
+ */
+export const THEME_COOKIE_NAME = 'vyra_theme';
+
 /** The `Role` union (`packages/contracts/src/auth/roles.ts`), duplicated as literals for the same reason. */
 export const INTERNAL_ROLES = [
   'SUPER_ADMIN',
@@ -82,6 +96,14 @@ export async function resolveSession(cookieHeader: string | null): Promise<Sessi
   } catch {
     return null;
   }
+}
+
+/** Reads the same theme cookie the root layout resolves `data-theme` from, for route-group layouts to pass to `SurfaceShell` as the account menu's initial value. */
+export async function readInitialTheme(): Promise<'dark' | 'light' | undefined> {
+  const { cookies } = await import('next/headers');
+  const jar = await cookies();
+  const value = jar.get(THEME_COOKIE_NAME)?.value;
+  return value === 'dark' || value === 'light' ? value : undefined;
 }
 
 /** Convenience for Server Components/Route Handlers: reads the incoming request's own cookies. */

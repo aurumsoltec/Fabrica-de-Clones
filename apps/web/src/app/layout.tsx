@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
 import { fontVariables } from './fonts';
+import { THEME_COOKIE_NAME } from '../lib/session';
 import './globals.css';
 
 /**
@@ -7,22 +9,31 @@ import './globals.css';
  *
  * P15.01 wires the design system in: `@vyra/ui`'s generated tokens and
  * hand-authored component stylesheet, loaded once here, never by an
- * individual screen. `data-theme="dark"` is the platform default
- * (VYRA_PRODUCT_EXPERIENCE.md §4.6); a surface or the account menu may
- * override it, never a per-screen literal. Product chrome itself (the app
- * shell, navigation, route groups) is P15.02 — this file stays the process
- * root, not a surface.
+ * individual screen.
+ *
+ * Theme (AC-2, PX §4.6): "explicit user choice -> prefers-color-scheme ->
+ * dark". The explicit choice is read from a cookie *here*, server-side,
+ * before first paint — `data-theme` is only set on `<html>` when that cookie
+ * names one; when it does not, the attribute is simply absent and
+ * `tokens.css`'s `@media (prefers-color-scheme: light)` block (guarded to
+ * apply only when no `data-theme` is present) resolves the fallback chain
+ * on its own, with dark as `:root`'s bare default. No client-side theme
+ * script runs, so there is no flash to correct.
  */
 export const metadata = {
   title: 'VYRA',
   description: 'VYRA web process.',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const jar = await cookies();
+  const explicitTheme = jar.get(THEME_COOKIE_NAME)?.value;
+  const themeAttr = explicitTheme === 'dark' || explicitTheme === 'light' ? explicitTheme : undefined;
+
   return (
     // §6.4 / OQ-PX-01 — pt-BR is authored; the string layer supports a second
     // locale from day one, so `lang` comes from the resolved locale later.
-    <html lang="pt-BR" className={fontVariables} data-theme="dark">
+    <html lang="pt-BR" className={fontVariables} data-theme={themeAttr}>
       <body>{children}</body>
     </html>
   );

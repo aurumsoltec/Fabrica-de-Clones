@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { PORTAL_IA, type RouteManifestEntry } from '@vyra/ui';
-import { getSession } from '../../lib/session';
+import { getSession, readInitialTheme } from '../../lib/session';
 import { SurfaceShell } from '../../components/surface-shell';
 
 /**
@@ -18,9 +18,16 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   if (session.role !== 'portal_user' && session.role !== 'identity_owner') redirect('/');
 
   const manifest: RouteManifestEntry[] = PORTAL_IA.filter((entry) => entry.roles?.includes(session.role));
+  const initialTheme = await readInitialTheme();
 
   return (
-    <SurfaceShell surface="portal" manifest={manifest} userName={session.email} profileHref="/portal/account/profile">
+    <SurfaceShell
+      surface="portal"
+      manifest={manifest}
+      userName={session.email}
+      profileHref="/portal/account/profile"
+      initialTheme={initialTheme}
+    >
       {children}
     </SurfaceShell>
   );
