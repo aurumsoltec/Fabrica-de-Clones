@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { Select, translate, CONTENT_ITEM_STATES } from '@vyra/ui';
+import { Select, TextInput, translate, CONTENT_ITEM_STATES } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 import { ContentItemsGrid, type ContentItemRow } from './content-items-grid';
@@ -10,7 +10,7 @@ export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'ide
 
 
 /**
- * P15.08 — content tracking. AC-1: state/campaignId filters, cursor
+ * P15.08 — content tracking. AC-1: state/campaignId/channel filters, cursor
  * pagination (never offset). State options are `CONTENT_ITEM_STATES`
  * (`packages/ui`'s status-table, P18.13) — never a screen-local literal
  * list, per the string-source lint (AC-3, `status.dom.test.tsx`).
@@ -24,7 +24,7 @@ interface ListResponse {
 export default async function ContentTrackingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; campaignId?: string; cursor?: string }>;
+  searchParams: Promise<{ state?: string; campaignId?: string; channel?: string; cursor?: string }>;
 }) {
   const params = await searchParams;
   const jar = await cookies();
@@ -36,6 +36,7 @@ export default async function ContentTrackingPage({
   const query = new URLSearchParams();
   if (params.state) query.set('state', params.state);
   if (params.campaignId) query.set('campaignId', params.campaignId);
+  if (params.channel) query.set('channel', params.channel);
   if (params.cursor) query.set('cursor', params.cursor);
 
   let listResult: ListResponse | null = null;
@@ -73,6 +74,7 @@ export default async function ContentTrackingPage({
           options={[{ value: '', label: translate('contentTracking.filterAll') }, ...CONTENT_ITEM_STATES.map((s) => ({ value: s, label: s }))]}
         />
         <input type="hidden" name="campaignId" value={params.campaignId ?? ''} />
+        <TextInput name="channel" label={translate('contentTracking.filterChannel')} defaultValue={params.channel ?? ''} />
         <button type="submit" className="vyra-button vyra-button-secondary">
           {translate('contentTracking.applyFilter')}
         </button>
@@ -82,7 +84,11 @@ export default async function ContentTrackingPage({
 
       {listResult?.nextCursor && (
         <Link
-          href={`/portal/content?${new URLSearchParams({ ...(params.state ? { state: params.state } : {}), cursor: listResult.nextCursor }).toString()}`}
+          href={`/portal/content?${new URLSearchParams({
+            ...(params.state ? { state: params.state } : {}),
+            ...(params.channel ? { channel: params.channel } : {}),
+            cursor: listResult.nextCursor,
+          }).toString()}`}
         >
           {translate('table.loadMore')}
         </Link>
