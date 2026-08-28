@@ -1,3 +1,5 @@
+'use client';
+
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import { translate, type Locale, type StringKey, DEFAULT_LOCALE } from '../i18n/strings';

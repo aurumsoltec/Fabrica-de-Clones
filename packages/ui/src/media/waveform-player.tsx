@@ -1,3 +1,5 @@
+'use client';
+
 import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { translate } from '../i18n/strings';
 import { BareBucketUrlError, isSignedMediaUrl, type SignedMediaSource } from './signed-url';

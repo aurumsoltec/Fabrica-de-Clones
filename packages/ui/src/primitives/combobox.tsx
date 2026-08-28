@@ -1,3 +1,5 @@
+'use client';
+
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 
 /**

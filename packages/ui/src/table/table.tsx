@@ -1,3 +1,5 @@
+'use client';
+
 import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { translate } from '../i18n/strings';
 

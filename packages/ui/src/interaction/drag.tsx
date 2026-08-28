@@ -1,3 +1,5 @@
+'use client';
+
 import {
   DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent,

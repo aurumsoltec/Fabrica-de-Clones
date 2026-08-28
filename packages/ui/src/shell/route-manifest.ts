@@ -16,6 +16,26 @@ import type { LucideLike } from '../icons/icon';
 export const SURFACES = ['portal', 'studio', 'control'] as const;
 export type Surface = (typeof SURFACES)[number];
 
+/**
+ * The `Role` union (`packages/contracts/src/auth/roles.ts`), duplicated as
+ * string literals rather than imported: `packages/ui`'s only allowed
+ * dependency is `@vyra/contracts` (it could import the real type), but
+ * `apps/web` — the only consumer that actually *filters* by role — cannot
+ * (ADR-0003: apps/web is a pure HTTP client, no `@vyra/contracts` import).
+ * Keeping this package's own copy string-shaped, not a re-export, means
+ * neither side of that asymmetric boundary silently drifts into depending on
+ * the other's type.
+ */
+export type ManifestRole =
+  | 'SUPER_ADMIN'
+  | 'ADMIN'
+  | 'OPERATIONS_MANAGER'
+  | 'CONTENT_STRATEGIST'
+  | 'QA_REVIEWER'
+  | 'PUBLISHER'
+  | 'portal_user'
+  | 'identity_owner';
+
 export interface RouteManifestEntry {
   /** Stable screen id, e.g. `portal-dashboard` (§2.2-§2.4 "Screen id" column). */
   readonly id: string;
@@ -27,6 +47,20 @@ export interface RouteManifestEntry {
   /** L2, when this entry sits inside a section (depth 2). Never a third level. */
   readonly l2?: string;
   readonly icon?: LucideLike;
+  /**
+   * P15.02/P15.20 — who may render this screen. Presentation only: `NavRail`
+   * filters what it renders by this field (NG1's "never decide" is about
+   * inventing authorization logic, not about hiding an item its own owner
+   * cannot open), but the P15.02 middleware's server-side check against the
+   * real session is the actual authority (C-14 — hidden implies denied,
+   * never the other way around).
+   *
+   * Optional so `packages/ui`'s own shell/nav-rail/command-palette tests
+   * (P20, out of P15's boundary) can keep constructing minimal fixtures;
+   * `PORTAL_IA`/`STUDIO_IA`/`CONTROL_IA` below — the manifest `apps/web`
+   * actually renders from — populate it on every entry.
+   */
+  readonly roles?: readonly ManifestRole[];
 }
 
 /** §3.2 rule 1 — depth <= 3. An L1-only or L1+L2 entry; nothing deeper is expressible. */
@@ -63,51 +97,87 @@ export function validateManifestShape(entries: readonly RouteManifestEntry[]): M
  * it, instead of from its `manifest` prop, is exactly the "hand-maintained
  * navigation list" the story calls a defect.
  */
+/**
+ * Every Portal screen. `'identity_owner'` is listed for type-completeness
+ * against `ManifestRole` only — `apps/api`'s session resolution never
+ * actually produces it as a session role (see `portal-twin`'s comment
+ * below); the operative value in every real session is `'portal_user'`.
+ */
+const PORTAL_ROLES: readonly ManifestRole[] = ['portal_user', 'identity_owner'];
+/** Every Studio screen's baseline: the five production/operator roles plus platform admins, narrowed per-entry below where a role is out of scope. */
+const STUDIO_ROLES: readonly ManifestRole[] = [
+  'OPERATIONS_MANAGER',
+  'CONTENT_STRATEGIST',
+  'QA_REVIEWER',
+  'PUBLISHER',
+  'ADMIN',
+  'SUPER_ADMIN',
+];
+const CONTROL_ROLES: readonly ManifestRole[] = ['ADMIN', 'SUPER_ADMIN'];
+
 export const PORTAL_IA: readonly RouteManifestEntry[] = [
-  { id: 'portal-dashboard', path: '/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview' },
-  { id: 'portal-content', path: '/content', surface: 'portal', label: 'Pipeline', l1: 'Content', l2: 'Pipeline' },
-  { id: 'portal-library', path: '/library', surface: 'portal', label: 'Biblioteca', l1: 'Content', l2: 'Library' },
-  { id: 'portal-calendar', path: '/calendar', surface: 'portal', label: 'Calendário', l1: 'Calendar' },
-  { id: 'portal-performance', path: '/performance', surface: 'portal', label: 'Performance', l1: 'Performance' },
-  { id: 'portal-plan', path: '/account/plan', surface: 'portal', label: 'Plano e uso', l1: 'Account', l2: 'Plan & usage' },
-  { id: 'portal-twin', path: '/account/twin', surface: 'portal', label: 'Digital Twin', l1: 'Account', l2: 'Digital Twin' },
-  { id: 'portal-consent', path: '/account/consent', surface: 'portal', label: 'Consentimento', l1: 'Account', l2: 'Consent' },
-  { id: 'portal-profile', path: '/account/profile', surface: 'portal', label: 'Perfil e segurança', l1: 'Account', l2: 'Profile & security' },
+  { id: 'portal-dashboard', path: '/portal/dashboard', surface: 'portal', label: 'Visão geral', l1: 'Overview', roles: PORTAL_ROLES },
+  { id: 'portal-content', path: '/portal/content', surface: 'portal', label: 'Pipeline', l1: 'Content', l2: 'Pipeline', roles: PORTAL_ROLES },
+  { id: 'portal-library', path: '/portal/library', surface: 'portal', label: 'Biblioteca', l1: 'Content', l2: 'Library', roles: PORTAL_ROLES },
+  { id: 'portal-calendar', path: '/portal/calendar', surface: 'portal', label: 'Calendário', l1: 'Calendar', roles: PORTAL_ROLES },
+  { id: 'portal-performance', path: '/portal/performance', surface: 'portal', label: 'Performance', l1: 'Performance', roles: PORTAL_ROLES },
+  { id: 'portal-plan', path: '/portal/account/plan', surface: 'portal', label: 'Plano e uso', l1: 'Account', l2: 'Plan & usage', roles: PORTAL_ROLES },
+  // §31.14/EX-P15-08 — "identity_owner" (packages/contracts's TENANT_ROLES)
+  // is never a *session* role: apps/api's session.service.ts resolves every
+  // tenant session to 'portal_user'; identity-owner-ness is an object-level
+  // check the service layer makes per call (PortalGovernanceController's
+  // `assertIsIdentityOwner`, not a `@Guard` role list — see its own comment:
+  // "identity_owner is not computed session-wide"). The nav item is
+  // reachable by any portal_user; a non-owner viewing it gets whatever the
+  // API's real ownership check returns (not a route-level denial).
+  { id: 'portal-twin', path: '/portal/account/twin', surface: 'portal', label: 'Digital Twin', l1: 'Account', l2: 'Digital Twin', roles: PORTAL_ROLES },
+  { id: 'portal-consent', path: '/portal/account/consent', surface: 'portal', label: 'Consentimento', l1: 'Account', l2: 'Consent', roles: PORTAL_ROLES },
+  { id: 'portal-profile', path: '/portal/account/profile', surface: 'portal', label: 'Perfil e segurança', l1: 'Account', l2: 'Profile & security', roles: PORTAL_ROLES },
 ];
 
 export const STUDIO_IA: readonly RouteManifestEntry[] = [
-  { id: 'studio-overview', path: '/overview', surface: 'studio', label: 'Operações', l1: 'Operations' },
-  { id: 'studio-clients', path: '/clients', surface: 'studio', label: 'Clientes', l1: 'Clients', l2: 'list' },
-  { id: 'studio-client', path: '/clients/:id', surface: 'studio', label: 'Cliente', l1: 'Clients', l2: 'detail' },
-  { id: 'studio-requests', path: '/production/requests', surface: 'studio', label: 'Solicitações', l1: 'Production', l2: 'Requests' },
-  { id: 'studio-script', path: '/production/scripts', surface: 'studio', label: 'Roteiros', l1: 'Production', l2: 'Scripts' },
-  { id: 'studio-queue', path: '/production/queue', surface: 'studio', label: 'Fila de geração', l1: 'Production', l2: 'Generation queue' },
+  { id: 'studio-overview', path: '/studio/overview', surface: 'studio', label: 'Operações', l1: 'Operations', roles: STUDIO_ROLES },
+  { id: 'studio-clients', path: '/studio/clients', surface: 'studio', label: 'Clientes', l1: 'Clients', l2: 'list', roles: STUDIO_ROLES },
+  { id: 'studio-client', path: '/studio/clients/:id', surface: 'studio', label: 'Cliente', l1: 'Clients', l2: 'detail', roles: STUDIO_ROLES },
+  { id: 'studio-requests', path: '/studio/production/requests', surface: 'studio', label: 'Solicitações', l1: 'Production', l2: 'Requests', roles: STUDIO_ROLES },
+  { id: 'studio-script', path: '/studio/production/scripts', surface: 'studio', label: 'Roteiros', l1: 'Production', l2: 'Scripts', roles: STUDIO_ROLES },
+  { id: 'studio-queue', path: '/studio/production/queue', surface: 'studio', label: 'Fila de geração', l1: 'Production', l2: 'Generation queue', roles: STUDIO_ROLES },
   // Template literals rather than quoted strings for this one label: it is a
   // two-letter acronym that also happens to name a ContentItem workflow
   // state (an unrelated coincidence — this is §2.3's navigation label, not a
   // status), and P18.13's status-table string-source lint bans that quoted
   // acronym anywhere outside the vocabulary table itself.
-  { id: 'studio-qa', path: '/production/qa', surface: 'studio', label: `QA`, l1: 'Production', l2: `QA` },
-  { id: 'studio-knowledge', path: '/knowledge/sources', surface: 'studio', label: 'Fontes', l1: 'Knowledge', l2: 'Sources' },
-  { id: 'studio-knowledge-trace', path: '/knowledge/trace', surface: 'studio', label: 'Trace de recuperação', l1: 'Knowledge', l2: 'Retrieval trace' },
-  { id: 'studio-twins', path: '/identity/twins', surface: 'studio', label: 'Digital Twins', l1: 'Identity', l2: 'Digital Twins' },
-  { id: 'studio-voices', path: '/identity/voices', surface: 'studio', label: 'Clones de voz', l1: 'Identity', l2: 'Voice clones' },
-  { id: 'studio-calendar', path: '/distribution/calendar', surface: 'studio', label: 'Calendário', l1: 'Distribution', l2: 'Calendar' },
-  { id: 'studio-publishing', path: '/distribution/publishing', surface: 'studio', label: 'Publicação', l1: 'Distribution', l2: 'Publishing' },
-  { id: 'studio-performance', path: '/performance', surface: 'studio', label: 'Performance', l1: 'Performance' },
+  //
+  // FF-33/HUMAN_REQUIRED — the QA verdict itself is QA_REVIEWER's alone
+  // among production roles; ADMIN/SUPER_ADMIN can still open the screen
+  // (oversight), OPERATIONS_MANAGER/CONTENT_STRATEGIST/PUBLISHER cannot.
+  { id: 'studio-qa', path: '/studio/production/qa', surface: 'studio', label: `QA`, l1: 'Production', l2: `QA`, roles: ['QA_REVIEWER', 'ADMIN', 'SUPER_ADMIN'] },
+  { id: 'studio-knowledge', path: '/studio/knowledge/sources', surface: 'studio', label: 'Fontes', l1: 'Knowledge', l2: 'Sources', roles: STUDIO_ROLES },
+  { id: 'studio-knowledge-trace', path: '/studio/knowledge/trace', surface: 'studio', label: 'Trace de recuperação', l1: 'Knowledge', l2: 'Retrieval trace', roles: STUDIO_ROLES },
+  { id: 'studio-twins', path: '/studio/identity/twins', surface: 'studio', label: 'Digital Twins', l1: 'Identity', l2: 'Digital Twins', roles: STUDIO_ROLES },
+  { id: 'studio-voices', path: '/studio/identity/voices', surface: 'studio', label: 'Clones de voz', l1: 'Identity', l2: 'Voice clones', roles: STUDIO_ROLES },
+  { id: 'studio-calendar', path: '/studio/distribution/calendar', surface: 'studio', label: 'Calendário', l1: 'Distribution', l2: 'Calendar', roles: STUDIO_ROLES },
+  // §32.13/GATE-TT01/GATE-TT02 publication gating is enforced server-side on
+  // the publish action itself, not the screen — PUBLISHER plus oversight
+  // roles all still need to see publication state.
+  { id: 'studio-publishing', path: '/studio/distribution/publishing', surface: 'studio', label: 'Publicação', l1: 'Distribution', l2: 'Publishing', roles: STUDIO_ROLES },
+  { id: 'studio-performance', path: '/studio/performance', surface: 'studio', label: 'Performance', l1: 'Performance', roles: STUDIO_ROLES },
 ];
 
 export const CONTROL_IA: readonly RouteManifestEntry[] = [
-  { id: 'control-status', path: '/status', surface: 'control', label: 'Status', l1: 'Status' },
-  { id: 'control-tenants', path: '/tenancy/tenants', surface: 'control', label: 'Tenants', l1: 'Tenancy', l2: 'Tenants' },
-  { id: 'control-users', path: '/tenancy/users', surface: 'control', label: 'Usuários e papéis', l1: 'Tenancy', l2: 'Users & roles' },
-  { id: 'control-plans', path: '/commercial/plans', surface: 'control', label: 'Planos e direitos', l1: 'Commercial', l2: 'Plans & entitlements' },
-  { id: 'control-usage', path: '/commercial/usage', surface: 'control', label: 'Ledger de uso', l1: 'Commercial', l2: 'Usage ledger' },
-  { id: 'control-costs', path: '/commercial/costs', surface: 'control', label: 'Custo e contribuição', l1: 'Commercial', l2: 'Cost & contribution' },
-  { id: 'control-providers', path: '/providers/health', surface: 'control', label: 'Saúde e saldo', l1: 'Providers', l2: 'Health & balance' },
-  { id: 'control-integrations', path: '/providers/integrations', surface: 'control', label: 'Integrações', l1: 'Providers', l2: 'Integrations' },
-  { id: 'control-audit', path: '/governance/audit', surface: 'control', label: 'Trilha de auditoria', l1: 'Governance', l2: 'Audit trail' },
-  { id: 'control-security', path: '/governance/security', surface: 'control', label: 'Segurança', l1: 'Governance', l2: 'Security' },
+  { id: 'control-status', path: '/control/status', surface: 'control', label: 'Status', l1: 'Status', roles: CONTROL_ROLES },
+  { id: 'control-tenants', path: '/control/tenancy/tenants', surface: 'control', label: 'Tenants', l1: 'Tenancy', l2: 'Tenants', roles: CONTROL_ROLES },
+  { id: 'control-users', path: '/control/tenancy/users', surface: 'control', label: 'Usuários e papéis', l1: 'Tenancy', l2: 'Users & roles', roles: CONTROL_ROLES },
+  { id: 'control-plans', path: '/control/commercial/plans', surface: 'control', label: 'Planos e direitos', l1: 'Commercial', l2: 'Plans & entitlements', roles: CONTROL_ROLES },
+  { id: 'control-usage', path: '/control/commercial/usage', surface: 'control', label: 'Ledger de uso', l1: 'Commercial', l2: 'Usage ledger', roles: CONTROL_ROLES },
+  { id: 'control-costs', path: '/control/commercial/costs', surface: 'control', label: 'Custo e contribuição', l1: 'Commercial', l2: 'Cost & contribution', roles: CONTROL_ROLES },
+  { id: 'control-providers', path: '/control/providers/health', surface: 'control', label: 'Saúde e saldo', l1: 'Providers', l2: 'Health & balance', roles: CONTROL_ROLES },
+  { id: 'control-integrations', path: '/control/providers/integrations', surface: 'control', label: 'Integrações', l1: 'Providers', l2: 'Integrations', roles: CONTROL_ROLES },
+  { id: 'control-audit', path: '/control/governance/audit', surface: 'control', label: 'Trilha de auditoria', l1: 'Governance', l2: 'Audit trail', roles: CONTROL_ROLES },
+  // RISK-11 — role changes and consent revocation are SUPER_ADMIN-only
+  // server-side (ControlController.changeRole's @Guard); this screen is the
+  // one Control entry ADMIN cannot open at all, not merely act narrower on.
+  { id: 'control-security', path: '/control/governance/security', surface: 'control', label: 'Segurança', l1: 'Governance', l2: 'Security', roles: ['SUPER_ADMIN'] },
 ];
 
 export const DECLARED_IA: Readonly<Record<Surface, readonly RouteManifestEntry[]>> = {

@@ -1,3 +1,5 @@
+'use client';
+
 import { createContext, useContext, type ReactNode } from 'react';
 import { ANIMATED_GLOW, GLOW_TOKENS } from '../tokens/scales';
 import { prefersReducedMotion } from '../motion/motion';

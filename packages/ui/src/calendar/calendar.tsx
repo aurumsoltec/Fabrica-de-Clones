@@ -1,3 +1,5 @@
+'use client';
+
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { translate } from '../i18n/strings';
 import { CalendarChip, type CalendarItem } from './calendar-chip';

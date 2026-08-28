@@ -1,3 +1,5 @@
+'use client';
+
 import { useCallback, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ErrorCode, ValidationIssue } from '@vyra/contracts';
 import { RESOLVES_TO_EXISTING, presentError, type ErrorPresentation } from './error-map';

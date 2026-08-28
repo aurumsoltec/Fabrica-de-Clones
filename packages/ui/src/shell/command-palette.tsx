@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Overlay } from '../overlays/overlay';
 import { EmptyState } from '../states/states';

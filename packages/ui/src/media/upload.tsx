@@ -1,3 +1,5 @@
+'use client';
+
 import { useId, useRef, type ChangeEvent } from 'react';
 import { StatusChip } from '../status/status-chip';
 import { DeterminateProgress } from '../states/states';

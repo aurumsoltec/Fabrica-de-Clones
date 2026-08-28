@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ErrorCode } from '@vyra/contracts';
 import { presentError, type ErrorPresentation } from '../forms/error-map';

@@ -1,3 +1,5 @@
+'use client';
+
 import { useState, type ReactNode } from 'react';
 import { EmptyState } from '../states/states';
 import { DEFAULT_LOCALE, translate, type Locale } from '../i18n/strings';

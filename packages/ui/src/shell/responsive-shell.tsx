@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useState, type ReactNode } from 'react';
 import { Overlay } from '../overlays/overlay';
 import { translate } from '../i18n/strings';

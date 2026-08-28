@@ -1,3 +1,5 @@
+'use client';
+
 import {
   forwardRef, useId, useState,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,

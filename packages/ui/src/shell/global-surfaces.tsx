@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect } from 'react';
 import type { ErrorCode } from '@vyra/contracts';
 import { ErrorState } from '../states/states';

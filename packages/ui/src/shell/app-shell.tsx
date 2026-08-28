@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { translate } from '../i18n/strings';
 import { Skeleton } from '../states/states';

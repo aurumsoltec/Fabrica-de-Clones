@@ -1,3 +1,5 @@
+'use client';
+
 import { createContext, useContext, type ReactNode } from 'react';
 import { ELEVATIONS, RADIUS_SCALE, type RadiusTokenName } from '../tokens/scales';
 

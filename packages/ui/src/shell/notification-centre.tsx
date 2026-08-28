@@ -1,3 +1,5 @@
+'use client';
+
 import { useRef, useState } from 'react';
 import { Overlay } from '../overlays/overlay';
 import { EmptyState, ErrorState, Skeleton } from '../states/states';
