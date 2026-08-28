@@ -353,6 +353,12 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/content-items/:id/script':
       return request(t.server).get(`/api/v1/content-items/${randomUUID()}/script`).set(cookie);
 
+    case 'GET /api/v1/studio/content-items/:id/script':
+      return request(t.server)
+        .get(`/api/v1/studio/content-items/${randomUUID()}/script`)
+        .query({ tenantId: randomUUID() })
+        .set(cookie);
+
     case 'POST /api/v1/content-requests':
       return request(t.server)
         .post('/api/v1/content-requests')
@@ -713,6 +719,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
 
   // ── ADR-0036 — P15 dependency closure additive routes ───────────────────
   'GET /api/v1/content-items/:id/script': onlyFor(['portal_user']),
+  'GET /api/v1/studio/content-items/:id/script': onlyFor(['OPERATIONS_MANAGER']),
   'GET /api/v1/consents/:id': allFor('deny'),
   'GET /api/v1/studio/qa-queue': onlyFor(['QA_REVIEWER']),
   'GET /api/v1/studio/retrieval-traces/:id': onlyFor(['CONTENT_STRATEGIST']),

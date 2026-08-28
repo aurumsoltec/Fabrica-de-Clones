@@ -27,6 +27,12 @@ export const scriptRevisionSummarySchema = z.object({
 });
 export type ScriptRevisionSummary = z.infer<typeof scriptRevisionSummarySchema>;
 
+/** `GET /studio/content-items/{id}/script?tenantId=` — ADR-0036 (P15.15). Same read as the Portal route, explicit tenantId. */
+export const studioScriptQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+});
+export type StudioScriptQuery = z.infer<typeof studioScriptQuerySchema>;
+
 export const scriptDetailSchema = z.object({
   id: z.string().uuid(),
   contentItemId: z.string().uuid(),

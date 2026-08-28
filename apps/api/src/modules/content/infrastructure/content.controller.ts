@@ -6,6 +6,8 @@ import {
   cursorPaginationQuerySchema,
   listContentItemsQuerySchema,
   scriptDetailSchema,
+  studioScriptQuerySchema,
+  type StudioScriptQuery,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
 import { ContractQuery } from '../../../common/pipes/contract';
@@ -97,34 +99,58 @@ export class ContentController {
   @Guard(authenticatedRoute(['portal_user'], { note: 'ADR-0036 — script text + provenance.' }))
   async getScript(@CurrentActor() actor: CurrentActorType, @Param('id') id: string) {
     try {
-      const [script, revisions, tenantScriptApprovalMode] = await Promise.all([
-        this.content.getCurrentScript(actor.tenantId!, id),
-        this.content.listScriptVersions(actor.tenantId!, id),
-        this.content.getScriptApprovalMode(actor.tenantId!),
-      ]);
-      return scriptDetailSchema.parse({
-        id: script.id,
-        contentItemId: script.contentItemId,
-        versionNumber: script.versionNumber,
-        body: script.body,
-        wordCount: script.wordCount,
-        estimatedDurationSeconds: script.estimatedDurationSeconds,
-        status: script.status,
-        createdAt: script.createdAt.toISOString(),
-        provenance: script.provenance,
-        revisions: revisions.map((r) => ({
-          id: r.id,
-          versionNumber: r.versionNumber,
-          status: r.status,
-          wordCount: r.wordCount,
-          estimatedDurationSeconds: r.estimatedDurationSeconds,
-          createdAt: r.createdAt.toISOString(),
-        })),
-        tenantScriptApprovalMode,
-      });
+      return await this.loadScriptDetail(actor.tenantId!, id);
     } catch (error) {
       mapContentError(error);
     }
+  }
+
+  /**
+   * `GET /studio/content-items/{id}/script?tenantId=` — ADR-0036 (P15.15).
+   * Same read as `getScript` above; a Studio operator has no session tenant
+   * (an internal actor's is always `null`), so the target is the explicit
+   * `tenantId` a role-gated route requires — `api-contracts.md` §4's own
+   * convention, matching the sibling `GET /studio/content-items?tenantId=`.
+   */
+  @Get('studio/content-items/:id/script')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0036 — script text + provenance, explicit tenantId.' }))
+  async getStudioScript(
+    @Param('id') id: string,
+    @ContractQuery(studioScriptQuerySchema) query: StudioScriptQuery,
+  ) {
+    try {
+      return await this.loadScriptDetail(query.tenantId, id);
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  private async loadScriptDetail(tenantId: string, id: string) {
+    const [script, revisions, tenantScriptApprovalMode] = await Promise.all([
+      this.content.getCurrentScript(tenantId, id),
+      this.content.listScriptVersions(tenantId, id),
+      this.content.getScriptApprovalMode(tenantId),
+    ]);
+    return scriptDetailSchema.parse({
+      id: script.id,
+      contentItemId: script.contentItemId,
+      versionNumber: script.versionNumber,
+      body: script.body,
+      wordCount: script.wordCount,
+      estimatedDurationSeconds: script.estimatedDurationSeconds,
+      status: script.status,
+      createdAt: script.createdAt.toISOString(),
+      provenance: script.provenance,
+      revisions: revisions.map((r) => ({
+        id: r.id,
+        versionNumber: r.versionNumber,
+        status: r.status,
+        wordCount: r.wordCount,
+        estimatedDurationSeconds: r.estimatedDurationSeconds,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      tenantScriptApprovalMode,
+    });
   }
 }
 

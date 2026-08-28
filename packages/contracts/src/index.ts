@@ -250,9 +250,11 @@ export {
   scriptStatusSchema,
   scriptRevisionSummarySchema,
   scriptDetailSchema,
+  studioScriptQuerySchema,
   type ScriptProvenance,
   type ScriptRevisionSummary,
   type ScriptDetailView,
+  type StudioScriptQuery,
 } from './content/script';
 
 export {
