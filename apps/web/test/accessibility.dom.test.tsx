@@ -46,7 +46,7 @@ import { RevokeOwnConsentForm } from '../src/app/portal/account/consent/revoke-c
 const SCREENS: Array<[string, ReactElement]> = [
   ['Login (Portal/Studio/Control shared)', <LoginPage key="login" />],
   ['MFA challenge (Portal/Studio/Control shared)', <MfaChallengePage key="mfa" />],
-  ['Portal — content request submission (P15.05)', <ContentRequestForm key="cr" />],
+  ['Portal — content request submission (P15.05)', <ContentRequestForm key="cr" blockedReason={null} />],
   ['Studio — QA verdict (P15.14)', <QaForm key="qa" />],
   ['Control — role assignment (P15.19)', <RoleForm key="role" />],
   ['Control — session revocation (P15.19)', <RevokeForm key="revoke" />],

@@ -17,7 +17,7 @@ import { BLOCKED_REASON_TABLE, type BlockedReason } from '@vyra/ui';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
-import { BlockedReasonBanner } from '../src/app/portal/content/[id]/blocked-reason-banner';
+import { BlockedReasonBanner } from '../src/components/blocked-reason-banner';
 
 describe('EX-P21-03 — ingestion_failed states recovery and non-re-billing, with no retry control', () => {
   it('renders the recovery message', () => {

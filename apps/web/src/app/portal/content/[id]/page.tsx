@@ -5,7 +5,8 @@ import { apiCall, ApiError } from '../../../../lib/api';
 import { ScriptApprovalSection } from './script-approval';
 import { VideoApprovalSection } from './video-approval';
 import { CancelButton } from './cancel-button';
-import { BlockedReasonBanner } from './blocked-reason-banner';
+import { BlockedReasonBanner } from '../../../../components/blocked-reason-banner';
+import { getGenerationGuardState } from '../../../../lib/generation-guard';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
@@ -90,6 +91,13 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
     }
   }
 
+  // P21.09 AC-4/EX-P21-06 — only fetched for the two states that could
+  // submit an approval; every other state has no generation control to guard.
+  const guard =
+    item.state === SCRIPT_REVIEW || item.state === VIDEO_REVIEW
+      ? await getGenerationGuardState(cookieHdr)
+      : { blockedReason: null };
+
   return (
     <div>
       <Card variant="panel" title={translate('contentDetail.summaryTitle')}>
@@ -102,9 +110,15 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
         </p>
       </Card>
 
-      {item.state === SCRIPT_REVIEW && <ScriptApprovalSection itemId={item.id} script={script} />}
+      {item.state === SCRIPT_REVIEW && (
+        <ScriptApprovalSection itemId={item.id} script={script} blockedReason={guard.blockedReason} />
+      )}
       {item.state === VIDEO_REVIEW && (
-        <VideoApprovalSection itemId={item.id} tenantVideoApprovalMode={item.tenantVideoApprovalMode} />
+        <VideoApprovalSection
+          itemId={item.id}
+          tenantVideoApprovalMode={item.tenantVideoApprovalMode}
+          blockedReason={guard.blockedReason}
+        />
       )}
       {!TERMINAL_STATES.has(item.state) && <CancelButton itemId={item.id} />}
     </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useState } from 'react';
-import { Button, TextArea, Banner, Card, MediaPlayer, translate, type SignedMediaSource } from '@vyra/ui';
+import { Button, TextArea, Banner, Card, MediaPlayer, translate, BLOCKED_REASON_TABLE, type SignedMediaSource } from '@vyra/ui';
 import {
   approveVideoAction,
   rejectVideoAction,
@@ -9,6 +9,7 @@ import {
   type FormActionState,
 } from '../../../actions/content-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import type { GenerationGuardReason } from '../../../../lib/generation-guard';
 
 const INITIAL_STATE: FormActionState = { error: null };
 
@@ -26,13 +27,18 @@ const INITIAL_STATE: FormActionState = { error: null };
 export function VideoApprovalSection({
   itemId,
   tenantVideoApprovalMode,
+  blockedReason,
 }: {
   itemId: string;
   tenantVideoApprovalMode: 'MANUAL' | 'AUTO';
+  blockedReason: GenerationGuardReason | null;
 }) {
   const [source, setSource] = useState<SignedMediaSource | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [approveKey] = useState(() => crypto.randomUUID());
+  // §28.4/AC-4 — same pre-empted disabling as the script approval screen.
+  const approveBlocked = blockedReason !== null;
+  const approveDisabledReason = blockedReason ? BLOCKED_REASON_TABLE[blockedReason].message : undefined;
 
   useEffect(() => {
     requestSignedMediaUrl(itemId)
@@ -65,9 +71,10 @@ export function VideoApprovalSection({
         <Banner scope="region" tone="neutral" message={translate('videoApproval.autoPolicyNote')} />
       )}
 
+      <p className="vyra-type-body-sm vyra-approval-consequence">{translate('videoApproval.consequence')}</p>
       {approveError && <Banner scope="region" tone="error" message={`${approveError.message} ${approveError.nextAction}`} />}
       <form action={approveDispatch}>
-        <Button type="submit" loading={approvePending}>
+        <Button type="submit" loading={approvePending} disabled={approveBlocked} disabledReason={approveDisabledReason}>
           {translate('videoApproval.approve')}
         </Button>
       </form>
