@@ -1,17 +1,22 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, translate } from '@vyra/ui';
+import { Card, StatusChip, Banner, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 
 /**
  * Portal dashboard (P15.04) — real data binding, not a placeholder.
  *
- * Two calls, both real `apps/api` reads: the Digital Twin status
- * (`GET /digital-twin/status`) and the recent content pipeline
- * (`GET /content-items`). Renders `state`/`status` only through the P18
- * status vocabulary — never `currentRenderJobId`/`mediaAssetId`/`engine`,
- * which are provider/job-shaped values the Product Experience forbids in
- * Portal.
+ * Two of FR-P01's three named elements (pipeline state, recent performance
+ * via the Twin/pipeline reads here) are real `apps/api` calls:
+ * `GET /digital-twin/status` and `GET /content-items`. Renders `state`/
+ * `status` only through the P18 status vocabulary — never
+ * `currentRenderJobId`/`mediaAssetId`/`engine`, which are provider/job-shaped
+ * values the Product Experience forbids in Portal.
+ *
+ * AC-1's third element, consumption (`GET /usage/current-cycle`), is not
+ * bound: the route is contracted (api-contracts.md §3.5) but no controller
+ * implements it anywhere in `apps/api` on this branch. Disclosed below
+ * rather than silently dropped.
  */
 
 interface ContentItemView {
@@ -67,6 +72,8 @@ export default async function PortalDashboardPage() {
 
   return (
     <div className="vyra-portal-dashboard">
+      <Banner scope="region" tone="neutral" message={translate('dashboard.consumptionUnavailable')} />
+
       <Card variant="metric" title={translate('dashboard.twinTitle')}>
         <StatusChip vocabulary="twin" state={twin?.status ?? 'absent'} />
       </Card>

@@ -95,14 +95,29 @@ export interface ApiCallResult<T> {
  * `Set-Cookie` the API sent back for the caller to replay onto the browser.
  */
 export async function apiCall<T = unknown>(
-  method: 'POST' | 'DELETE' | 'GET',
+  method: 'POST' | 'DELETE' | 'GET' | 'PATCH',
   path: string,
-  opts: { body?: unknown; cookieHeader: string | null; csrfToken?: string | null } = { cookieHeader: null },
+  opts: {
+    body?: unknown;
+    cookieHeader: string | null;
+    csrfToken?: string | null;
+    /**
+     * Sent as `x-correlation-id` (`packages/contracts/src/http/headers.ts`) —
+     * `apps/api`'s creating routes fold this into the transition's own
+     * idempotency key (`workflow.controller.ts`'s `createRequest`), so a
+     * double-submitted form only has one effect when the same value is
+     * reused across both attempts (api-contracts.md §1's Idempotency-Key
+     * requirement). Generate once per logical submission attempt, not once
+     * per `apiCall` invocation.
+     */
+    idempotencyKey?: string;
+  } = { cookieHeader: null },
 ): Promise<ApiCallResult<T>> {
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookieHeader) headers.cookie = opts.cookieHeader;
   if (opts.csrfToken) headers['x-csrf-token'] = opts.csrfToken;
+  if (opts.idempotencyKey) headers['x-correlation-id'] = opts.idempotencyKey;
 
   const response = await fetch(`${apiBaseUrl()}/api/v1${path}`, {
     method,

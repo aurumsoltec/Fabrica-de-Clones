@@ -4,6 +4,7 @@ import {
   contentItemSchema,
   contentRequestSchema,
   cursorPaginationQuerySchema,
+  listContentItemsQuerySchema,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
 import { ContractQuery } from '../../../common/pipes/contract';
@@ -49,15 +50,23 @@ export class ContentController {
     }
   }
 
+  /** P15.08 AC-1 — `state`/`campaignId` filters (`listContentItemsQuerySchema`'s comment explains why not `channel`). */
   @Get('content-items')
   @Guard(authenticatedRoute(['portal_user']))
   async listItems(
     @CurrentActor() actor: CurrentActorType,
-    @ContractQuery(cursorPaginationQuerySchema) query: { cursor?: string; limit: number },
+    @ContractQuery(listContentItemsQuerySchema) query: {
+      cursor?: string;
+      limit: number;
+      state?: string;
+      campaignId?: string;
+    },
   ) {
     const page = await this.content.listItems(actor.tenantId!, {
       cursor: query.cursor ?? null,
       limit: query.limit,
+      state: query.state,
+      campaignId: query.campaignId,
     });
     return {
       data: page.items.map((i) => contentItemSchema.parse(toItemView(i))),

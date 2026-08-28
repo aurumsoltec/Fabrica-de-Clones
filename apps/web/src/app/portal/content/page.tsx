@@ -1,0 +1,88 @@
+import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { Select, translate, CONTENT_ITEM_STATES } from '@vyra/ui';
+import { apiCall, ApiError } from '../../../lib/api';
+import { errorPresentation } from '../../../lib/error-presentation';
+import { ContentItemsGrid, type ContentItemRow } from './content-items-grid';
+
+/**
+ * P15.08 — content tracking. AC-1: state/campaignId filters, cursor
+ * pagination (never offset). State options are `CONTENT_ITEM_STATES`
+ * (`packages/ui`'s status-table, P18.13) — never a screen-local literal
+ * list, per the string-source lint (AC-3, `status.dom.test.tsx`).
+ */
+
+interface ListResponse {
+  data: ContentItemRow[];
+  nextCursor: string | null;
+}
+
+export default async function ContentTrackingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ state?: string; campaignId?: string; cursor?: string }>;
+}) {
+  const params = await searchParams;
+  const jar = await cookies();
+  const cookieHdr = jar
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+
+  const query = new URLSearchParams();
+  if (params.state) query.set('state', params.state);
+  if (params.campaignId) query.set('campaignId', params.campaignId);
+  if (params.cursor) query.set('cursor', params.cursor);
+
+  let listResult: ListResponse | null = null;
+  let loadError: string | null = null;
+  try {
+    const result = await apiCall<ListResponse>('GET', `/content-items?${query.toString()}`, { cookieHeader: cookieHdr });
+    listResult = result.body;
+  } catch (err) {
+    loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
+  }
+
+  if (loadError) {
+    const presentation = errorPresentation(loadError);
+    return (
+      <div>
+        <p className="vyra-type-body-md">{presentation?.message}</p>
+        <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
+      </div>
+    );
+  }
+
+  const rows = listResult?.data ?? [];
+
+  return (
+    <div>
+      <Link href="/portal/content/new" className="vyra-button vyra-button-primary">
+        {translate('contentRequest.newCta')}
+      </Link>
+
+      <form method="get" className="vyra-content-filter-form">
+        <Select
+          name="state"
+          label={translate('contentTracking.filterState')}
+          defaultValue={params.state ?? ''}
+          options={[{ value: '', label: translate('contentTracking.filterAll') }, ...CONTENT_ITEM_STATES.map((s) => ({ value: s, label: s }))]}
+        />
+        <input type="hidden" name="campaignId" value={params.campaignId ?? ''} />
+        <button type="submit" className="vyra-button vyra-button-secondary">
+          {translate('contentTracking.applyFilter')}
+        </button>
+      </form>
+
+      <ContentItemsGrid rows={rows} status={rows.length === 0 ? 'empty' : 'ready'} />
+
+      {listResult?.nextCursor && (
+        <Link
+          href={`/portal/content?${new URLSearchParams({ ...(params.state ? { state: params.state } : {}), cursor: listResult.nextCursor }).toString()}`}
+        >
+          {translate('table.loadMore')}
+        </Link>
+      )}
+    </div>
+  );
+}

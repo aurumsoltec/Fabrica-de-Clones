@@ -47,3 +47,25 @@ export const contentItemSchema = z.object({
   updatedAt: z.string().datetime({ offset: true }),
 });
 export type ContentItemView = z.infer<typeof contentItemSchema>;
+
+/**
+ * `GET /content-items` query — `api-contracts.md` §3.2: "list (filter:
+ * state, campaignId, channel)". `ContentService.listItems`/the repository
+ * already accept `state`/`campaignId` (P8's read side); this schema was the
+ * missing piece wiring them from the query string — the controller
+ * previously validated only the generic `cursorPaginationQuerySchema`,
+ * which silently strips any key it does not declare, so a filter query
+ * param never reached the service at all (P15.08 AC-1).
+ *
+ * `channel` is not filterable: neither the service nor the repository
+ * accepts it (`ContentItemRecord` carries no `channel` column — `channel`
+ * lives on `ContentRequest`, not `ContentItem`), so it is deliberately
+ * absent here rather than declared and silently ignored.
+ */
+export const listContentItemsQuerySchema = z.object({
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  state: contentItemStateSchema.optional(),
+  campaignId: z.string().uuid().optional(),
+});
+export type ListContentItemsQuery = z.infer<typeof listContentItemsQuerySchema>;

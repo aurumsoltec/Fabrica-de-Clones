@@ -151,9 +151,15 @@ export const BLOCKED_REASON_TABLE: Readonly<Record<BlockedReason, BlockedReasonE
 };
 
 /** §21.4 — the five secondary vocabularies, same table, same guarantees. */
-export const TWIN_STATES = ['absent', 'provisioning', 'active', 'suspended', 'revoked'] as const;
+// P15.11 — the real `DIGITAL_TWIN_STATUSES` (packages/contracts) is draft |
+// provisioning | active | suspended | revoked | failed; 'absent' is this
+// table's own addition for "no twin record exists yet" (the app-level case
+// GET /digital-twin/status returns as `null`, not a status string). 'draft'
+// and 'failed' were missing entirely — a twin actually in either state
+// would have thrown UnknownStatusError the first time it rendered.
+export const TWIN_STATES = ['absent', 'draft', 'provisioning', 'active', 'suspended', 'revoked', 'failed'] as const;
 export const KNOWLEDGE_STATES = ['uploaded', 'processing', 'indexed', 'partial', 'failed'] as const;
-export const PUBLICATION_STATES = ['scheduled', 'publishing', 'published', 'failed', 'restricted'] as const;
+export const PUBLICATION_STATES = ['scheduled', 'publishing', 'published', 'failed', 'restricted', 'cancelled'] as const;
 export const PROVIDER_STATES = ['healthy', 'degraded', 'unavailable', 'balance_low', 'balance_depleted'] as const;
 export const SUBSCRIPTION_STATES = ['active', 'past_due', 'suspended', 'cancelled'] as const;
 
@@ -162,9 +168,11 @@ const table = (rows: Array<[string, StatusTone, IndicatorClass, string]>) =>
 
 export const TWIN_STATUS = table([
   ['absent', 'neutral', 'terminal', 'Não configurado'],
+  ['draft', 'neutral', 'terminal', 'Rascunho'],
   ['provisioning', 'neutral', 'in_flight', 'Provisionando'],
   ['active', 'success', 'terminal', 'Ativo'],
   ['suspended', 'warning', 'blocked', 'Suspenso'],
+  ['failed', 'danger', 'failed', 'Falhou'],
   ['revoked', 'danger', 'terminal', 'Revogado'],
 ]);
 
@@ -182,6 +190,12 @@ export const PUBLICATION_STATUS = table([
   ['published', 'success', 'terminal', 'Publicado'],
   ['failed', 'danger', 'failed', 'Falhou'],
   ['restricted', 'warning', 'blocked', 'Restrito'],
+  // P15.08 — calendarEntrySchema's real `status` enum (calendar.ts,
+  // api-contracts.md §3.3) is scheduled|publishing|published|failed|
+  // cancelled, not 'restricted' (which this table already carried for a
+  // different, not-yet-wired case). Missing 'cancelled' would throw
+  // UnknownStatusError the first time a cancelled entry rendered.
+  ['cancelled', 'neutral', 'terminal', 'Cancelado'],
 ]);
 
 export const PROVIDER_STATUS = table([

@@ -237,9 +237,11 @@ export {
   contentItemStateSchema,
   contentItemBlockedReasonSchema,
   contentItemSchema,
+  listContentItemsQuerySchema,
   type ContentItemState,
   type ContentItemBlockedReason,
   type ContentItemView,
+  type ListContentItemsQuery,
 } from './content/content-item';
 
 export {
