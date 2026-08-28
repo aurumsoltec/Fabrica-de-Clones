@@ -150,6 +150,24 @@ export async function recordUsageAdjustmentAction(_prev: FormActionState, formDa
   return { error: null };
 }
 
+/** `PATCH /control/billing-cycles/{id}/revenue` — ADMIN, audited (ADR-0036, P15.17). Manual, never a gateway, never inferred. */
+export async function setContractedRevenueAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const cycleId = String(formData.get('cycleId') ?? '');
+  const tenantId = String(formData.get('tenantId') ?? '');
+  const amountMicros = String(formData.get('amountMicros') ?? '');
+  const currency = String(formData.get('currency') ?? '');
+  try {
+    await apiCall('PATCH', `/control/billing-cycles/${cycleId}/revenue`, {
+      body: { tenantId, amountMicros, currency },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
 /** `POST /control/consents/{id}/revoke` — SUPER_ADMIN, audited, ADR-0024: irreversible. */
 export async function revokeConsentAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const consentId = String(formData.get('consentId') ?? '');
