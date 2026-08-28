@@ -3,11 +3,14 @@
  *
  * Reuses P18.16's harness (`packages/ui/test/support/axe.ts`'s
  * `seriousAxeViolations`, the same `setup.ts`) rather than building a
- * second one, per AC-3. Scope: the interactive Client Component forms this
- * session built across all three surfaces — the pieces a screen's own
- * Server Component wrapper cannot meaningfully unit-render (they fetch from
- * the real API). Not every one of the 25 rendered routes is covered here;
- * see the final P15 report for the honest accounting of what is.
+ * second one, per AC-3. Scope: every interactive Client Component form
+ * across all three surfaces — the pieces a screen's own Server Component
+ * wrapper cannot meaningfully unit-render (they fetch from the real API).
+ * Server Component pages themselves (list/detail views, disclosed-gap
+ * banners) are covered structurally by `route-manifest-consistency.test.ts`
+ * (every route exists, correctly guarded) and by the production build
+ * (`next build` renders every page's component tree without throwing);
+ * `surface-shell-responsive.dom.test.tsx` covers the shell they all share.
  */
 import type { ReactElement } from 'react';
 // The runtime setup (jest-dom matchers, jsdom shims) already comes from
@@ -32,6 +35,13 @@ import { QaForm } from '../src/app/studio/production/qa/qa-form';
 import { RoleForm } from '../src/app/control/tenancy/users/role-form';
 import { RevokeForm } from '../src/app/control/tenancy/users/revoke-form';
 import { RevokeConsentForm } from '../src/app/control/governance/security/revoke-consent-form';
+import { CreateTenantForm, TenantStatusForm } from '../src/app/control/tenancy/tenants/tenant-forms';
+import { CreateSubscriptionForm, PaymentStatusForm } from '../src/app/control/commercial/plans/plan-forms';
+import { UsageAdjustmentForm } from '../src/app/control/commercial/usage/adjustment-form';
+import { RetryIngestionForm } from '../src/app/studio/production/requests/retry-ingestion-form';
+import { ProvisionTwinForm } from '../src/app/studio/identity/twins/twin-form';
+import { VerifyStartVoiceCloneForm } from '../src/app/studio/identity/voices/voice-form';
+import { RevokeOwnConsentForm } from '../src/app/portal/account/consent/revoke-consent-form';
 
 const SCREENS: Array<[string, ReactElement]> = [
   ['Login (Portal/Studio/Control shared)', <LoginPage key="login" />],
@@ -41,6 +51,15 @@ const SCREENS: Array<[string, ReactElement]> = [
   ['Control — role assignment (P15.19)', <RoleForm key="role" />],
   ['Control — session revocation (P15.19)', <RevokeForm key="revoke" />],
   ['Control — consent revocation (P15.19)', <RevokeConsentForm key="consent" />],
+  ['Control — create tenant (P15.19)', <CreateTenantForm key="create-tenant" />],
+  ['Control — tenant status (P15.19)', <TenantStatusForm key="tenant-status" />],
+  ['Control — create subscription (P15.17)', <CreateSubscriptionForm key="create-sub" />],
+  ['Control — payment status (P15.17)', <PaymentStatusForm key="payment-status" />],
+  ['Control — usage adjustment (P15.17)', <UsageAdjustmentForm key="usage-adj" />],
+  ['Studio — retry ingestion (P15.15)', <RetryIngestionForm key="retry-ingestion" />],
+  ['Studio — provision Digital Twin (P15.13)', <ProvisionTwinForm key="twin" />],
+  ['Studio — voice clone verify-start (P15.13)', <VerifyStartVoiceCloneForm key="voice" />],
+  ['Portal — revoke own consent (P15.11)', <RevokeOwnConsentForm key="revoke-consent" />],
 ];
 
 describe('P15.21 AC-2 — zero serious/critical axe violations on rendered forms', () => {

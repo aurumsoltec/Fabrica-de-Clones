@@ -19,6 +19,18 @@ export const CONTENT_ITEM_STATES = [
 export type ContentItemState = (typeof CONTENT_ITEM_STATES)[number];
 
 /**
+ * P15 — named handles for the handful of states a Studio screen filters or
+ * defaults to (the pipeline-stage queues in `studio/production/*`), so
+ * those screens never spell the state literal themselves (AC-3's string-
+ * source test only exempts this file, not the whole package).
+ */
+export const CONTENT_ITEM_STATE = {
+  requested: 'REQUESTED',
+  scriptReview: 'SCRIPT_REVIEW',
+  qa: 'QA',
+} as const satisfies Record<string, ContentItemState>;
+
+/**
  * §5.2 — the indicator class, which fixes the *shape*.
  *
  * Shape is the non-colour channel: it survives greyscale and colour-blindness,
