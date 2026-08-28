@@ -414,6 +414,15 @@ export {
   type SetContractedRevenueRequest,
 } from './commercial/requests';
 
+export {
+  providerOperationalSnapshotSchema,
+  controlProviderHealthResponseSchema,
+  controlProviderBalanceResponseSchema,
+  type ProviderOperationalSnapshotView,
+  type ControlProviderHealthResponse,
+  type ControlProviderBalanceResponse,
+} from './commercial/provider-health';
+
 // P15 — Studio internal resources (api-contracts.md §4)
 export {
   studioTenantViewSchema,

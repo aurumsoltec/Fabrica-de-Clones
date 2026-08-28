@@ -112,6 +112,15 @@ export {
 } from './provider-cost/operations';
 
 export {
+  PLATFORM_PROVIDERS,
+  getProviderSnapshot,
+  listProviderSnapshots,
+  refreshProviderSnapshots,
+  type PlatformProvider,
+  type ProviderSnapshotRow,
+} from './provider-health/operations';
+
+export {
   computeContribution,
   createSubscription,
   deriveEntitlement,

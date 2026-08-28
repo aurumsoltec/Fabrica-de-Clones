@@ -2,18 +2,23 @@ import { Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/c
 import {
   API_BASE_PATH,
   contributionViewSchema,
+  controlProviderBalanceResponseSchema,
   controlProviderCostsQuerySchema,
+  controlProviderHealthResponseSchema,
   controlUsageQuerySchema,
   controlUsageResponseSchema,
   createSubscriptionRequestSchema,
   planViewSchema,
   providerCostEntryViewSchema,
+  providerOperationalSnapshotSchema,
   setContractedRevenueRequestSchema,
   subscriptionViewSchema,
   updatePaymentStatusRequestSchema,
   usageAdjustmentRequestSchema,
   type ContributionView,
+  type ControlProviderBalanceResponse,
   type ControlProviderCostsQuery,
+  type ControlProviderHealthResponse,
   type ControlUsageQuery,
   type ControlUsageResponse,
   type CreateSubscriptionRequest,
@@ -38,7 +43,9 @@ import {
   listPlans,
   listProviderCosts,
   recordPaymentStatus,
+  refreshProviderSnapshots,
   setContractedRevenue,
+  withClient,
   withTenant,
   type ContributionResult,
   type TenantTransaction,
@@ -52,6 +59,28 @@ import { AppError } from '../../../common/errors/app-error';
 
 function toPlanView(p: { id: string; code: string; name: string; minutesPerCycle: number | null; minimumBillableSeconds: number; features: Record<string, unknown> }): PlanView {
   return planViewSchema.parse(p);
+}
+
+function toSnapshotView(s: {
+  provider: string;
+  providerMode: 'mock' | 'live';
+  status: string;
+  observedAt: Date;
+  balanceMicros: bigint | null;
+  balanceCurrency: string | null;
+  balanceReason: string | null;
+  capabilityNote: string;
+}) {
+  return providerOperationalSnapshotSchema.parse({
+    provider: s.provider,
+    providerMode: s.providerMode,
+    status: s.status,
+    observedAt: s.observedAt.toISOString(),
+    balanceMicros: s.balanceMicros === null ? null : s.balanceMicros.toString(),
+    balanceCurrency: s.balanceCurrency,
+    balanceReason: s.balanceReason,
+    capabilityNote: s.capabilityNote,
+  });
 }
 
 function toContributionView(c: ContributionResult): ContributionView {
@@ -82,9 +111,15 @@ function toSubscriptionView(s: {
  * `src/usage/operations.ts`) exactly as `workflow` reuses the engine — this
  * controller adds no ledger or entitlement rule of its own.
  */
+/** ADR-0036 (P15.18) — `provider_operational_snapshot`'s `status` signal (`packages/config`'s `PROVIDER_MODE`). */
+export const PROVIDER_MODE = Symbol('PROVIDER_MODE');
+
 @Controller(`${API_BASE_PATH}/control`)
 export class ControlCommercialController {
-  constructor(@Inject(DATABASE) private readonly database: VyraDatabase) {}
+  constructor(
+    @Inject(DATABASE) private readonly database: VyraDatabase,
+    @Inject(PROVIDER_MODE) private readonly providerMode: 'mock' | 'live',
+  ) {}
 
   /** `plan` is platform-owned with no RLS (database-schema.md §2) — readable from any tenant context. */
   @Get('plans')
@@ -221,6 +256,28 @@ export class ControlCommercialController {
    * scope legitimately spans both, unlike `subscription`'s hard tenant
    * isolation (see `PortalCommercialController`).
    */
+  /**
+   * `GET /control/provider-health` — ADR-0036 (P15.18). `refreshProviderSnapshots`
+   * is a cheap, purely local upsert (reads `PROVIDER_MODE`, writes one row per
+   * provider) — never a call to a provider itself, so this still satisfies
+   * "no provider call on screen open" (`performance.md`/FF-16's same
+   * principle: only a *vendor* call is forbidden synchronously here).
+   */
+  @Get('provider-health')
+  @Guard(authenticatedRoute(['ADMIN'], { note: 'ADR-0036 — generic operational projection, no vendor call.' }))
+  async providerHealth(): Promise<ControlProviderHealthResponse> {
+    const rows = await withClient(this.database, (client) => refreshProviderSnapshots(client, this.providerMode));
+    return controlProviderHealthResponseSchema.parse({ data: rows.map(toSnapshotView) });
+  }
+
+  /** `GET /control/provider-balance` — ADR-0036 (P15.18). Same projection as `providerHealth`, balance-focused read. */
+  @Get('provider-balance')
+  @Guard(authenticatedRoute(['ADMIN'], { note: 'ADR-0036 — generic operational projection, no vendor call.' }))
+  async providerBalance(): Promise<ControlProviderBalanceResponse> {
+    const rows = await withClient(this.database, (client) => refreshProviderSnapshots(client, this.providerMode));
+    return controlProviderBalanceResponseSchema.parse({ data: rows.map(toSnapshotView) });
+  }
+
   @Get('provider-costs')
   @Guard(authenticatedRoute(['ADMIN']))
   async providerCosts(

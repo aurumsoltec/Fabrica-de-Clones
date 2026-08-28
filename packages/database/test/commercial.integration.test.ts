@@ -19,6 +19,12 @@ import {
   recordPaymentStatus,
   setContractedRevenue,
 } from '../src/subscription/operations';
+import {
+  PLATFORM_PROVIDERS,
+  getProviderSnapshot,
+  listProviderSnapshots,
+  refreshProviderSnapshots,
+} from '../src/provider-health/operations';
 import { getUsageBalance } from '../src/usage/balance';
 import {
   startEphemeralPostgres,
@@ -507,6 +513,65 @@ describe('P15.17 AC-4 / ADR-0036 — setContractedRevenue and computeContributio
     await expect(
       admin.query('UPDATE billing_cycle SET contracted_revenue_micros = 1000 WHERE id = $1', [cycleId]),
     ).rejects.toThrow(/billing_cycle_contracted_revenue_paired/);
+  });
+});
+
+describe('P15.18 / ADR-0036 — provider_operational_snapshot', () => {
+  it('refreshProviderSnapshots writes one row per platform provider, status derived from PROVIDER_MODE, balance always null+reason', async () => {
+    const rows = await refreshProviderSnapshots(admin as never, 'mock');
+    expect(rows.map((r) => r.provider).sort()).toEqual([...PLATFORM_PROVIDERS].sort());
+    for (const row of rows) {
+      expect(row.providerMode).toBe('mock');
+      expect(row.status).toBe('mock');
+      expect(row.balanceMicros).toBeNull();
+      expect(row.balanceCurrency).toBeNull();
+      expect(row.balanceReason).toBe('provider_does_not_expose_balance_capability');
+    }
+  });
+
+  it('a live deployment reports status "unknown", never a fabricated "healthy" (no per-vendor health-check capability exists)', async () => {
+    const rows = await refreshProviderSnapshots(admin as never, 'live');
+    for (const row of rows) {
+      expect(row.providerMode).toBe('live');
+      expect(row.status).toBe('unknown');
+      expect(row.status).not.toBe('healthy');
+    }
+    await refreshProviderSnapshots(admin as never, 'mock'); // restore for subsequent tests
+  });
+
+  it('is idempotent: refreshing twice upserts, never duplicates a provider row', async () => {
+    await refreshProviderSnapshots(admin as never, 'mock');
+    await refreshProviderSnapshots(admin as never, 'mock');
+    const rows = await listProviderSnapshots(admin as never);
+    const providers = rows.map((r) => r.provider);
+    expect(new Set(providers).size).toBe(providers.length);
+  });
+
+  it('getProviderSnapshot reads a single provider row', async () => {
+    await refreshProviderSnapshots(admin as never, 'mock');
+    const row = await getProviderSnapshot(admin as never, 'heygen');
+    expect(row?.provider).toBe('heygen');
+  });
+
+  it('the table carries no tenant_id and no RLS — platform-owned (database-schema.md §2)', async () => {
+    const cols = await admin.query(
+      `SELECT 1 FROM information_schema.columns WHERE table_name='provider_operational_snapshot' AND column_name='tenant_id'`,
+    );
+    expect(cols.rowCount).toBe(0);
+    const rls = await admin.query<{ relrowsecurity: boolean }>(
+      `SELECT relrowsecurity FROM pg_class WHERE relname='provider_operational_snapshot'`,
+    );
+    expect(rls.rows[0]!.relrowsecurity).toBe(false);
+  });
+
+  it('the database rejects a balance amount with no currency, or an amount with no reason (paired CHECKs)', async () => {
+    await refreshProviderSnapshots(admin as never, 'mock');
+    await expect(
+      admin.query(
+        `UPDATE provider_operational_snapshot SET balance_micros = 1000, balance_reason = NULL WHERE provider = 'heygen'`,
+      ),
+    ).rejects.toThrow(/provider_operational_snapshot_null_balance_has_reason|provider_operational_snapshot_balance_has_currency/);
+    await refreshProviderSnapshots(admin as never, 'mock'); // restore
   });
 });
 

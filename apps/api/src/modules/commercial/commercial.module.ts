@@ -1,11 +1,13 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import type { VyraDatabase } from '@vyra/database';
 import { DATABASE } from '../../common/database/database.tokens';
-import { ControlCommercialController } from './infrastructure/control-commercial.controller';
+import { ControlCommercialController, PROVIDER_MODE } from './infrastructure/control-commercial.controller';
 import { PortalCommercialController } from './infrastructure/portal-commercial.controller';
 
 export interface CommercialModuleOptions {
   database: VyraDatabase;
+  /** ADR-0036 (P15.18) — `provider_operational_snapshot`'s `status` signal. Defaults to 'mock'. */
+  providerMode?: 'mock' | 'live';
 }
 
 /**
@@ -22,7 +24,10 @@ export class CommercialModule {
     return {
       module: CommercialModule,
       controllers: [PortalCommercialController, ControlCommercialController],
-      providers: [{ provide: DATABASE, useValue: options.database }],
+      providers: [
+        { provide: DATABASE, useValue: options.database },
+        { provide: PROVIDER_MODE, useValue: options.providerMode ?? 'mock' },
+      ],
       exports: [],
     };
   }

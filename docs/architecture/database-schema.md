@@ -33,7 +33,9 @@ CREATE POLICY <t>_tenant_isolation ON <t>
 - A dedicated `vyra_migrator` role owns DDL; `vyra_app` holds only DML grants.
 
 Platform-owned tables (no `tenant_id`, no RLS): `tenant`, `user`, `plan`,
-`prompt_template`, `prompt_version`, `model_policy`, `provider_capability_snapshot`.
+`prompt_template`, `prompt_version`, `model_policy`, `provider_capability_snapshot`,
+`provider_operational_snapshot` (ADR-0036, P15.18 — platform integration
+health/balance, one row per provider, never tenant-owned).
 
 Tables with a **nullable** `tenant_id` are the sanctioned exception enumerated in
 §2.1: `audit_record`, `provider_cost_entry` and `session`. They are neither

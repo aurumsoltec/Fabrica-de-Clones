@@ -37,6 +37,11 @@ export {
 } from './provider-cost';
 
 export {
+  providerOperationalSnapshot,
+  type ProviderOperationalSnapshot,
+} from './provider-health';
+
+export {
   billingCycle, billingCycleStatus, entitlement, paymentStatus, plan,
   subscription, subscriptionStatus,
   type BillingCycle, type BillingCycleStatus, type Entitlement, type Plan,

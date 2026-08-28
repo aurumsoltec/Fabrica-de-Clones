@@ -509,6 +509,12 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/control/provider-costs':
       return request(t.server).get('/api/v1/control/provider-costs').set(cookie);
 
+    case 'GET /api/v1/control/provider-health':
+      return request(t.server).get('/api/v1/control/provider-health').set(cookie);
+
+    case 'GET /api/v1/control/provider-balance':
+      return request(t.server).get('/api/v1/control/provider-balance').set(cookie);
+
     // ── P15 gap closure — knowledge (api-contracts.md §3.6, §4) ─────────────
     case 'POST /api/v1/knowledge-sources/upload-url':
       return request(t.server)
@@ -680,6 +686,8 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/control/usage/adjustments': onlyFor(['ADMIN']),
   'PATCH /api/v1/control/billing-cycles/:id/revenue': onlyFor(['ADMIN']),
   'GET /api/v1/control/provider-costs': onlyFor(['ADMIN']),
+  'GET /api/v1/control/provider-health': onlyFor(['ADMIN']),
+  'GET /api/v1/control/provider-balance': onlyFor(['ADMIN']),
 
   // ── P15 gap closure — knowledge (api-contracts.md §3.6, §4) ─────────────
   'POST /api/v1/knowledge-sources/upload-url': onlyFor(['portal_user']),
