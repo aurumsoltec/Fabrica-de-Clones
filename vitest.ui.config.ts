@@ -18,9 +18,24 @@ export default defineConfig({
       { find: '@vyra/ui', replacement: join(ROOT, 'packages/ui/src/index.ts') },
     ],
   },
+  // apps/web's own tsconfig sets "jsx": "preserve" (Next.js's own compiler
+  // handles it downstream); esbuild has no "preserve" mode and silently
+  // falls back to the classic transform for files under apps/web, which
+  // then needs `React` in scope even though these files were written for
+  // Next's automatic runtime. Forcing 'automatic' here matches what
+  // packages/ui's tsconfig already declares directly, for every file this
+  // config touches.
+  esbuild: { jsx: 'automatic' },
   test: {
     passWithNoTests: true,
-    include: ['packages/ui/test/**/*.dom.test.tsx', 'packages/ui/test/**/*.dom.test.ts'],
+    include: [
+      'packages/ui/test/**/*.dom.test.tsx',
+      'packages/ui/test/**/*.dom.test.ts',
+      // P15.21 — apps/web's own composed-screen accessibility suite, reusing
+      // this same harness (support/axe.ts) rather than building a second one.
+      'apps/web/test/**/*.dom.test.tsx',
+      'apps/web/test/**/*.dom.test.ts',
+    ],
     exclude: ['**/node_modules/**', '**/dist/**'],
     environment: 'jsdom',
     setupFiles: [join(ROOT, 'packages/ui/test/support/setup.ts')],
