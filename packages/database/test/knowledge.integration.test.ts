@@ -101,7 +101,7 @@ beforeAll(async () => {
     [TENANT_A, TENANT_B],
   );
   await admin.query(
-    `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'owner'), ($4,$5,$6,'owner')`,
+    `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user'), ($4,$5,$6,'portal_user')`,
     [randomUUID(), TENANT_A, USER_A, randomUUID(), TENANT_B, USER_B],
   );
 }, 180_000);
@@ -383,7 +383,7 @@ describe('P9.09 — lifecycle: deletion, limits', () => {
     ]);
     const userId = randomUUID();
     await admin.query(
-      `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'owner')`,
+      `INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user')`,
       [randomUUID(), tenantId, userId],
     );
 

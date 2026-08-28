@@ -67,7 +67,7 @@ beforeAll(async () => {
   await admin.connect();
   await runMigrations(admin as never, MIGRATIONS_DIR);
   await admin.query(`INSERT INTO tenant (id, name, slug) VALUES ($1,'Queue Tenant','queue-t')`, [TENANT]);
-  await admin.query(`INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'owner')`, [
+  await admin.query(`INSERT INTO membership (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'portal_user')`, [
     randomUUID(), TENANT, USER,
   ]);
 
