@@ -1,0 +1,107 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+/**
+ * Cross-process coordination for a docker container shared by more than one
+ * vitest worker process within a single `pnpm test:integration` run.
+ *
+ * Each `ephemeral-*.ts` harness already isolates its container name/port per
+ * fast-track lane (`vyra-test-pg`, `vyra-test-pg-p9`, ... `vyra-test-pg-p13`,
+ * `vyra-test-localstack-p7`), so two *lanes* — two worktrees, two concurrent
+ * `pnpm test:integration` runs — never collide. What that isolation does not
+ * cover is two *test files inside the same lane* that both resolve to the
+ * same container name (e.g. two P13 suites both starting `vyra-test-pg-p13`):
+ * vitest runs them in separate worker processes, each with its own module
+ * state, so the create-or-attach decision and the generated password race
+ * across processes without a cross-process mutex.
+ *
+ * `mkdir` on a POSIX filesystem is atomic, so it doubles as that mutex; a
+ * small state directory alongside it lets a process that finds the container
+ * already running read back the state (e.g. the real password) instead of
+ * guessing one of its own.
+ */
+
+const LOCK_ROOT = join(tmpdir(), 'vyra-test-harness');
+
+function lockDir(name: string): string {
+  return join(LOCK_ROOT, `${name}.lock`);
+}
+
+function stateDir(name: string): string {
+  return join(LOCK_ROOT, `${name}.state`);
+}
+
+function acquireLock(name: string, timeoutMs = 60_000): void {
+  mkdirSync(LOCK_ROOT, { recursive: true });
+  const dir = lockDir(name);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      mkdirSync(dir);
+      return;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      if (Date.now() > deadline) {
+        throw new Error(`vyra test harness lock for "${name}" timed out after ${timeoutMs}ms`);
+      }
+      spawnSync('sleep', ['0.1']);
+    }
+  }
+}
+
+function releaseLock(name: string): void {
+  rmSync(lockDir(name), { recursive: true, force: true });
+}
+
+/** Run `fn` while holding the cross-process mutex for container `name`. */
+export function withHarnessLock<T>(name: string, fn: () => T): T {
+  acquireLock(name);
+  try {
+    return fn();
+  } finally {
+    releaseLock(name);
+  }
+}
+
+function stateFile(name: string, key: string): string {
+  return join(stateDir(name), key);
+}
+
+export function readHarnessState(name: string, key: string): string | undefined {
+  const file = stateFile(name, key);
+  return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+}
+
+export function writeHarnessState(name: string, key: string, value: string): void {
+  mkdirSync(stateDir(name), { recursive: true });
+  writeFileSync(stateFile(name, key), value, 'utf8');
+}
+
+export function clearHarnessState(name: string): void {
+  rmSync(stateDir(name), { recursive: true, force: true });
+}
+
+/**
+ * Increment the attached-process count for container `name` and return the
+ * new count. Call only while holding `withHarnessLock`.
+ */
+export function attachHarness(name: string): number {
+  const next = Number(readHarnessState(name, 'refcount') ?? '0') + 1;
+  writeHarnessState(name, 'refcount', String(next));
+  return next;
+}
+
+/**
+ * Decrement the attached-process count for container `name` and return the
+ * new count (0 means the caller was the last attached process and is
+ * responsible for tearing the container down). Call only while holding
+ * `withHarnessLock`.
+ */
+export function detachHarness(name: string): number {
+  const next = Math.max(0, Number(readHarnessState(name, 'refcount') ?? '0') - 1);
+  if (next === 0) writeHarnessState(name, 'refcount', '0');
+  else writeHarnessState(name, 'refcount', String(next));
+  return next;
+}

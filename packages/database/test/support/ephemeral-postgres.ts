@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { attachHarness, detachHarness, readHarnessState, withHarnessLock, writeHarnessState } from '../../../../test/support/harness-lock';
 
 /**
  * Class 2 integration harness — ephemeral PostgreSQL (`testing-strategy.md` §1).
@@ -17,19 +18,16 @@ import { randomUUID } from 'node:crypto';
  * If neither is available the suite **skips rather than passes**: a tenancy
  * isolation test that silently no-ops is worse than one that is absent, because
  * it reports green for a property it never checked.
+ *
+ * Container creation, password discovery and teardown are all serialized
+ * through `harness-lock.ts` and refcounted: within one fast-track lane,
+ * vitest runs test files that share this container name in separate worker
+ * processes, and each has its own module-scope state, so this can't rely on
+ * an in-process singleton the way a single-process test runner could.
  */
 
 const IMAGE = 'pgvector/pgvector:pg16';
 
-/**
- * The generated container password for this process.
- *
- * Held in module scope rather than round-tripped through `process.env`: it is
- * credential-shaped, and FF-14 (P4.11) rightly bans credential-shaped
- * environment reads outside the SecretResolver. Keeping it here also stops it
- * leaking into any child process's environment.
- */
-let containerPassword: string | undefined;
 const CONTAINER = 'vyra-test-pg';
 const HOST_PORT = 55432;
 
@@ -101,48 +99,59 @@ export function startEphemeralPostgres(): EphemeralPostgres {
 
   const user = 'vyra_test';
   const database = 'vyra_test';
-  // Local-only, ephemeral, never a real credential (FF-19 allows no literal
-  // that looks like one; this one is generated per run anyway).
-  const password = `t${randomUUID().replace(/-/g, '')}`;
 
-  // Recreate whenever this process does not know the running container's
-  // password. A container left over from an earlier run was created with a
-  // different generated password, so reusing it would fail authentication.
-  if (!containerRunning() || containerPassword === undefined) {
-    spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
-    const run = spawnSync(
-      'docker',
-      [
-        'run', '-d', '--name', CONTAINER,
-        '-e', `POSTGRES_USER=${user}`,
-        '-e', `POSTGRES_PASSWORD=${password}`,
-        '-e', `POSTGRES_DB=${database}`,
-        '-p', `${HOST_PORT}:5432`,
-        IMAGE,
-      ],
-      { encoding: 'utf8' },
-    );
-    if (run.status !== 0) {
-      return { adminUrl: '', available: false, reason: `docker run failed: ${run.stderr}` };
+  return withHarnessLock(CONTAINER, () => {
+    // Recreate whenever no other process is attached and holding it ready.
+    // A container left over from a crashed process (refcount stuck above 0
+    // with nothing actually attached) is indistinguishable from one that is
+    // genuinely in use here, so a stale password state file is the signal —
+    // its absence means no live process created this container's current
+    // instance, so its password is unknowable and it must be recreated.
+    const knownPassword = readHarnessState(CONTAINER, 'password');
+    if (!containerRunning() || knownPassword === undefined) {
+      spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+      // Local-only, ephemeral, never a real credential (FF-19 allows no
+      // literal that looks like one; this one is generated per run anyway).
+      const password = `t${randomUUID().replace(/-/g, '')}`;
+      const run = spawnSync(
+        'docker',
+        [
+          'run', '-d', '--name', CONTAINER,
+          '-e', `POSTGRES_USER=${user}`,
+          '-e', `POSTGRES_PASSWORD=${password}`,
+          '-e', `POSTGRES_DB=${database}`,
+          '-p', `${HOST_PORT}:5432`,
+          IMAGE,
+        ],
+        { encoding: 'utf8' },
+      );
+      if (run.status !== 0) {
+        return { adminUrl: '', available: false, reason: `docker run failed: ${run.stderr}` };
+      }
+      if (!waitReady(user, database)) {
+        return { adminUrl: '', available: false, reason: 'PostgreSQL did not become ready in time' };
+      }
+      writeHarnessState(CONTAINER, 'password', password);
+      writeHarnessState(CONTAINER, 'refcount', '0');
     }
-    if (!waitReady(user, database)) {
-      return { adminUrl: '', available: false, reason: 'PostgreSQL did not become ready in time' };
-    }
-    containerPassword = password;
-  }
-
-  const effectivePassword = containerPassword ?? password;
-  return {
-    adminUrl: `postgres://${user}:${effectivePassword}@127.0.0.1:${HOST_PORT}/${database}`,
-    available: true,
-  };
+    attachHarness(CONTAINER);
+    const effectivePassword = readHarnessState(CONTAINER, 'password')!;
+    return {
+      adminUrl: `postgres://${user}:${effectivePassword}@127.0.0.1:${HOST_PORT}/${database}`,
+      available: true,
+    };
+  });
 }
 
-/** Tear the container down. No-op when an external URL was supplied. */
+/** Detach from the container; tear it down once the last process has. */
 export function stopEphemeralPostgres(): void {
   if (process.env.VYRA_TEST_DATABASE_URL) return;
   if (process.env.VYRA_TEST_PG_KEEP === '1') return;
-  spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+  withHarnessLock(CONTAINER, () => {
+    if (detachHarness(CONTAINER) === 0) {
+      spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+    }
+  });
 }
 
 /** A unique database name so parallel suites never share state. */

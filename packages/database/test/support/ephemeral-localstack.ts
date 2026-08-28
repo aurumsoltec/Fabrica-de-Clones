@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { attachHarness, detachHarness, withHarnessLock } from '../../../../test/support/harness-lock';
 
 /**
  * Class 9 integration harness — ephemeral LocalStack SQS (`testing-strategy.md`
@@ -10,6 +11,11 @@ import { spawnSync } from 'node:child_process';
  * host port from the P2 Postgres harness (`vyra-test-pg:55432`) — required by
  * the fast-track lane isolation rule, so this container never collides with a
  * concurrent worktree's own LocalStack.
+ *
+ * Creation and teardown are serialized through `harness-lock.ts` and
+ * refcounted: within one lane, more than one integration suite (P7's own
+ * plus P9's ingestion-queue suite) attaches to this same container from
+ * separate vitest worker processes in one `pnpm test:integration` run.
  */
 
 const IMAGE = 'localstack/localstack:3';
@@ -64,36 +70,43 @@ export function startEphemeralLocalstack(): EphemeralLocalstack {
 
   const endpoint = `http://127.0.0.1:${HOST_PORT}`;
 
-  if (!containerRunning()) {
-    spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
-    const run = spawnSync(
-      'docker',
-      [
-        'run', '-d', '--name', CONTAINER,
-        '-e', 'SERVICES=sqs',
-        '-e', 'EAGER_SERVICE_LOADING=1',
-        '-p', `${HOST_PORT}:4566`,
-        IMAGE,
-      ],
-      { encoding: 'utf8' },
-    );
-    if (run.status !== 0) {
-      return { endpoint: '', available: false, reason: `docker run failed: ${run.stderr}` };
+  return withHarnessLock(CONTAINER, () => {
+    if (!containerRunning()) {
+      spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+      const run = spawnSync(
+        'docker',
+        [
+          'run', '-d', '--name', CONTAINER,
+          '-e', 'SERVICES=sqs',
+          '-e', 'EAGER_SERVICE_LOADING=1',
+          '-p', `${HOST_PORT}:4566`,
+          IMAGE,
+        ],
+        { encoding: 'utf8' },
+      );
+      if (run.status !== 0) {
+        return { endpoint: '', available: false, reason: `docker run failed: ${run.stderr}` };
+      }
     }
-  }
 
-  if (!waitReady()) {
-    return { endpoint: '', available: false, reason: 'LocalStack SQS did not become ready in time' };
-  }
+    if (!waitReady()) {
+      return { endpoint: '', available: false, reason: 'LocalStack SQS did not become ready in time' };
+    }
 
-  return { endpoint, available: true };
+    attachHarness(CONTAINER);
+    return { endpoint, available: true };
+  });
 }
 
-/** Tear the container down. No-op when an external endpoint was supplied. */
+/** Detach from the container; tear it down once the last process has. */
 export function stopEphemeralLocalstack(): void {
   if (process.env.VYRA_TEST_SQS_ENDPOINT) return;
   if (process.env.VYRA_TEST_LOCALSTACK_KEEP === '1') return;
-  spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+  withHarnessLock(CONTAINER, () => {
+    if (detachHarness(CONTAINER) === 0) {
+      spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+    }
+  });
 }
 
 /** A unique queue name so parallel suites never share state. */

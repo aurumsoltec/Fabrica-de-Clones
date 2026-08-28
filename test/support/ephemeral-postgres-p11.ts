@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { attachHarness, detachHarness, readHarnessState, withHarnessLock, writeHarnessState } from './harness-lock';
 
 /**
  * Class 2 integration harness for the P11 fast-track lane — mirrors
@@ -10,11 +11,13 @@ import { randomUUID } from 'node:crypto';
  * `vyra-test-pg` (55432), `vyra-test-pg-p9` (55433) and `vyra-test-pg-p10`
  * (55434) are other lanes' own containers; this file exists so P11's suites
  * never touch any of them.
+ *
+ * Container creation, password discovery and teardown are serialized through
+ * `harness-lock.ts` and refcounted — see `ephemeral-postgres-p9.ts`.
  */
 
 const IMAGE = 'pgvector/pgvector:pg16';
 
-let containerPassword: string | undefined;
 const CONTAINER = 'vyra-test-pg-p11';
 const HOST_PORT = 55_435;
 
@@ -62,42 +65,50 @@ export function startEphemeralPostgres(): EphemeralPostgres {
 
   const user = 'vyra_test';
   const database = 'vyra_test';
-  const password = `t${randomUUID().replace(/-/g, '')}`;
 
-  if (!containerRunning() || containerPassword === undefined) {
-    spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
-    const run = spawnSync(
-      'docker',
-      [
-        'run', '-d', '--name', CONTAINER,
-        '-e', `POSTGRES_USER=${user}`,
-        '-e', `POSTGRES_PASSWORD=${password}`,
-        '-e', `POSTGRES_DB=${database}`,
-        '-p', `${HOST_PORT}:5432`,
-        IMAGE,
-      ],
-      { encoding: 'utf8' },
-    );
-    if (run.status !== 0) {
-      return { adminUrl: '', available: false, reason: `docker run failed: ${run.stderr}` };
+  return withHarnessLock(CONTAINER, () => {
+    const knownPassword = readHarnessState(CONTAINER, 'password');
+    if (!containerRunning() || knownPassword === undefined) {
+      spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+      const password = `t${randomUUID().replace(/-/g, '')}`;
+      const run = spawnSync(
+        'docker',
+        [
+          'run', '-d', '--name', CONTAINER,
+          '-e', `POSTGRES_USER=${user}`,
+          '-e', `POSTGRES_PASSWORD=${password}`,
+          '-e', `POSTGRES_DB=${database}`,
+          '-p', `${HOST_PORT}:5432`,
+          IMAGE,
+        ],
+        { encoding: 'utf8' },
+      );
+      if (run.status !== 0) {
+        return { adminUrl: '', available: false, reason: `docker run failed: ${run.stderr}` };
+      }
+      if (!waitReady(user, database)) {
+        return { adminUrl: '', available: false, reason: 'PostgreSQL did not become ready in time' };
+      }
+      writeHarnessState(CONTAINER, 'password', password);
+      writeHarnessState(CONTAINER, 'refcount', '0');
     }
-    if (!waitReady(user, database)) {
-      return { adminUrl: '', available: false, reason: 'PostgreSQL did not become ready in time' };
-    }
-    containerPassword = password;
-  }
-
-  const effectivePassword = containerPassword ?? password;
-  return {
-    adminUrl: `postgres://${user}:${effectivePassword}@127.0.0.1:${HOST_PORT}/${database}`,
-    available: true,
-  };
+    attachHarness(CONTAINER);
+    const effectivePassword = readHarnessState(CONTAINER, 'password')!;
+    return {
+      adminUrl: `postgres://${user}:${effectivePassword}@127.0.0.1:${HOST_PORT}/${database}`,
+      available: true,
+    };
+  });
 }
 
 export function stopEphemeralPostgres(): void {
   if (process.env.VYRA_TEST_DATABASE_URL_P11 || process.env.VYRA_TEST_DATABASE_URL) return;
   if (process.env.VYRA_TEST_PG_KEEP === '1') return;
-  spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+  withHarnessLock(CONTAINER, () => {
+    if (detachHarness(CONTAINER) === 0) {
+      spawnSync('docker', ['rm', '-f', CONTAINER], { stdio: 'ignore' });
+    }
+  });
 }
 
 export const uniqueDatabaseName = () => `vyra_t11_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
