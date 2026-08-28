@@ -247,7 +247,21 @@ const workerConfigSchema = (environment: AppEnvironment) =>
     ...workerShape,
     DATABASE_URL: environmentScopedResource(environment, 'DATABASE_URL').optional(),
   });
-const webConfigSchema = z.object({ ...baseShape, ...servedShape });
+/**
+ * `apps/web` (P15 onward) is a pure HTTP client of `apps/api` — it holds no
+ * database connection and imports neither `@vyra/contracts` nor
+ * `@vyra/security` (the `allowedDependencies` fitness function enforces
+ * this). Every session/RBAC decision it renders is re-fetched from the real
+ * `apps/api` on the request path (security-architecture.md: "the web tier
+ * never trusts client routing"), so it needs the API's base URL to reach it
+ * server-to-server. Not environment-scoped like `DATABASE_URL`: this is a
+ * same-VPC service URL, not a credential-bearing resource identifier.
+ */
+const webShape = {
+  API_INTERNAL_URL: z.string().url().default('http://localhost:3000'),
+} as const;
+
+const webConfigSchema = z.object({ ...baseShape, ...servedShape, ...webShape });
 
 export type ApiConfig = z.infer<ReturnType<typeof apiConfigSchema>>;
 export type WorkerConfig = z.infer<ReturnType<typeof workerConfigSchema>>;
