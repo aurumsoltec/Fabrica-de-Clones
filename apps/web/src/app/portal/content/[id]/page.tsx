@@ -1,10 +1,11 @@
 import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
-import { Card, StatusChip, translate, CONTENT_ITEM_STATES } from '@vyra/ui';
+import { Card, StatusChip, translate, CONTENT_ITEM_STATES, BLOCKED_REASON_TABLE, type BlockedReason } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { ScriptApprovalSection } from './script-approval';
 import { VideoApprovalSection } from './video-approval';
 import { CancelButton } from './cancel-button';
+import { BlockedReasonBanner } from './blocked-reason-banner';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
@@ -45,7 +46,12 @@ const ARCHIVED = CONTENT_ITEM_STATES[15];
 const REJECTED = CONTENT_ITEM_STATES[17];
 const FAILED = CONTENT_ITEM_STATES[18];
 const CANCELLED = CONTENT_ITEM_STATES[19];
+const BLOCKED = CONTENT_ITEM_STATES[20];
 const TERMINAL_STATES = new Set<string>([PUBLISHED, ARCHIVED, REJECTED, FAILED, CANCELLED]);
+
+function isKnownBlockedReason(code: string | null): code is BlockedReason {
+  return code !== null && code in BLOCKED_REASON_TABLE;
+}
 
 /**
  * P15.06/P15.07 — the approval screens live at the item's own detail route:
@@ -88,7 +94,9 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
     <div>
       <Card variant="panel" title={translate('contentDetail.summaryTitle')}>
         <StatusChip vocabulary="contentItem" state={item.state} />
-        {item.blockedReasonCode && <p className="vyra-type-body-sm">{item.blockedReasonCode}</p>}
+        {item.state === BLOCKED && isKnownBlockedReason(item.blockedReasonCode) && (
+          <BlockedReasonBanner reason={item.blockedReasonCode} />
+        )}
         <p className="vyra-type-body-sm">
           {translate('contentDetail.updatedAt')}: {new Date(item.updatedAt).toLocaleString('pt-BR')}
         </p>
