@@ -18,6 +18,7 @@ import {
   DragIntentProvider, Draggable, DropTarget,
   MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
   AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
+  CommandPalette,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -191,6 +192,11 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['Breadcrumbs', <Breadcrumbs key="52" collectionRoot={{ label: 'Conteúdo', href: '/content' }} objectLabel="Item 1" />],
   ['RailCollapseToggle', <RailCollapseToggle key="53" collapsed={false} onToggle={() => {}} />],
   ['ShellDataRegion', <ShellDataRegion key="54" loading={false}><p>Dado</p></ShellDataRegion>],
+  ['CommandPalette', (
+    <CommandPalette key="55" open surface="studio" onClose={() => {}}
+      manifest={[{ id: 'studio-overview', path: '/overview', surface: 'studio', label: 'Operações', l1: 'Operations' }]}
+      onNavigate={() => {}} query="" onQueryChange={() => {}} />
+  )],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {
