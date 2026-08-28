@@ -50,3 +50,4 @@ export * from './shell/command-palette';
 export * from './shell/notification-centre';
 export * from './shell/account-session';
 export * from './shell/responsive-shell';
+export * from './shell/global-banners';

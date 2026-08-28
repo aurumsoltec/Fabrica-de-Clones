@@ -21,6 +21,7 @@ import {
   CommandPalette, NotificationBell, NotificationPanel,
   AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
   AdaptiveRail, OffCanvasRail, BottomTabBar, DesignedRefusal, ResponsiveShellGate,
+  GlobalBannerRegion,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -229,6 +230,9 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['DesignedRefusal', <DesignedRefusal key="64" portalHref="/portal" />],
   ['ResponsiveShellGate', (
     <ResponsiveShellGate key="65" surface="portal" breakpoint="xs" portalHref="/portal"><p>Conteúdo</p></ResponsiveShellGate>
+  )],
+  ['GlobalBannerRegion', (
+    <GlobalBannerRegion key="66" surface="portal" conditions={[{ type: 'entitlement_exhausted', onAction: () => {} }]} />
   )],
 ];
 
