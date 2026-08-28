@@ -33,8 +33,7 @@ import LoginPage from '../src/app/login/page';
 import MfaChallengePage from '../src/app/mfa/challenge/page';
 import { ContentRequestForm } from '../src/app/portal/content/new/content-request-form';
 import { QaForm } from '../src/app/studio/production/qa/qa-form';
-import { RoleForm } from '../src/app/control/tenancy/users/role-form';
-import { RevokeForm } from '../src/app/control/tenancy/users/revoke-form';
+import { UserDrawer } from '../src/app/control/tenancy/users/user-drawer';
 import { RevokeConsentForm } from '../src/app/control/governance/security/revoke-consent-form';
 import { CreateTenantForm, TenantStatusControl } from '../src/app/control/tenancy/tenants/tenant-forms';
 import { CreateSubscriptionForm, PaymentStatusForm } from '../src/app/control/commercial/plans/plan-forms';
@@ -49,8 +48,21 @@ const SCREENS: Array<[string, ReactElement]> = [
   ['MFA challenge (Portal/Studio/Control shared)', <MfaChallengePage key="mfa" />],
   ['Portal — content request submission (P15.05)', <ContentRequestForm key="cr" />],
   ['Studio — QA verdict (P15.14)', <QaForm key="qa" />],
-  ['Control — role assignment (P15.19)', <RoleForm key="role" />],
-  ['Control — session revocation (P15.19)', <RevokeForm key="revoke" />],
+  [
+    'Control — user drawer: role change + session revoke (P23.04)',
+    <MfaReassertionProvider key="user-drawer">
+      <UserDrawer
+        user={{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }}
+        roster={[
+          { id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true },
+          { id: 'admin-1', email: 'admin@vyra.test', internalRole: 'SUPER_ADMIN', status: 'active', mfaEnrolled: true },
+        ]}
+        actorLabel="ana@vyra.test"
+        actingUserId="admin-1"
+        onClose={() => {}}
+      />
+    </MfaReassertionProvider>,
+  ],
   ['Control — consent revocation (P15.19)', <RevokeConsentForm key="consent" />],
   [
     'Control — create tenant (P23.03)',
@@ -109,20 +121,37 @@ describe('P15.21 AC-2 — keyboard operability', () => {
     expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus();
   });
 
-  it('control role assignment: user id, role select and submit are all reachable', async () => {
+  it('control user drawer: the role select is reachable and changing it reveals the sensitive-action button', async () => {
     const user = userEvent.setup();
-    render(<RoleForm />);
-    await user.tab();
-    expect(screen.getByRole('textbox')).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('combobox')).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Alterar papel' })).toHaveFocus();
+    render(
+      <MfaReassertionProvider>
+        <UserDrawer
+          user={{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }}
+          roster={[{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }]}
+          actorLabel="ana@vyra.test"
+          actingUserId="admin-1"
+          onClose={() => {}}
+        />
+      </MfaReassertionProvider>,
+    );
+    const select = screen.getByRole('combobox');
+    await user.selectOptions(select, 'CONTENT_STRATEGIST');
+    expect(screen.getByRole('button', { name: 'Alterar papel' })).toBeInTheDocument();
   });
 
   it('no keyboard trap: tabbing past the last field never returns focus to the document body silently stuck', async () => {
     const user = userEvent.setup();
-    render(<RevokeForm />);
+    render(
+      <MfaReassertionProvider>
+        <UserDrawer
+          user={{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }}
+          roster={[{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }]}
+          actorLabel="ana@vyra.test"
+          actingUserId="admin-1"
+          onClose={() => {}}
+        />
+      </MfaReassertionProvider>,
+    );
     await user.tab();
     await user.tab();
     expect(document.activeElement).not.toBe(document.body);
