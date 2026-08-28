@@ -23,6 +23,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { seriousAxeViolations } from '../../../packages/ui/test/support/axe';
+import { MfaReassertionProvider } from '@vyra/ui';
 
 // See apps/web/test/middleware-authorization-matrix.test.ts's comment:
 // 'server-only' always throws outside Next's own bundler resolution.
@@ -35,7 +36,7 @@ import { QaForm } from '../src/app/studio/production/qa/qa-form';
 import { RoleForm } from '../src/app/control/tenancy/users/role-form';
 import { RevokeForm } from '../src/app/control/tenancy/users/revoke-form';
 import { RevokeConsentForm } from '../src/app/control/governance/security/revoke-consent-form';
-import { CreateTenantForm, TenantStatusForm } from '../src/app/control/tenancy/tenants/tenant-forms';
+import { CreateTenantForm, TenantStatusControl } from '../src/app/control/tenancy/tenants/tenant-forms';
 import { CreateSubscriptionForm, PaymentStatusForm } from '../src/app/control/commercial/plans/plan-forms';
 import { UsageAdjustmentForm } from '../src/app/control/commercial/usage/adjustment-form';
 import { RetryIngestionForm } from '../src/app/studio/production/requests/retry-ingestion-form';
@@ -51,8 +52,21 @@ const SCREENS: Array<[string, ReactElement]> = [
   ['Control — role assignment (P15.19)', <RoleForm key="role" />],
   ['Control — session revocation (P15.19)', <RevokeForm key="revoke" />],
   ['Control — consent revocation (P15.19)', <RevokeConsentForm key="consent" />],
-  ['Control — create tenant (P15.19)', <CreateTenantForm key="create-tenant" />],
-  ['Control — tenant status (P15.19)', <TenantStatusForm key="tenant-status" />],
+  [
+    'Control — create tenant (P23.03)',
+    <MfaReassertionProvider key="create-tenant"><CreateTenantForm actorLabel="ana@vyra.test" /></MfaReassertionProvider>,
+  ],
+  [
+    'Control — tenant status (P23.03)',
+    <MfaReassertionProvider key="tenant-status">
+      <TenantStatusControl
+        tenantId="00000000-0000-0000-0000-000000000000"
+        currentStatus="active"
+        affectedInFlightNote="unavailable"
+        onDone={() => {}}
+      />
+    </MfaReassertionProvider>,
+  ],
   ['Control — create subscription (P15.17)', <CreateSubscriptionForm key="create-sub" />],
   ['Control — payment status (P15.17)', <PaymentStatusForm key="payment-status" />],
   ['Control — usage adjustment (P15.17)', <UsageAdjustmentForm key="usage-adj" />],
