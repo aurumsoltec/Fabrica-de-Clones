@@ -46,7 +46,7 @@ export class ContentService {
 
   async listItems(
     tenantId: string,
-    params: { cursor: string | null; limit: number; state?: string; campaignId?: string },
+    params: { cursor: string | null; limit: number; state?: string; campaignId?: string; channel?: string },
   ): Promise<Page<ContentItemRecord>> {
     return this.uow.run(tenantId, (repos) =>
       repos.items.list(tenantId, params as Parameters<typeof repos.items.list>[1]),

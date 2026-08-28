@@ -54,7 +54,7 @@ export class ContentController {
     }
   }
 
-  /** P15.08 AC-1 — `state`/`campaignId` filters (`listContentItemsQuerySchema`'s comment explains why not `channel`). */
+  /** P15.08 AC-1 — the three allowlisted filters: `state`, `campaignId`, `channel` (`content_request.channel`, FR-CR03). */
   @Get('content-items')
   @Guard(authenticatedRoute(['portal_user']))
   async listItems(
@@ -64,6 +64,7 @@ export class ContentController {
       limit: number;
       state?: string;
       campaignId?: string;
+      channel?: string;
     },
   ) {
     const page = await this.content.listItems(actor.tenantId!, {
@@ -71,6 +72,7 @@ export class ContentController {
       limit: query.limit,
       state: query.state,
       campaignId: query.campaignId,
+      channel: query.channel,
     });
     return {
       data: page.items.map((i) => contentItemSchema.parse(toItemView(i))),

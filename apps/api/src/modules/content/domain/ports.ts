@@ -102,7 +102,7 @@ export interface ContentItemReadRepository {
   findById(tenantId: string, id: string): Promise<ContentItemRecord | null>;
   list(
     tenantId: string,
-    params: { cursor: string | null; limit: number; state?: ContentItemState; campaignId?: string },
+    params: { cursor: string | null; limit: number; state?: ContentItemState; campaignId?: string; channel?: string },
   ): Promise<Page<ContentItemRecord>>;
   listScriptVersions(tenantId: string, contentItemId: string): Promise<ScriptSummary[]>;
   listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]>;

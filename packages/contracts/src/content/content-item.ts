@@ -80,5 +80,7 @@ export const listContentItemsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   state: contentItemStateSchema.optional(),
   campaignId: z.string().uuid().optional(),
+  /** `content_request.channel` (FR-CR03) — api-contracts.md §3.2's third allowlisted filter. */
+  channel: z.string().min(1).optional(),
 });
 export type ListContentItemsQuery = z.infer<typeof listContentItemsQuerySchema>;

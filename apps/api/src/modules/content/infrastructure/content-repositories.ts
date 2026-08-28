@@ -138,28 +138,37 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
 
   async list(
     tenantId: string,
-    params: { cursor: string | null; limit: number; state?: ContentItemState; campaignId?: string },
+    params: { cursor: string | null; limit: number; state?: ContentItemState; campaignId?: string; channel?: string },
   ): Promise<Page<ContentItemRecord>> {
-    const conditions = ['tenant_id = $1'];
+    const conditions = ['ci.tenant_id = $1'];
     const values: unknown[] = [tenantId];
     if (params.state) {
       values.push(params.state);
-      conditions.push(`state = $${values.length}`);
+      conditions.push(`ci.state = $${values.length}`);
     }
     if (params.campaignId) {
       values.push(params.campaignId);
-      conditions.push(`campaign_id = $${values.length}`);
+      conditions.push(`ci.campaign_id = $${values.length}`);
+    }
+    if (params.channel) {
+      values.push(params.channel);
+      conditions.push(`cr.channel = $${values.length}`);
     }
     if (params.cursor) {
       const { createdAt, id } = decodeCursor(params.cursor);
       values.push(createdAt, id);
-      conditions.push(`(created_at, id) < ($${values.length - 1}, $${values.length})`);
+      conditions.push(`(ci.created_at, ci.id) < ($${values.length - 1}, $${values.length})`);
     }
     values.push(params.limit + 1);
 
+    // `channel` lives on `content_request` (FR-CR03), not `content_item` — the
+    // join is present only when the filter is used, since every other
+    // caller (no channel filter) has no need to touch content_request at all.
     const result = await this.client.query<ItemRow>(
-      `SELECT * FROM content_item WHERE ${conditions.join(' AND ')}
-       ORDER BY created_at DESC, id DESC LIMIT $${values.length}`,
+      `SELECT ci.* FROM content_item ci
+       ${params.channel ? 'JOIN content_request cr ON cr.tenant_id = ci.tenant_id AND cr.id = ci.request_id' : ''}
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY ci.created_at DESC, ci.id DESC LIMIT $${values.length}`,
       values,
     );
     const rows = result.rows.slice(0, params.limit).map(toItemRecord);
