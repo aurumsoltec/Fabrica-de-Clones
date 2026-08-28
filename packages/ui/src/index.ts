@@ -47,3 +47,4 @@ export * from './shell/route-manifest';
 export * from './shell/app-shell';
 export * from './shell/nav-rail';
 export * from './shell/command-palette';
+export * from './shell/notification-centre';

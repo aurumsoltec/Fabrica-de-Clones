@@ -18,7 +18,7 @@ import {
   DragIntentProvider, Draggable, DropTarget,
   MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
   AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
-  CommandPalette,
+  CommandPalette, NotificationBell, NotificationPanel,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -196,6 +196,12 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
     <CommandPalette key="55" open surface="studio" onClose={() => {}}
       manifest={[{ id: 'studio-overview', path: '/overview', surface: 'studio', label: 'Operações', l1: 'Operations' }]}
       onNavigate={() => {}} query="" onQueryChange={() => {}} />
+  )],
+  ['NotificationBell', <NotificationBell key="56" unreadCount={3} onOpen={() => {}} />],
+  ['NotificationPanel', (
+    <NotificationPanel key="57" open onClose={() => {}}
+      items={[{ id: 'n1', type: 'approval', message: 'Aprovação pendente', createdAt: '2026-02-10T10:00:00.000Z', read: false, objectHref: '/x' }]}
+      onMarkRead={() => {}} onMarkAllRead={() => {}} onOpenItem={() => {}} />
   )],
 ];
 
