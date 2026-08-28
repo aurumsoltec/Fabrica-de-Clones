@@ -38,6 +38,7 @@ import { RevokeConsentForm } from '../src/app/control/governance/security/revoke
 import { CreateTenantForm, TenantStatusControl } from '../src/app/control/tenancy/tenants/tenant-forms';
 import { CreateSubscriptionForm, PaymentStatusForm } from '../src/app/control/commercial/plans/plan-forms';
 import { AdjustmentDialog } from '@vyra/ui';
+import { CostGrid } from '../src/app/control/commercial/costs/cost-grid';
 import { RetryIngestionForm } from '../src/app/studio/production/requests/retry-ingestion-form';
 import { ProvisionTwinForm } from '../src/app/studio/identity/twins/twin-form';
 import { VerifyStartVoiceCloneForm } from '../src/app/studio/identity/voices/voice-form';
@@ -91,6 +92,13 @@ const SCREENS: Array<[string, ReactElement]> = [
     <MfaReassertionProvider key="usage-adj">
       <AdjustmentDialog open actorLabel="ana@vyra.test" verifyCode={async () => true} onSubmit={async () => {}} onClose={() => {}} />
     </MfaReassertionProvider>,
+  ],
+  [
+    'Control — provider cost grid (P23.07)',
+    <CostGrid
+      key="cost-grid"
+      entries={[{ id: 'c-1', tenantId: 't-1', provider: 'heygen', costType: 'video_render', amountMicros: '1000000', currency: 'USD', source: 'provider_api', costUnavailableReason: null, recordedAt: '2026-01-01T00:00:00Z' }]}
+    />,
   ],
   ['Studio — retry ingestion (P15.15)', <RetryIngestionForm key="retry-ingestion" />],
   ['Studio — provision Digital Twin (P15.13)', <ProvisionTwinForm key="twin" />],
