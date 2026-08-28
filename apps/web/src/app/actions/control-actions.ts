@@ -64,3 +64,20 @@ export async function revokeUserSessionsAction(_prev: FormActionState, formData:
   }
   return { error: null };
 }
+
+/** `POST /control/consents/{id}/revoke` — SUPER_ADMIN, audited, ADR-0024: irreversible. */
+export async function revokeConsentAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+  const consentId = String(formData.get('consentId') ?? '');
+  const tenantId = String(formData.get('tenantId') ?? '');
+  const reason = String(formData.get('reason') ?? '');
+  try {
+    await apiCall('POST', `/control/consents/${consentId}/revoke`, {
+      body: { tenantId, reason },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
