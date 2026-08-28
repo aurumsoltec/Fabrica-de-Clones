@@ -16,13 +16,20 @@ const INITIAL_STATE: FormActionState = { error: null };
  * P15.07. AC-1 — playback is a short-TTL signed URL issued after an
  * authorization check (`requestSignedMediaUrl`), never a public object;
  * `MediaPlayer` (P19.05) requests a fresh one itself on expiry, this
- * component never caches the URL beyond the initial fetch. AC-2/AC-4 wired
- * to the real T15/T16 routes. AC-3 is structural: this section only renders
- * from `VIDEO_REVIEW`, which the engine only reaches after a passing QA
- * record (T14 -> T15's precondition) — there is no "no QA record" case this
- * screen could show a control for.
+ * component never caches the URL beyond the initial fetch. AC-2 wired to the
+ * real T15/T16 routes. AC-3 is structural: this section only renders from
+ * `VIDEO_REVIEW`, which the engine only reaches after a passing QA record
+ * (T14 -> T15's precondition) — there is no "no QA record" case this screen
+ * could show a control for. AC-4 (ADR-0036) — `tenantVideoApprovalMode`
+ * comes from `GET /content-items/{id}` (`tenant_approval_policy`, P8.09).
  */
-export function VideoApprovalSection({ itemId }: { itemId: string }) {
+export function VideoApprovalSection({
+  itemId,
+  tenantVideoApprovalMode,
+}: {
+  itemId: string;
+  tenantVideoApprovalMode: 'MANUAL' | 'AUTO';
+}) {
   const [source, setSource] = useState<SignedMediaSource | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [approveKey] = useState(() => crypto.randomUUID());
@@ -53,6 +60,9 @@ export function VideoApprovalSection({ itemId }: { itemId: string }) {
           title={translate('videoApproval.title')}
           onRequestRefresh={() => requestSignedMediaUrl(itemId)}
         />
+      )}
+      {tenantVideoApprovalMode === 'AUTO' && (
+        <Banner scope="region" tone="neutral" message={translate('videoApproval.autoPolicyNote')} />
       )}
 
       {approveError && <Banner scope="region" tone="error" message={`${approveError.message} ${approveError.nextAction}`} />}

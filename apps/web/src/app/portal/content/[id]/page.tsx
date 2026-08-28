@@ -17,6 +17,7 @@ interface ContentItemDetail {
   blockedReasonCode: string | null;
   stateEnteredAt: string;
   updatedAt: string;
+  tenantVideoApprovalMode: 'MANUAL' | 'AUTO';
 }
 
 interface ScriptDetail {
@@ -100,7 +101,9 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
       </Card>
 
       {item.state === SCRIPT_REVIEW && <ScriptApprovalSection itemId={item.id} script={script} />}
-      {item.state === VIDEO_REVIEW && <VideoApprovalSection itemId={item.id} />}
+      {item.state === VIDEO_REVIEW && (
+        <VideoApprovalSection itemId={item.id} tenantVideoApprovalMode={item.tenantVideoApprovalMode} />
+      )}
       {!TERMINAL_STATES.has(item.state) && <CancelButton itemId={item.id} />}
     </div>
   );
