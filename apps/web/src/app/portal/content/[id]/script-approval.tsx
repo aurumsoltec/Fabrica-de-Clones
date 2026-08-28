@@ -12,21 +12,20 @@ interface ScriptDetail {
   body: string;
   wordCount: number;
   estimatedDurationSeconds: number;
-  provenance: {
-    contextSnapshotId: string;
-    retrievalTraceId: string | null;
-    promptVersionId: string | null;
-    resolvedModelRef: string | null;
-  } | null;
   tenantScriptApprovalMode: 'MANUAL' | 'AUTO';
 }
 
 /**
- * P15.06. AC-1 (script text + retrieval/prompt-version provenance) and AC-3
- * (AUTO-policy disclosure) are real, sourced from `GET /content-items/{id}/
- * script` (ADR-0036). AC-2/AC-4 (approve, reject-with-reason,
- * `state_transition_not_allowed` rendering) were already wired to the real
- * T05/T06 routes.
+ * P15.06/P21.09. AC-1 (script text) and AC-3 (AUTO-policy disclosure) are
+ * real, sourced from `GET /content-items/{id}/script` (ADR-0036). AC-2/AC-4
+ * (approve, reject-with-reason, `state_transition_not_allowed` rendering)
+ * were already wired to the real T05/T06 routes.
+ *
+ * `GET /content-items/{id}/script` also returns a `provenance` object
+ * (context snapshot id, retrieval trace id, prompt version id, resolved
+ * model ref) — deliberately never read or rendered here. PD-01/NG3 forbid
+ * any provider or model vocabulary in the Portal; that field exists for
+ * Studio's script screen (`P22`), not this one.
  */
 export function ScriptApprovalSection({ itemId, script }: { itemId: string; script: ScriptDetail | null }) {
   const [approveKey] = useState(() => crypto.randomUUID());
@@ -50,22 +49,6 @@ export function ScriptApprovalSection({ itemId, script }: { itemId: string; scri
             })}
           </p>
           <p className="vyra-type-body-md vyra-script-body">{script.body}</p>
-          {script.provenance && (
-            <div>
-              <p className="vyra-type-body-sm">
-                {translate('scriptApproval.provenanceLabel', undefined, {
-                  contextSnapshotId: script.provenance.contextSnapshotId,
-                })}
-              </p>
-              {script.provenance.resolvedModelRef && (
-                <p className="vyra-type-body-sm">
-                  {translate('scriptApproval.provenanceModelLabel', undefined, {
-                    model: script.provenance.resolvedModelRef,
-                  })}
-                </p>
-              )}
-            </div>
-          )}
           {script.tenantScriptApprovalMode === 'AUTO' && (
             <Banner scope="region" tone="neutral" message={translate('scriptApproval.autoPolicyNote')} />
           )}

@@ -25,12 +25,6 @@ interface ScriptDetail {
   body: string;
   wordCount: number;
   estimatedDurationSeconds: number;
-  provenance: {
-    contextSnapshotId: string;
-    retrievalTraceId: string | null;
-    promptVersionId: string | null;
-    resolvedModelRef: string | null;
-  } | null;
   tenantScriptApprovalMode: 'MANUAL' | 'AUTO';
 }
 
