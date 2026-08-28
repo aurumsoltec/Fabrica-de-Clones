@@ -189,6 +189,8 @@ export const STRINGS = {
     'condition.twinNotActiveAction': 'Ver status',
     'condition.providerDegraded': 'Um provedor está com desempenho degradado.',
     'condition.providerUnavailable': 'Um provedor está indisponível no momento.',
+    'offline.title': 'Você está offline',
+    'offline.body': 'Nada foi perdido. Assim que a conexão voltar, tente novamente.',
   },
   en: {
     'common.loading': 'Loading…',
@@ -360,6 +362,8 @@ export const STRINGS = {
     'condition.twinNotActiveAction': 'View status',
     'condition.providerDegraded': 'A provider is running in a degraded state.',
     'condition.providerUnavailable': 'A provider is currently unavailable.',
+    'offline.title': "You're offline",
+    'offline.body': 'Nothing was lost. Try again once your connection is back.',
   },
 } as const;
 

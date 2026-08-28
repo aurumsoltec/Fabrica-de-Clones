@@ -21,7 +21,7 @@ import {
   CommandPalette, NotificationBell, NotificationPanel,
   AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
   AdaptiveRail, OffCanvasRail, BottomTabBar, DesignedRefusal, ResponsiveShellGate,
-  GlobalBannerRegion,
+  GlobalBannerRegion, GlobalSurface, OfflineSurface,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -234,6 +234,8 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['GlobalBannerRegion', (
     <GlobalBannerRegion key="66" surface="portal" conditions={[{ type: 'entitlement_exhausted', onAction: () => {} }]} />
   )],
+  ['GlobalSurface', <GlobalSurface key="67" kind="not_found" screenId="portal-content-item" />],
+  ['OfflineSurface', <OfflineSurface key="68" onRetry={() => {}} />],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {
