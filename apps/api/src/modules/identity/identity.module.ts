@@ -16,6 +16,7 @@ import { MfaService } from './application/mfa.service';
 import { SessionService } from './application/session.service';
 import { AuthController } from './infrastructure/auth.controller';
 import { ControlController } from './infrastructure/control.controller';
+import { ControlAdminController } from './infrastructure/control-admin.controller';
 import { CsrfGuard } from './infrastructure/csrf.guard';
 import { SessionGuard } from './infrastructure/session.guard';
 import { PgIdentityUnitOfWork } from './infrastructure/identity-unit-of-work';
@@ -90,7 +91,7 @@ export class IdentityModule {
   static register(options: IdentityModuleOptions): DynamicModule {
     return {
       module: IdentityModule,
-      controllers: [AuthController, ControlController],
+      controllers: [AuthController, ControlController, ControlAdminController],
       providers: [
         { provide: DATABASE, useValue: options.database },
         { provide: IDENTITY_CONFIG, useValue: buildIdentityConfig(options.config, options.secrets) },

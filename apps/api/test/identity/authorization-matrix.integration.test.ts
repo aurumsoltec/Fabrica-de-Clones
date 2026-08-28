@@ -137,6 +137,20 @@ async function seedActiveConsent(): Promise<{ tenantId: string; consentId: strin
   return { tenantId, consentId };
 }
 
+/** A fresh, otherwise-empty tenant — for the commercial matrix cells, which need a real `tenant_id` FK but no other tenant state. */
+async function seedTenant(): Promise<string> {
+  const tenantId = randomUUID();
+  await t.admin.query(`INSERT INTO tenant (id, name, slug) VALUES ($1, $2, $3)`, [
+    tenantId,
+    `Matrix ${tenantId.slice(0, 8)}`,
+    `matrix-${tenantId.slice(0, 8)}`,
+  ]);
+  return tenantId;
+}
+
+/** `essential`, seeded by migration 0015 (fixed id, never re-created by a test). */
+const ESSENTIAL_PLAN_ID = '00000000-0000-0000-0000-000000000e01';
+
 async function fetchOwnSessionId(cookieHeader: string): Promise<string> {
   const list = await request(t.server).get('/api/v1/auth/sessions').set('Cookie', cookieHeader);
   const current = list.body.data.find((s: { current: boolean }) => s.current);
@@ -362,6 +376,19 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/content-items/:id/media/signed-url':
       return request(t.server).get(`/api/v1/content-items/${randomUUID()}/media/signed-url`).set(cookie);
 
+    case 'GET /api/v1/media-assets/:id':
+      return request(t.server).get(`/api/v1/media-assets/${randomUUID()}`).set(cookie);
+
+    case 'POST /api/v1/media-assets/:id/download-url':
+      return request(t.server).post(`/api/v1/media-assets/${randomUUID()}/download-url`).set(cookie).set(csrf);
+
+    case 'POST /api/v1/studio/content-items/:id/ingestion/retry':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/ingestion/retry`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID() });
+
     case 'POST /api/v1/studio/content-items/:id/qa':
       return request(t.server)
         .post(`/api/v1/studio/content-items/${randomUUID()}/qa`)
@@ -401,6 +428,115 @@ async function callAs(role: RoleToken, routeKey: string) {
     // ── P14 — performance read path ──────────────────────────────────────────
     case 'GET /api/v1/performance':
       return request(t.server).get('/api/v1/performance').set(cookie);
+
+    // ── P15 gap closure — commercial (plans, subscription, usage, provider cost) ──
+    case 'GET /api/v1/usage/current-cycle':
+      return request(t.server).get('/api/v1/usage/current-cycle').set(cookie);
+
+    case 'GET /api/v1/subscription':
+      return request(t.server).get('/api/v1/subscription').set(cookie);
+
+    case 'GET /api/v1/control/plans':
+      return request(t.server).get('/api/v1/control/plans').set(cookie);
+
+    case 'POST /api/v1/control/subscriptions': {
+      const tenantId = role === 'unauthenticated' ? randomUUID() : await seedTenant();
+      return request(t.server)
+        .post('/api/v1/control/subscriptions')
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId, planId: ESSENTIAL_PLAN_ID });
+    }
+
+    case 'PATCH /api/v1/control/subscriptions/:id/payment':
+      // Guard-allow signal only (AC-2's own comment): a non-existent
+      // subscription under a random tenant renders 404, still distinct from
+      // a guard 401/403.
+      return request(t.server)
+        .patch(`/api/v1/control/subscriptions/${randomUUID()}/payment`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), paymentStatus: 'paid' });
+
+    case 'GET /api/v1/control/usage':
+      return request(t.server).get('/api/v1/control/usage').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'POST /api/v1/control/usage/adjustments':
+      return request(t.server)
+        .post('/api/v1/control/usage/adjustments')
+        .set(cookie)
+        .set(csrf)
+        .send({
+          tenantId: randomUUID(),
+          cycleId: randomUUID(),
+          seconds: 60,
+          direction: 'credit',
+          reasonCode: 'matrix test',
+        });
+
+    case 'GET /api/v1/control/provider-costs':
+      return request(t.server).get('/api/v1/control/provider-costs').set(cookie);
+
+    // ── P15 gap closure — knowledge (api-contracts.md §3.6, §4) ─────────────
+    case 'POST /api/v1/knowledge-sources/upload-url':
+      return request(t.server)
+        .post('/api/v1/knowledge-sources/upload-url')
+        .set(cookie)
+        .set(csrf)
+        .send({ contentType: 'application/pdf', maxByteLength: 1_000_000 });
+
+    case 'POST /api/v1/knowledge-sources':
+      return request(t.server)
+        .post('/api/v1/knowledge-sources')
+        .set(cookie)
+        .set(csrf)
+        .send({
+          kind: 'document',
+          origin: 'link',
+          declaredContentType: 'application/pdf',
+          declaredByteSize: 1024,
+          sourceRef: 'https://example.invalid/matrix-test.pdf',
+        });
+
+    case 'GET /api/v1/knowledge-sources':
+      return request(t.server).get('/api/v1/knowledge-sources').set(cookie);
+
+    case 'DELETE /api/v1/knowledge-sources/:id':
+      return request(t.server).delete(`/api/v1/knowledge-sources/${randomUUID()}`).set(cookie).set(csrf);
+
+    case 'GET /api/v1/studio/knowledge-sources':
+      return request(t.server).get('/api/v1/studio/knowledge-sources').query({ tenantId: randomUUID() }).set(cookie);
+
+    // ── P15 gap closure — Control tenants/audit (api-contracts.md §5) ───────
+    case 'GET /api/v1/control/tenants':
+      return request(t.server).get('/api/v1/control/tenants').set(cookie);
+
+    case 'POST /api/v1/control/tenants':
+      return request(t.server)
+        .post('/api/v1/control/tenants')
+        .set(cookie)
+        .set(csrf)
+        .send({ name: `Matrix Tenant ${randomUUID()}`, slug: `matrix-${randomUUID()}` });
+
+    case 'PATCH /api/v1/control/tenants/:id/status':
+      return request(t.server)
+        .patch(`/api/v1/control/tenants/${randomUUID()}/status`)
+        .set(cookie)
+        .set(csrf)
+        .send({ status: 'suspended' });
+
+    case 'GET /api/v1/control/audit':
+      return request(t.server).get('/api/v1/control/audit').set(cookie);
+
+    // ── P15 gap closure — Studio ops (api-contracts.md §4) ───────────────────
+    case 'GET /api/v1/studio/tenants':
+      return request(t.server).get('/api/v1/studio/tenants').set(cookie);
+
+    case 'GET /api/v1/studio/content-items':
+      return request(t.server).get('/api/v1/studio/content-items').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/queues':
+      return request(t.server).get('/api/v1/studio/queues').set(cookie);
 
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
@@ -466,7 +602,10 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/content-items/:id/video/reject': onlyFor(['portal_user']),
   'POST /api/v1/content-items/:id/cancel': onlyFor(['portal_user', 'OPERATIONS_MANAGER']),
   'GET /api/v1/content-items/:id/media/signed-url': onlyFor(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER']),
+  'GET /api/v1/media-assets/:id': onlyFor(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER']),
+  'POST /api/v1/media-assets/:id/download-url': onlyFor(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER']),
   'POST /api/v1/studio/content-items/:id/qa': onlyFor(['QA_REVIEWER']),
+  'POST /api/v1/studio/content-items/:id/ingestion/retry': onlyFor(['OPERATIONS_MANAGER']),
 
   // ── P13 — calendar, scheduling, social connections ──────────────────────
   'GET /api/v1/calendar': onlyFor(['portal_user']),
@@ -478,6 +617,34 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
 
   // ── P14 — performance read path ──────────────────────────────────────────
   'GET /api/v1/performance': onlyFor(['portal_user']),
+
+  // ── P15 gap closure — commercial (api-contracts.md §3.5, §5) ────────────
+  'GET /api/v1/usage/current-cycle': onlyFor(['portal_user']),
+  'GET /api/v1/subscription': onlyFor(['portal_user']),
+  'GET /api/v1/control/plans': onlyFor(['ADMIN']),
+  'POST /api/v1/control/subscriptions': onlyFor(['ADMIN']),
+  'PATCH /api/v1/control/subscriptions/:id/payment': onlyFor(['ADMIN']),
+  'GET /api/v1/control/usage': onlyFor(['ADMIN']),
+  'POST /api/v1/control/usage/adjustments': onlyFor(['ADMIN']),
+  'GET /api/v1/control/provider-costs': onlyFor(['ADMIN']),
+
+  // ── P15 gap closure — knowledge (api-contracts.md §3.6, §4) ─────────────
+  'POST /api/v1/knowledge-sources/upload-url': onlyFor(['portal_user']),
+  'POST /api/v1/knowledge-sources': onlyFor(['portal_user']),
+  'GET /api/v1/knowledge-sources': onlyFor(['portal_user']),
+  'DELETE /api/v1/knowledge-sources/:id': onlyFor(['portal_user']),
+  'GET /api/v1/studio/knowledge-sources': onlyFor(['CONTENT_STRATEGIST']),
+
+  // ── P15 gap closure — Control tenants/audit (api-contracts.md §5) ───────
+  'GET /api/v1/control/tenants': onlyFor(['ADMIN']),
+  'POST /api/v1/control/tenants': onlyFor(['SUPER_ADMIN']),
+  'PATCH /api/v1/control/tenants/:id/status': onlyFor(['ADMIN']),
+  'GET /api/v1/control/audit': onlyFor(['SUPER_ADMIN']),
+
+  // ── P15 gap closure — Studio ops (api-contracts.md §4) ───────────────────
+  'GET /api/v1/studio/tenants': onlyFor(['ADMIN', 'OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/content-items': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/queues': onlyFor(['OPERATIONS_MANAGER']),
 };
 
 interface ManifestRoute {

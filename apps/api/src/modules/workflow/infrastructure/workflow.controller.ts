@@ -4,15 +4,21 @@ import {
   contentItemSchema,
   contentRequestSchema,
   createContentRequestSchema,
+  downloadUrlResponseSchema,
+  mediaAssetViewSchema,
   qaVerdictRequestSchema,
   rejectRequestSchema,
   scheduleContentItemRequestSchema,
+  studioIngestionRetryRequestSchema,
   type ContentItemView,
   type ContentRequestView,
   type CreateContentRequest,
+  type DownloadUrlResponse,
+  type MediaAssetView,
   type QaVerdictRequest,
   type RejectRequest,
   type ScheduleContentItemRequest,
+  type StudioIngestionRetryRequest,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
@@ -25,6 +31,7 @@ import { DATABASE } from '../../../common/database/database.tokens';
 import { WorkflowEngine } from '../application/engine';
 import { WorkflowCatalog } from '../application/catalog';
 import type { T01Input, T05Input, T06Input } from '../application/t01-t07';
+import type { T11cInput } from '../application/t08-t12';
 import type { T13Input, T14Input, T15Input, T16Input } from '../application/t13-t16';
 import type { T17Input, T21Input } from '../application/t17-t23';
 import { PgPublicationRepository } from './publication-repository';
@@ -282,6 +289,53 @@ export class WorkflowController {
     });
   }
 
+  /** `GET /media-assets/{id}` — `api-contracts.md` §3.4, metadata only; bytes are never proxied. */
+  @Get('media-assets/:id')
+  @Guard(authenticatedRoute(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER'], { note: 'P11.07 — media metadata.' }))
+  async mediaAsset(@CurrentActor() actor: CurrentActorType, @Param('id') id: string): Promise<MediaAssetView> {
+    return withTenant(this.database, { tenantId: actor.tenantId! }, async (tx) => {
+      const asset = await tx.client.query<{
+        kind: 'audio' | 'video' | 'thumbnail'; bytes: string; duration_seconds: number | null; created_at: Date;
+      }>('SELECT kind, bytes, duration_seconds, created_at FROM media_asset WHERE tenant_id = $1 AND id = $2', [
+        actor.tenantId,
+        id,
+      ]);
+      const row = asset.rows[0];
+      if (!row) throw AppError.notFound();
+      return mediaAssetViewSchema.parse({
+        id,
+        kind: row.kind,
+        bytes: Number(row.bytes),
+        durationSeconds: row.duration_seconds,
+        createdAt: row.created_at.toISOString(),
+      });
+    });
+  }
+
+  /** `POST /media-assets/{id}/download-url` — `api-contracts.md` §3.4, short-lived signed URL (ADR-0016). */
+  @Post('media-assets/:id/download-url')
+  @HttpCode(201)
+  @Guard(authenticatedRoute(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER'], { note: 'P11.07 — media access.' }))
+  async mediaDownloadUrl(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+  ): Promise<DownloadUrlResponse> {
+    return withTenant(this.database, { tenantId: actor.tenantId! }, async (tx) => {
+      const asset = await tx.client.query<{ s3_key: string }>(
+        'SELECT s3_key FROM media_asset WHERE tenant_id = $1 AND id = $2',
+        [actor.tenantId, id],
+      );
+      const s3Key = asset.rows[0]?.s3_key;
+      if (!s3Key) throw AppError.notFound();
+      // Same NG1 mock-only note as `signedMediaUrl` above.
+      const signed = await this.storage.createSignedRead({
+        asset: { vendor: 'mock', externalId: s3Key },
+        ttlSeconds: this.signedUrlTtlSeconds,
+      });
+      return downloadUrlResponseSchema.parse(signed);
+    });
+  }
+
   /**
    * `POST /studio/content-items/{id}/qa` — `api-contracts.md` §4 (T13/T14,
    * P12.02). §2.5's VYRA-QA gate: `QA_REVIEWER` only, `HUMAN_REQUIRED`
@@ -323,6 +377,52 @@ export class WorkflowController {
     } catch (error) {
       mapWorkflowError(error);
     }
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/ingestion/retry` — `api-contracts.md`
+   * §4 (T11c, ADR-0034). "Retries asset copy only; never triggers a render
+   * (G-5)" — the transition's own `from: ['BLOCKED']` / `to: 'INGESTING'`
+   * (never `RENDERING`) is what enforces that, not this controller.
+   */
+  @Post('studio/content-items/:id/ingestion/retry')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'T11c — retry ingestion, never a render (G-5).' }))
+  async retryIngestion(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(studioIngestionRetryRequestSchema) body: StudioIngestionRetryRequest,
+  ): Promise<ContentItemView> {
+    const attemptId = await this.currentBlockedIngestionAttemptId(body.tenantId, id);
+    try {
+      const item = await this.engine.trigger<T11cInput>(this.catalog.get('T11c'), {
+        tenantId: body.tenantId,
+        actor: toTransitionActor(actor),
+        contentItemId: id,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input: { attemptId },
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  /** The most recent `asset_ingestion` row in `failed` state for this item — the one T11c retries. */
+  private async currentBlockedIngestionAttemptId(tenantId: string, contentItemId: string): Promise<string> {
+    return withTenant(this.database, { tenantId }, async (tx) => {
+      const result = await tx.client.query<{ attempt_id: string }>(
+        `SELECT ai.attempt_id
+           FROM asset_ingestion ai
+           JOIN generation_attempt ga ON ga.id = ai.attempt_id AND ga.tenant_id = ai.tenant_id
+          WHERE ai.tenant_id = $1 AND ga.content_item_id = $2 AND ai.state = 'failed'
+          ORDER BY ga.created_at DESC LIMIT 1`,
+        [tenantId, contentItemId],
+      );
+      const attemptId = result.rows[0]?.attempt_id;
+      if (!attemptId) throw AppError.notFound('the item has no failed ingestion to retry');
+      return attemptId;
+    });
   }
 
   private async currentScriptId(tenantId: string, contentItemId: string): Promise<string> {

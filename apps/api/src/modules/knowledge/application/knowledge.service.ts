@@ -1,0 +1,68 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  deleteSource,
+  findSourceById,
+  listSourcesByTenant,
+  registerAndEnqueueSource,
+  withTenant,
+  type KnowledgeSourceRecord,
+  type VyraDatabase,
+} from '@vyra/database';
+import type { KnowledgeSourceStatus, RegisterKnowledgeSourceRequest } from '@vyra/contracts';
+import { AppError } from '../../../common/errors/app-error';
+import { DATABASE } from '../../../common/database/database.tokens';
+
+/**
+ * `knowledge` — the HTTP-facing orchestration `api-contracts.md` §3.6/§4
+ * fixes over module 9's already-built repository layer
+ * (`packages/database/src/knowledge/*`). A thin pass-through only: the
+ * per-tenant quota gate (P9.09 AC-4) already lives in `apps/worker-ai`'s
+ * ingestion pipeline (`src/knowledge/pipeline.ts`, `checkTenantLimits`) —
+ * `KNOWLEDGE_MAX_SOURCES_PER_TENANT` / `KNOWLEDGE_MAX_TOTAL_BYTES_PER_TENANT`
+ * are declared on `workerShape` in `packages/config`, not the API's own
+ * config shape, and a submission over budget is rejected there
+ * (`knowledge_source.status = 'failed'`, `failureReason:
+ * 'tenant_source_limit_exceeded' | 'tenant_storage_limit_exceeded'`), not
+ * re-checked a second time here.
+ */
+@Injectable()
+export class KnowledgeService {
+  constructor(@Inject(DATABASE) private readonly database: VyraDatabase) {}
+
+  async registerSource(
+    tenantId: string,
+    userId: string,
+    correlationId: string,
+    body: RegisterKnowledgeSourceRequest,
+  ): Promise<{ id: string }> {
+    return withTenant(this.database, { tenantId }, (tx) =>
+      registerAndEnqueueSource(
+        tx,
+        {
+          kind: body.kind,
+          origin: body.origin,
+          declaredContentType: body.declaredContentType,
+          declaredByteSize: body.declaredByteSize,
+          sourceUri: body.sourceRef,
+          uploadedBy: userId,
+        },
+        correlationId,
+      ),
+    );
+  }
+
+  async listSources(
+    tenantId: string,
+    options: { status?: KnowledgeSourceStatus; limit: number },
+  ): Promise<KnowledgeSourceRecord[]> {
+    return withTenant(this.database, { tenantId }, (tx) => listSourcesByTenant(tx, options));
+  }
+
+  async deleteSource(tenantId: string, id: string): Promise<void> {
+    return withTenant(this.database, { tenantId }, async (tx) => {
+      const existing = await findSourceById(tx, id);
+      if (!existing) throw AppError.notFound();
+      await deleteSource(tx, id);
+    });
+  }
+}

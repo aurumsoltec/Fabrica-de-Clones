@@ -8,6 +8,7 @@ import { WorkflowGuards } from './application/guards';
 import { WORKFLOW_CATALOG_OPTIONS, WORKFLOW_UNIT_OF_WORK } from './domain/ports';
 import { SIGNED_URL_TTL_SECONDS, STORAGE_PROVIDER, WorkflowController } from './infrastructure/workflow.controller';
 import { PgWorkflowUnitOfWork } from './infrastructure/workflow-unit-of-work';
+import { StudioOpsController } from './infrastructure/studio-ops.controller';
 
 export interface WorkflowModuleOptions {
   database: VyraDatabase;
@@ -41,7 +42,7 @@ export class WorkflowModule {
     return {
       module: WorkflowModule,
       imports: [options.governanceModule],
-      controllers: [WorkflowController],
+      controllers: [WorkflowController, StudioOpsController],
       providers: [
         { provide: DATABASE, useValue: options.database },
         { provide: WORKFLOW_UNIT_OF_WORK, useClass: PgWorkflowUnitOfWork },

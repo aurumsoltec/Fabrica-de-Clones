@@ -120,6 +120,12 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
         },
       },
       performance: { database },
+      commercial: { database },
+      knowledge: {
+        database,
+        storageProvider,
+        uploadTtlSeconds: config.MEDIA_SIGNED_URL_TTL_MINUTES * 60,
+      },
       workflow: {
         catalog: {
           maxScriptRevisions: config.MAX_SCRIPT_REVISIONS,

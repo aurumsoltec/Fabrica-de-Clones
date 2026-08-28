@@ -307,7 +307,7 @@ describe('AC-2 — the module layout has a single, still-honoured registration p
    * DOMAIN_MODULES` itself stays empty, which is what the first assertion
    * below still pins.
    */
-  it('registers exactly the modules the current epic state owns (P3: identity; P5: governance + its dependencies; P8: content, workflow; P13: calendar, social-connections; P14: performance)', () => {
+  it('registers exactly the modules the current epic state owns (P3: identity; P5: governance + its dependencies; P8: content, workflow; P13: calendar, social-connections; P14: performance; P15: commercial, knowledge gap closure)', () => {
     const appModule = readFileSync(join(API, 'src', 'app.module.ts'), 'utf8');
     expect(appModule).toMatch(/DOMAIN_MODULES[^=]*=\s*\[\s*\]/);
     expect(appModule).toContain('IdentityModule');
@@ -317,14 +317,19 @@ describe('AC-2 — the module layout has a single, still-honoured registration p
     expect(appModule).toContain('CalendarModule');
     expect(appModule).toContain('SocialConnectionsModule');
     expect(appModule).toContain('PerformanceModule');
+    // P15 gap closure — the HTTP surface `api-contracts.md` §3.5/§5 and
+    // §3.6/§4 fix over modules 16/17 (`commercial`) and 9 (`knowledge`)'s
+    // already-built repository layer.
+    expect(appModule).toContain('CommercialModule');
+    expect(appModule).toContain('KnowledgeModule');
 
     const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
     expect(modules).toEqual([
-      'calendar', 'content', 'digital-identity', 'digital-twin', 'governance', 'identity', 'performance',
-      'social-connections', 'voice-identity', 'workflow',
+      'calendar', 'commercial', 'content', 'digital-identity', 'digital-twin', 'governance', 'identity',
+      'knowledge', 'performance', 'social-connections', 'voice-identity', 'workflow',
     ]);
   });
 });

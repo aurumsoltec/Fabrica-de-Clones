@@ -14,6 +14,8 @@ import { GovernanceModule, type GovernanceModuleOptions } from './modules/govern
 import { IdentityModule, type IdentityModuleOptions } from './modules/identity/identity.module';
 import { ContentModule, type ContentModuleOptions } from './modules/content/content.module';
 import { CalendarModule, type CalendarModuleOptions } from './modules/calendar/calendar.module';
+import { CommercialModule, type CommercialModuleOptions } from './modules/commercial/commercial.module';
+import { KnowledgeModule, type KnowledgeModuleOptions } from './modules/knowledge/knowledge.module';
 import { SocialConnectionsModule, type SocialConnectionsModuleOptions } from './modules/social-connections/social-connections.module';
 import { PerformanceModule, type PerformanceModuleOptions } from './modules/performance/performance.module';
 import { WorkflowModule, type WorkflowModuleOptions } from './modules/workflow/workflow.module';
@@ -77,6 +79,18 @@ export interface AppModuleOptions {
    */
   performance?: PerformanceModuleOptions;
   /**
+   * `commercial` (modules 16/17, P15 gap closure) needs the same live
+   * `VyraDatabase` — the HTTP surface over subscription/plan/usage/
+   * provider-cost, `api-contracts.md` §3.5/§5.
+   */
+  commercial?: CommercialModuleOptions;
+  /**
+   * `knowledge` (module 9, P15 gap closure) needs the same live
+   * `VyraDatabase` plus a `StorageProvider` — mock until P11's live adapter
+   * lands (same NG1 note as `workflow`'s own signed-URL wiring).
+   */
+  knowledge?: KnowledgeModuleOptions;
+  /**
    * `workflow` (module 10, P8.03) needs `governance` present too — G-1/G-3
    * (`WorkflowGuards`) inject `GenerationConsentGuard`/`DigitalTwinService`/
    * `VoiceCloneService`, all of which only exist once `governanceModule` is
@@ -111,6 +125,8 @@ export class AppModule implements NestModule {
       ? SocialConnectionsModule.register(options.socialConnections)
       : null;
     const performanceModule = options.performance ? PerformanceModule.register(options.performance) : null;
+    const commercialModule = options.commercial ? CommercialModule.register(options.commercial) : null;
+    const knowledgeModule = options.knowledge ? KnowledgeModule.register(options.knowledge) : null;
     // `workflow` reuses the *same* `governanceModule` instance passed into
     // `imports` below — see `WorkflowModuleOptions.governanceModule`'s doc
     // comment for why a second `GovernanceModule.register(...)` call would
@@ -130,6 +146,8 @@ export class AppModule implements NestModule {
         ...(calendarModule ? [calendarModule] : []),
         ...(socialConnectionsModule ? [socialConnectionsModule] : []),
         ...(performanceModule ? [performanceModule] : []),
+        ...(commercialModule ? [commercialModule] : []),
+        ...(knowledgeModule ? [knowledgeModule] : []),
         ...(workflowModule ? [workflowModule] : []),
         // Platform infrastructure, not a domain module — see WebhooksModule's
         // own doc comment.

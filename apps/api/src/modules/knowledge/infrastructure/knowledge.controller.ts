@@ -1,0 +1,135 @@
+import { Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import {
+  API_BASE_PATH,
+  knowledgeSourceViewSchema,
+  listKnowledgeSourcesQuerySchema,
+  registerKnowledgeSourceRequestSchema,
+  studioListKnowledgeSourcesQuerySchema,
+  uploadUrlRequestSchema,
+  uploadUrlResponseSchema,
+  type KnowledgeSourceView,
+  type ListKnowledgeSourcesQuery,
+  type RegisterKnowledgeSourceRequest,
+  type StudioListKnowledgeSourcesQuery,
+  type UploadUrlRequest,
+  type UploadUrlResponse,
+} from '@vyra/contracts';
+import { currentCorrelationId } from '@vyra/observability';
+import { authenticatedRoute } from '@vyra/security';
+import type { KnowledgeSourceRecord } from '@vyra/database';
+import type { StorageProvider } from '@vyra/providers';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
+import { Guard } from '../../../common/guards/route-guard.decorator';
+import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
+import { KnowledgeService } from '../application/knowledge.service';
+import { KNOWLEDGE_UPLOAD_TTL_SECONDS } from './knowledge.tokens';
+import { STORAGE_PROVIDER } from './storage-provider.token';
+
+function toView(r: KnowledgeSourceRecord): KnowledgeSourceView {
+  return knowledgeSourceViewSchema.parse({
+    id: r.id,
+    kind: r.kind,
+    origin: r.origin,
+    status: r.status,
+    version: r.version,
+    declaredContentType: r.declaredContentType,
+    declaredByteSize: r.declaredByteSize,
+    failureReason: r.failureReason,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  });
+}
+
+/**
+ * `knowledge` — `api-contracts.md` §3.6 (Portal) and the `GET
+ * /studio/knowledge-sources` slice of §4 (Studio). Every write delegates to
+ * `KnowledgeService`, which itself is a thin pass-through onto module 9's
+ * repository layer (`packages/database/src/knowledge/*`) plus the one piece
+ * of new logic P9.09 AC-4 requires (the quota gate).
+ */
+@Controller(`${API_BASE_PATH}`)
+export class KnowledgeController {
+  constructor(
+    @Inject(KnowledgeService) private readonly knowledge: KnowledgeService,
+    @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
+    @Inject(KNOWLEDGE_UPLOAD_TTL_SECONDS) private readonly uploadTtlSeconds: number,
+  ) {}
+
+  /**
+   * `POST /knowledge-sources/upload-url` — ADR-0016 presigned target;
+   * `sourceRef` is echoed back verbatim by the client's `POST
+   * /knowledge-sources` call. `maxByteLength` is passed straight through to
+   * `createUploadTarget` — ADR-0016 fixes the byte cap into the presigned
+   * policy itself (a real S3 adapter's `content-length-range` condition),
+   * not a second check here; a submission over the tenant's own budget is
+   * caught downstream by the ingestion pipeline (`KnowledgeService`'s own
+   * doc comment).
+   */
+  @Post('knowledge-sources/upload-url')
+  @HttpCode(201)
+  @Guard(authenticatedRoute(['portal_user'], { note: 'P9.07/ADR-0016 — presigned upload target.' }))
+  async uploadUrl(
+    @CurrentActor() actor: CurrentActorType,
+    @ContractBody(uploadUrlRequestSchema) body: UploadUrlRequest,
+  ): Promise<UploadUrlResponse> {
+    const target = await this.storage.createUploadTarget({
+      kind: `knowledge-source/${actor.tenantId}`,
+      contentType: body.contentType,
+      maxByteLength: body.maxByteLength,
+      ttlSeconds: this.uploadTtlSeconds,
+    });
+    return uploadUrlResponseSchema.parse({
+      url: target.url,
+      expiresAt: target.expiresAt,
+      requiredHeaders: target.requiredHeaders,
+      sourceRef: target.ref.externalId,
+    });
+  }
+
+  @Post('knowledge-sources')
+  @HttpCode(201)
+  @Guard(authenticatedRoute(['portal_user'], { note: 'P9.01 — register uploaded/linked object.' }))
+  async register(
+    @CurrentActor() actor: CurrentActorType,
+    @ContractBody(registerKnowledgeSourceRequestSchema) body: RegisterKnowledgeSourceRequest,
+  ): Promise<{ id: string }> {
+    return this.knowledge.registerSource(
+      actor.tenantId!,
+      actor.userId,
+      currentCorrelationId() ?? 'unknown',
+      body,
+    );
+  }
+
+  @Get('knowledge-sources')
+  @Guard(authenticatedRoute(['portal_user'], { note: 'P9.09 — list with processing status.' }))
+  async list(
+    @CurrentActor() actor: CurrentActorType,
+    @ContractQuery(listKnowledgeSourcesQuerySchema) query: ListKnowledgeSourcesQuery,
+  ): Promise<{ data: KnowledgeSourceView[] }> {
+    const rows = await this.knowledge.listSources(actor.tenantId!, query);
+    return { data: rows.map(toView) };
+  }
+
+  @Delete('knowledge-sources/:id')
+  @HttpCode(204)
+  @Guard(authenticatedRoute(['portal_user'], { note: 'P9.09 AC-3 — real delete incl. chunks.' }))
+  async remove(@CurrentActor() actor: CurrentActorType, @Param('id') id: string): Promise<void> {
+    await this.knowledge.deleteSource(actor.tenantId!, id);
+  }
+
+  /**
+   * `GET /studio/knowledge-sources?tenantId=` — `api-contracts.md` §4,
+   * `CONTENT_STRATEGIST` only. A Studio route: explicit `tenantId`, not the
+   * caller's own session tenant (§4's own rule — a strategist works across
+   * tenants).
+   */
+  @Get('studio/knowledge-sources')
+  @Guard(authenticatedRoute(['CONTENT_STRATEGIST'], { note: 'api-contracts.md §4.' }))
+  async studioList(
+    @ContractQuery(studioListKnowledgeSourcesQuerySchema) query: StudioListKnowledgeSourcesQuery,
+  ): Promise<{ data: KnowledgeSourceView[] }> {
+    const rows = await this.knowledge.listSources(query.tenantId, query);
+    return { data: rows.map(toView) };
+  }
+}

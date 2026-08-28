@@ -170,6 +170,12 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         },
       },
       performance: { database },
+      commercial: { database },
+      knowledge: {
+        database,
+        storageProvider: options.storageProvider ?? MOCK_PORTS.storage(),
+        uploadTtlSeconds: 15 * 60,
+      },
       // P8.12 — small, fast, deterministic thresholds unless a test overrides them.
       workflow: {
         catalog: {
