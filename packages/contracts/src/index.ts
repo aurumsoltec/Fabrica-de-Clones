@@ -331,6 +331,90 @@ export {
   type KnowledgeSourceStatus,
 } from './knowledge/primitives';
 
+// P15 — Portal knowledge-source request/response shapes (api-contracts.md §3.6/§4)
+export {
+  uploadUrlRequestSchema,
+  uploadUrlResponseSchema,
+  registerKnowledgeSourceRequestSchema,
+  knowledgeSourceViewSchema,
+  listKnowledgeSourcesQuerySchema,
+  studioListKnowledgeSourcesQuerySchema,
+  type UploadUrlRequest,
+  type UploadUrlResponse,
+  type RegisterKnowledgeSourceRequest,
+  type KnowledgeSourceView,
+  type ListKnowledgeSourcesQuery,
+  type StudioListKnowledgeSourcesQuery,
+} from './knowledge/requests';
+
+// P15 — media asset metadata + signed URL (api-contracts.md §3.4)
+export {
+  mediaAssetViewSchema,
+  downloadUrlResponseSchema,
+  type MediaAssetView,
+  type DownloadUrlResponse,
+} from './content/media';
+
+// P15 — commercial: plans, subscriptions, usage, provider costs (api-contracts.md §3.5/§5)
+export {
+  planViewSchema,
+  subscriptionStatusSchema,
+  paymentStatusSchema,
+  subscriptionViewSchema,
+  portalSubscriptionResponseSchema,
+  createSubscriptionRequestSchema,
+  updatePaymentStatusRequestSchema,
+  usageCycleResponseSchema,
+  usageLedgerEntryViewSchema,
+  controlUsageQuerySchema,
+  controlUsageResponseSchema,
+  usageAdjustmentRequestSchema,
+  providerCostEntryViewSchema,
+  controlProviderCostsQuerySchema,
+  type PlanView,
+  type SubscriptionView,
+  type PortalSubscriptionResponse,
+  type CreateSubscriptionRequest,
+  type UpdatePaymentStatusRequest,
+  type UsageCycleResponse,
+  type UsageLedgerEntryView,
+  type ControlUsageQuery,
+  type ControlUsageResponse,
+  type UsageAdjustmentRequest,
+  type ProviderCostEntryView,
+  type ControlProviderCostsQuery,
+} from './commercial/requests';
+
+// P15 — Studio internal resources (api-contracts.md §4)
+export {
+  studioTenantViewSchema,
+  studioListContentItemsQuerySchema,
+  studioQueueDepthSchema,
+  studioQueuesResponseSchema,
+  studioIngestionRetryRequestSchema,
+  type StudioTenantView,
+  type StudioListContentItemsQuery,
+  type StudioQueueDepth,
+  type StudioQueuesResponse,
+  type StudioIngestionRetryRequest,
+} from './studio/requests';
+
+// P15 — Control administration: tenants, audit (api-contracts.md §5)
+export {
+  controlTenantViewSchema,
+  createTenantRequestSchema,
+  tenantStatusUpdateRequestSchema,
+  auditRecordViewSchema,
+  controlAuditQuerySchema,
+  controlAuditResponseSchema,
+  type ControlTenantView,
+  type CreateTenantRequest,
+  type TenantStatusUpdateRequest,
+  type AuditRecordView,
+  type ControlAuditQuery,
+  type ControlAuditResponse,
+} from './control/requests';
+
 // Registers the P8 event payloads onto `DomainEventPayloads` via declaration
 // merging — import-for-side-effect so every consumer of `@vyra/contracts`
 // gets the merge, not only files that happen to import it directly.

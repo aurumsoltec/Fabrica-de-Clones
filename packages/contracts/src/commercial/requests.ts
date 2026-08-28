@@ -1,0 +1,151 @@
+import { z } from 'zod';
+
+/**
+ * `api-contracts.md` §3.5 (`GET /usage/current-cycle`, `GET /subscription`)
+ * and §5 (`/control/plans`, `/control/subscriptions`, `/control/usage*`,
+ * `/control/provider-costs`). Module 16 `plans` / module 17 `subscription`
+ * (`architecture.md` §4) already have a full read/write domain layer
+ * (`packages/database/src/subscription/operations.ts`,
+ * `packages/database/src/usage/*`) with no HTTP surface — this is that
+ * surface, materializing what `api-contracts.md` already fixes.
+ */
+
+// ── plan ─────────────────────────────────────────────────────────────────
+
+export const planViewSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  minutesPerCycle: z.number().int().nullable(),
+  minimumBillableSeconds: z.number().int(),
+  features: z.record(z.unknown()),
+});
+export type PlanView = z.infer<typeof planViewSchema>;
+
+// ── subscription ─────────────────────────────────────────────────────────
+
+export const subscriptionStatusSchema = z.enum(['active', 'suspended', 'cancelled']);
+export const paymentStatusSchema = z.enum(['pending', 'paid', 'overdue', 'suspended']);
+
+export const subscriptionViewSchema = z.object({
+  id: z.string().uuid(),
+  planId: z.string().uuid(),
+  status: subscriptionStatusSchema,
+  paymentStatus: paymentStatusSchema,
+  customMinutesPerCycle: z.number().int().nullable(),
+  externalPaymentRef: z.string().nullable(),
+  notes: z.string().nullable(),
+  createdAt: z.string().datetime({ offset: true }),
+});
+export type SubscriptionView = z.infer<typeof subscriptionViewSchema>;
+
+/** `GET /subscription` (portal) — FR-BL01: "offers no payment action". */
+export const portalSubscriptionResponseSchema = z.object({
+  plan: planViewSchema.nullable(),
+  subscription: subscriptionViewSchema.nullable(),
+});
+export type PortalSubscriptionResponse = z.infer<typeof portalSubscriptionResponseSchema>;
+
+export const createSubscriptionRequestSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    planId: z.string().uuid(),
+    customMinutesPerCycle: z.number().int().positive().optional(),
+    externalPaymentRef: z.string().min(1).optional(),
+    notes: z.string().min(1).optional(),
+  })
+  .strict();
+export type CreateSubscriptionRequest = z.infer<typeof createSubscriptionRequestSchema>;
+
+export const updatePaymentStatusRequestSchema = z
+  .object({
+    /**
+     * Not named in api-contracts.md §5's prose ("body: paymentStatus,
+     * externalRef, note"), but required in practice: `subscription` is
+     * client-owned with RLS enforced (database-schema.md §2), so scoping the
+     * update transaction to the right tenant needs it — the same explicit-
+     * tenantId rule §4 states outright for every internal route, applied
+     * here where the contract's own prose under-specified it.
+     */
+    tenantId: z.string().uuid(),
+    paymentStatus: paymentStatusSchema,
+    externalRef: z.string().min(1).optional(),
+    note: z.string().min(1).optional(),
+  })
+  .strict();
+export type UpdatePaymentStatusRequest = z.infer<typeof updatePaymentStatusRequestSchema>;
+
+// ── usage ────────────────────────────────────────────────────────────────
+
+/** FR-UC05/FF-07 — derived from the ledger fold, never a mutable counter. Absent balance (no entitlement yet) is `null`, never a fabricated zero. */
+export const usageCycleResponseSchema = z.object({
+  cycleId: z.string().uuid().nullable(),
+  entitlementSeconds: z.number().int().nullable(),
+  remainingSeconds: z.number().int().nullable(),
+  cycleStart: z.string().datetime({ offset: true }).nullable(),
+  cycleEnd: z.string().datetime({ offset: true }).nullable(),
+});
+export type UsageCycleResponse = z.infer<typeof usageCycleResponseSchema>;
+
+export const usageLedgerEntryViewSchema = z.object({
+  id: z.string().uuid(),
+  cycleId: z.string().uuid(),
+  entryType: z.enum(['reserve', 'commit', 'release', 'adjustment']),
+  seconds: z.number().int(),
+  direction: z.enum(['debit', 'credit']),
+  reasonCode: z.string(),
+  createdAt: z.string().datetime({ offset: true }),
+  createdBy: z.string(),
+});
+export type UsageLedgerEntryView = z.infer<typeof usageLedgerEntryViewSchema>;
+
+export const controlUsageQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+  cycleId: z.string().uuid().optional(),
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ControlUsageQuery = z.infer<typeof controlUsageQuerySchema>;
+
+export const controlUsageResponseSchema = z.object({
+  balance: usageCycleResponseSchema,
+  entries: z.array(usageLedgerEntryViewSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ControlUsageResponse = z.infer<typeof controlUsageResponseSchema>;
+
+/** `POST /control/usage/adjustments` — the only write path into the ledger outside the workflow engine (api-contracts.md §5). */
+export const usageAdjustmentRequestSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    cycleId: z.string().uuid(),
+    seconds: z.number().int().positive(),
+    direction: z.enum(['debit', 'credit']),
+    reasonCode: z.string().min(1),
+  })
+  .strict();
+export type UsageAdjustmentRequest = z.infer<typeof usageAdjustmentRequestSchema>;
+
+// ── provider cost ────────────────────────────────────────────────────────
+
+export const providerCostEntryViewSchema = z.object({
+  id: z.string().uuid(),
+  tenantId: z.string().uuid().nullable(),
+  provider: z.string(),
+  costType: z.string(),
+  /** Integer micros as a string (bigint does not survive JSON), null when genuinely unavailable (GATE-COST01: never fabricated). */
+  amountMicros: z.string().nullable(),
+  currency: z.string(),
+  /** GATE-COST01/RISK-14 — an estimated cost is labelled as such, never presented as measured. */
+  source: z.enum(['provider_api', 'estimated', 'manual']),
+  costUnavailableReason: z.string().nullable(),
+  recordedAt: z.string().datetime({ offset: true }),
+});
+export type ProviderCostEntryView = z.infer<typeof providerCostEntryViewSchema>;
+
+export const controlProviderCostsQuerySchema = z.object({
+  tenantId: z.string().uuid().optional(),
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ControlProviderCostsQuery = z.infer<typeof controlProviderCostsQuerySchema>;

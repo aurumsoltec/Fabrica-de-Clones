@@ -167,3 +167,54 @@ export async function recordPlatformProviderCost(
 ): Promise<RecordProviderCostResult> {
   return recordProviderCost(client, null, input);
 }
+
+export interface ListProviderCostsOptions {
+  /** Omitted = every tenant's costs plus platform-level (unallocable) ones — the Control administration view (api-contracts.md §5). */
+  tenantId?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface ProviderCostPage {
+  entries: ProviderCostEntryRow[];
+  nextCursor: string | null;
+}
+
+/**
+ * Read-only view over `provider_cost_entry` for `GET /control/provider-costs`
+ * (ADMIN). Requires `vyra.scope = 'platform'` already set on `client` (§2.1)
+ * — same precondition `recordPlatformProviderCost` documents — because a
+ * cross-tenant read of a nullable-tenant_id table needs that scope widened.
+ */
+export async function listProviderCosts(
+  client: PoolClient,
+  options: ListProviderCostsOptions = {},
+): Promise<ProviderCostPage> {
+  const limit = options.limit ?? 50;
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+  if (options.tenantId) {
+    values.push(options.tenantId);
+    conditions.push(`tenant_id = $${values.length}`);
+  }
+  if (options.cursor) {
+    const decoded = Buffer.from(options.cursor, 'base64url').toString('utf8');
+    const [recordedAt, id] = decoded.split('|');
+    values.push(recordedAt, id);
+    conditions.push(`(recorded_at, id) < ($${values.length - 1}, $${values.length})`);
+  }
+  values.push(limit + 1);
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const result = await client.query<CostRowDb>(
+    `SELECT * FROM provider_cost_entry ${where}
+     ORDER BY recorded_at DESC, id DESC LIMIT $${values.length}`,
+    values,
+  );
+  const rows = result.rows.slice(0, limit).map(mapCost);
+  const hasMore = result.rows.length > limit;
+  const last = rows[rows.length - 1];
+  const nextCursor =
+    hasMore && last ? Buffer.from(`${last.recordedAt.toISOString()}|${last.id}`).toString('base64url') : null;
+  return { entries: rows, nextCursor };
+}

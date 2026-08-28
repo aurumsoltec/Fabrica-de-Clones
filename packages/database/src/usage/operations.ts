@@ -442,3 +442,54 @@ export async function adjustUsage(
   }
   return { entry: mapEntry(row), created: false };
 }
+
+// ── read (P15.17/P15.19 — GET /control/usage) ───────────────────────────────
+
+export interface ListLedgerEntriesOptions {
+  cycleId?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface LedgerEntryPage {
+  entries: UsageLedgerEntryRow[];
+  nextCursor: string | null;
+}
+
+/**
+ * FF-11 read-only view over `usage_ledger_entry` (append-only; no UPDATE/
+ * DELETE grant exists — see this module's own doc comment). Cursor is
+ * `(created_at, id)`, matching the pattern `content-repositories.ts` already
+ * uses for the same reason (stable under concurrent inserts, no offset).
+ */
+export async function listLedgerEntries(
+  tx: TenantTransaction,
+  options: ListLedgerEntriesOptions = {},
+): Promise<LedgerEntryPage> {
+  const limit = options.limit ?? 50;
+  const conditions = ['tenant_id = $1'];
+  const values: unknown[] = [tx.tenantId];
+  if (options.cycleId) {
+    values.push(options.cycleId);
+    conditions.push(`cycle_id = $${values.length}`);
+  }
+  if (options.cursor) {
+    const decoded = Buffer.from(options.cursor, 'base64url').toString('utf8');
+    const [createdAt, id] = decoded.split('|');
+    values.push(createdAt, id);
+    conditions.push(`(created_at, id) < ($${values.length - 1}, $${values.length})`);
+  }
+  values.push(limit + 1);
+
+  const result = await tx.client.query<EntryRowDb>(
+    `SELECT * FROM usage_ledger_entry WHERE ${conditions.join(' AND ')}
+     ORDER BY created_at DESC, id DESC LIMIT $${values.length}`,
+    values,
+  );
+  const rows = result.rows.slice(0, limit).map(mapEntry);
+  const hasMore = result.rows.length > limit;
+  const last = rows[rows.length - 1];
+  const nextCursor =
+    hasMore && last ? Buffer.from(`${last.createdAt.toISOString()}|${last.id}`).toString('base64url') : null;
+  return { entries: rows, nextCursor };
+}

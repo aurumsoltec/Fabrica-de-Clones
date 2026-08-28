@@ -199,6 +199,21 @@ export async function getSubscription(
   return result.rows[0] ? mapSubscription(result.rows[0]) : null;
 }
 
+/**
+ * P15.04/P15.11/P15.17 — "the" subscription a tenant's own dashboard or an
+ * administrator's per-tenant view reads. The schema places no uniqueness
+ * constraint on `(tenant_id)` (a historical subscription is never deleted,
+ * only superseded), so "current" is the most recently created row — the one
+ * `createSubscription` would have most recently inserted.
+ */
+export async function getCurrentSubscriptionForTenant(tx: TenantTransaction): Promise<SubscriptionRow | null> {
+  const result = await tx.client.query<SubscriptionRowDb>(
+    'SELECT * FROM subscription WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 1',
+    [tx.tenantId],
+  );
+  return result.rows[0] ? mapSubscription(result.rows[0]) : null;
+}
+
 // ── billing cycle ────────────────────────────────────────────────────────
 
 export interface BillingCycleRow {

@@ -80,12 +80,15 @@ export {
   UsageCommitIsFinalError,
   adjustUsage,
   commitUsage,
+  listLedgerEntries,
   releaseUsage,
   reserveUsage,
   type AdjustUsageInput,
   type AdjustUsageResult,
   type CommitUsageInput,
   type CommitUsageResult,
+  type LedgerEntryPage,
+  type ListLedgerEntriesOptions,
   type ReleaseUsageInput,
   type ReleaseUsageResult,
   type ReserveUsageInput,
@@ -95,11 +98,14 @@ export {
 } from './usage/operations';
 
 export {
+  listProviderCosts,
   recordPlatformProviderCost,
   recordProviderCost,
   recordTenantProviderCost,
   type KnownProviderCostInput,
+  type ListProviderCostsOptions,
   type ProviderCostEntryRow,
+  type ProviderCostPage,
   type RecordProviderCostInput,
   type RecordProviderCostResult,
   type UnknownProviderCostInput,
@@ -109,6 +115,7 @@ export {
   createSubscription,
   deriveEntitlement,
   getActiveBillingCycle,
+  getCurrentSubscriptionForTenant,
   getEntitlement,
   getPlanByCode,
   getPlanById,
@@ -125,6 +132,7 @@ export {
   type RecordPaymentStatusInput,
   type SubscriptionRow,
 } from './subscription/operations';
+
 
 export {
   findConnectionsNearingExpiry,
