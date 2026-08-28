@@ -107,6 +107,18 @@ export {
 } from './approval-policy';
 
 export {
+  brandComplianceCheck,
+  brandComplianceVerdict,
+  modelPolicy,
+  promptTemplate,
+  promptVersion,
+  type BrandComplianceCheck,
+  type ModelPolicy,
+  type PromptTemplate,
+  type PromptVersion,
+} from './intelligence';
+
+export {
   knowledgeChunk,
   knowledgeFailureReason,
   knowledgeSource,

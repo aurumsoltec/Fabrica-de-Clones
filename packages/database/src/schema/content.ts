@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, check, date, index, integer, jsonb, pgEnum, pgTable, text, timestamp,
+  bigint, boolean, check, date, index, integer, jsonb, pgEnum, pgTable, text, timestamp,
   unique, uuid, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { tenant } from './tenancy';
@@ -141,6 +141,10 @@ export const contextSnapshot = pgTable(
     channel: text('channel').notNull(),
     objective: text('objective').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** P10.03 AC-3 — the specific modelRef tier actually used, which may be a fallback (FF-09: opaque, never a vendor id). */
+    resolvedModelRef: text('resolved_model_ref'),
+    /** P10.01 AC-5 — truncation is recorded rather than silent. */
+    truncated: boolean('truncated').notNull().default(false),
   },
   (table) => [index('context_snapshot_item_idx').on(table.tenantId, table.contentItemId)],
 );

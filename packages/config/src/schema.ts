@@ -79,6 +79,19 @@ const workerShape = {
   /** P9.07 — archive/decompression bounds. */
   KNOWLEDGE_ARCHIVE_MAX_RATIO: z.coerce.number().positive().default(100),
   KNOWLEDGE_ARCHIVE_MAX_UNCOMPRESSED_BYTES: z.coerce.number().int().positive().default(200_000_000),
+
+  /**
+   * Intelligence engine (P10) — `intelligence-engine.md` §3, §4, FF-13. Every
+   * number the context builder and router use comes from here, never a
+   * literal at a call site.
+   */
+  INTELLIGENCE_DEFAULT_QUALITY_PROFILE: z.string().min(1).default('standard'),
+  /** P10.01 AC-5 — the data-region size ceiling; truncation past it is recorded, not silent. */
+  INTELLIGENCE_CONTEXT_MAX_CHARS: z.coerce.number().int().positive().default(40_000),
+  /** P10.07 — ISO 4217, the provider-cost ledger's recording currency. */
+  INTELLIGENCE_COST_CURRENCY: z.string().length(3).default('USD'),
+  /** P10.05 — voiceover pacing used to derive `script.estimated_duration_seconds` from word count. */
+  SCRIPT_WORDS_PER_MINUTE: z.coerce.number().int().positive().default(150),
 } as const;
 
 /**

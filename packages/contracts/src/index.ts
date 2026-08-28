@@ -260,6 +260,18 @@ export {
   type PayloadOf,
 } from './events/domain-event';
 
+// Intelligence engine — intelligence-engine.md §2, §3 (P10.05, P10.06)
+export {
+  MODEL_REF_TIERS,
+  TASK_NAMES,
+  modelRefTierSchema,
+  qualityProfileSchema,
+  taskNameSchema,
+  type ModelRefTier,
+  type QualityProfile,
+  type TaskName,
+} from './intelligence/task';
+
 // Knowledge engine — knowledge-engine.md §1, §2 (P9.01)
 export {
   KNOWLEDGE_FAILURE_REASONS,

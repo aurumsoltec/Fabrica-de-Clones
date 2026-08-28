@@ -126,6 +126,18 @@ const CHECKS = [
     story: 'P8.11',
     command: [process.execPath, [join(HERE, 'ff-06-content-item-write-authority.mjs')]],
   },
+  {
+    id: 'FF-09',
+    title: 'No model identifier appears outside configuration',
+    story: 'P10.08',
+    command: [process.execPath, [join(HERE, 'ff-09-model-identifier-isolation.mjs')]],
+  },
+  {
+    id: 'FF-27',
+    title: 'Prompt injection is contained (static half)',
+    story: 'P10.09',
+    command: [process.execPath, [join(HERE, 'ff-27-prompt-injection-containment.mjs')]],
+  },
 ];
 
 const results = [];
