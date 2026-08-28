@@ -33,6 +33,37 @@ function stateDir(name: string): string {
   return join(LOCK_ROOT, `${name}.state`);
 }
 
+/** True once a process no longer exists (a signal-0 kill probes liveness without sending anything). */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+/**
+ * A lock directory whose `pid` file names a process that no longer exists
+ * was left behind by a holder that was killed (SIGKILL, an OOM, a forced
+ * task stop) rather than one that released it through `releaseLock`'s
+ * `finally` — Node never ran that handler. Left alone, this is a permanent
+ * deadlock: every future `acquireLock` for this name spins to its own
+ * timeout forever, which is exactly what happened here (observed: every
+ * T01-T12 class-5 case failing on the same "timed out after 60000ms",
+ * traced to a `vyra-test-pg.lock` directory hours older than the run that
+ * hit it). Reclaiming a lock whose owner is provably dead is safe: nothing
+ * alive can still be relying on it.
+ */
+function reclaimIfStale(dir: string): void {
+  const pidFile = join(dir, 'pid');
+  if (!existsSync(pidFile)) return; // pre-existing lock dir from before this check existed; leave the timeout as the fallback
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  if (Number.isFinite(pid) && !processAlive(pid)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function acquireLock(name: string, timeoutMs = 60_000): void {
   mkdirSync(LOCK_ROOT, { recursive: true });
   const dir = lockDir(name);
@@ -40,9 +71,11 @@ function acquireLock(name: string, timeoutMs = 60_000): void {
   for (;;) {
     try {
       mkdirSync(dir);
+      writeFileSync(join(dir, 'pid'), String(process.pid), 'utf8');
       return;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      reclaimIfStale(dir);
       if (Date.now() > deadline) {
         throw new Error(`vyra test harness lock for "${name}" timed out after ${timeoutMs}ms`);
       }
