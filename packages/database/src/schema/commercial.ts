@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid,
+  bigint, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid,
 } from 'drizzle-orm/pg-core';
 import { tenant } from './tenancy';
 
@@ -75,12 +75,31 @@ export const billingCycle = pgTable(
     cycleEnd: timestamp('cycle_end', { withTimezone: true }).notNull(),
     status: billingCycleStatus('status').notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * P15.17 / ADR-0036 — manually entered by an ADMIN, never inferred from
+     * `subscription.payment_status`. NULL means "unknown", the same
+     * GATE-COST01 convention `provider_cost_entry.amount_micros` uses.
+     */
+    contractedRevenueMicros: bigint('contracted_revenue_micros', { mode: 'bigint' }),
+    contractedRevenueCurrency: text('contracted_revenue_currency'),
   },
   (table) => [
     unique('billing_cycle_subscription_id_cycle_start_key').on(table.subscriptionId, table.cycleStart),
     index('billing_cycle_tenant_idx').on(table.tenantId, table.subscriptionId),
     index('billing_cycle_tenant_active_idx').on(table.tenantId, table.status).where(sql`status = 'active'`),
     check('billing_cycle_end_after_start', sql`${table.cycleEnd} > ${table.cycleStart}`),
+    check(
+      'billing_cycle_contracted_revenue_currency_len',
+      sql`${table.contractedRevenueCurrency} IS NULL OR char_length(${table.contractedRevenueCurrency}) = 3`,
+    ),
+    check(
+      'billing_cycle_contracted_revenue_nonnegative',
+      sql`${table.contractedRevenueMicros} IS NULL OR ${table.contractedRevenueMicros} >= 0`,
+    ),
+    check(
+      'billing_cycle_contracted_revenue_paired',
+      sql`(${table.contractedRevenueMicros} IS NULL) = (${table.contractedRevenueCurrency} IS NULL)`,
+    ),
   ],
 );
 

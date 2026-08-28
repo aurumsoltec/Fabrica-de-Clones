@@ -1,21 +1,25 @@
 import { Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
+  contributionViewSchema,
   controlProviderCostsQuerySchema,
   controlUsageQuerySchema,
   controlUsageResponseSchema,
   createSubscriptionRequestSchema,
   planViewSchema,
   providerCostEntryViewSchema,
+  setContractedRevenueRequestSchema,
   subscriptionViewSchema,
   updatePaymentStatusRequestSchema,
   usageAdjustmentRequestSchema,
+  type ContributionView,
   type ControlProviderCostsQuery,
   type ControlUsageQuery,
   type ControlUsageResponse,
   type CreateSubscriptionRequest,
   type PlanView,
   type ProviderCostEntryView,
+  type SetContractedRevenueRequest,
   type SubscriptionView,
   type UpdatePaymentStatusRequest,
   type UsageAdjustmentRequest,
@@ -25,6 +29,7 @@ import { authenticatedRoute } from '@vyra/security';
 import {
   PLATFORM_TENANT_ID,
   adjustUsage,
+  computeContribution,
   createSubscription,
   getActiveBillingCycle,
   getCurrentSubscriptionForTenant,
@@ -33,7 +38,9 @@ import {
   listPlans,
   listProviderCosts,
   recordPaymentStatus,
+  setContractedRevenue,
   withTenant,
+  type ContributionResult,
   type TenantTransaction,
   type VyraDatabase,
 } from '@vyra/database';
@@ -45,6 +52,20 @@ import { AppError } from '../../../common/errors/app-error';
 
 function toPlanView(p: { id: string; code: string; name: string; minutesPerCycle: number | null; minimumBillableSeconds: number; features: Record<string, unknown> }): PlanView {
   return planViewSchema.parse(p);
+}
+
+function toContributionView(c: ContributionResult): ContributionView {
+  if (!c.available) return contributionViewSchema.parse({ available: false, cycleId: c.cycleId, reason: c.reason });
+  return contributionViewSchema.parse({
+    available: true,
+    cycleId: c.cycleId,
+    currency: c.currency,
+    revenueMicros: c.revenueMicros.toString(),
+    providerCostMicros: c.providerCostMicros.toString(),
+    infrastructureCostMicros: c.infrastructureCostMicros.toString(),
+    contributionMicros: c.contributionMicros.toString(),
+    hasEstimatedCost: c.hasEstimatedCost,
+  });
 }
 
 function toSubscriptionView(s: {
@@ -125,6 +146,7 @@ export class ControlCommercialController {
       const page = cycleId
         ? await listLedgerEntries(tx, { cycleId, cursor: query.cursor, limit: query.limit })
         : { entries: [], nextCursor: null };
+      const contribution = cycleId ? await computeContribution(tx, cycleId) : null;
       return controlUsageResponseSchema.parse({
         balance: {
           cycleId: cycleId ?? null,
@@ -138,7 +160,40 @@ export class ControlCommercialController {
           direction: e.direction, reasonCode: e.reasonCode, createdAt: e.createdAt.toISOString(), createdBy: e.createdBy,
         })),
         nextCursor: page.nextCursor,
+        contribution: contribution ? toContributionView(contribution) : null,
       });
+    });
+  }
+
+  /**
+   * `PATCH /control/billing-cycles/{id}/revenue` — ADR-0036 (P15.17). The
+   * only write path for `contracted_revenue_*`: manual, ADMIN-only, audited
+   * by `setContractedRevenue` itself. Never a gateway, never inferred.
+   */
+  @Patch('billing-cycles/:id/revenue')
+  @Guard(authenticatedRoute(['ADMIN'], { note: 'ADR-0036 — manual contracted revenue, audited.' }))
+  async setRevenue(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(setContractedRevenueRequestSchema) body: SetContractedRevenueRequest,
+  ) {
+    return withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      try {
+        const cycle = await setContractedRevenue(tx, {
+          cycleId: id,
+          amountMicros: BigInt(body.amountMicros),
+          currency: body.currency,
+          actorUserId: actor.userId,
+          correlationId: currentCorrelationId() ?? undefined,
+        });
+        return {
+          cycleId: cycle.id,
+          contractedRevenueMicros: cycle.contractedRevenueMicros?.toString() ?? null,
+          contractedRevenueCurrency: cycle.contractedRevenueCurrency,
+        };
+      } catch {
+        throw AppError.notFound();
+      }
     });
   }
 

@@ -497,6 +497,15 @@ async function callAs(role: RoleToken, routeKey: string) {
           reasonCode: 'matrix test',
         });
 
+    case 'PATCH /api/v1/control/billing-cycles/:id/revenue':
+      // Guard-allow signal only, same convention as the payment PATCH above:
+      // a non-existent cycle under a random tenant renders 404.
+      return request(t.server)
+        .patch(`/api/v1/control/billing-cycles/${randomUUID()}/revenue`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), amountMicros: '1000000', currency: 'USD' });
+
     case 'GET /api/v1/control/provider-costs':
       return request(t.server).get('/api/v1/control/provider-costs').set(cookie);
 
@@ -669,6 +678,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'PATCH /api/v1/control/subscriptions/:id/payment': onlyFor(['ADMIN']),
   'GET /api/v1/control/usage': onlyFor(['ADMIN']),
   'POST /api/v1/control/usage/adjustments': onlyFor(['ADMIN']),
+  'PATCH /api/v1/control/billing-cycles/:id/revenue': onlyFor(['ADMIN']),
   'GET /api/v1/control/provider-costs': onlyFor(['ADMIN']),
 
   // ── P15 gap closure — knowledge (api-contracts.md §3.6, §4) ─────────────

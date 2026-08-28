@@ -6,6 +6,7 @@ import { checkFf01 } from '../src/fitness/ff-01';
 import { createDatabase, type VyraDatabase } from '../src/pool';
 import { withTenant } from '../src/tenant-context';
 import {
+  computeContribution,
   createSubscription,
   deriveEntitlement,
   getActiveBillingCycle,
@@ -16,6 +17,7 @@ import {
   listPlans,
   openBillingCycle,
   recordPaymentStatus,
+  setContractedRevenue,
 } from '../src/subscription/operations';
 import { getUsageBalance } from '../src/usage/balance';
 import {
@@ -372,6 +374,139 @@ describe('getActiveBillingCycle / getEntitlement read helpers', () => {
       getEntitlement(tx, cycleId),
     );
     expect(entitlement?.entitlementSeconds).toBe(30 * 60);
+  });
+});
+
+describe('P15.17 AC-4 / ADR-0036 — setContractedRevenue and computeContribution', () => {
+  async function openCycle(cycleStart: Date, cycleEnd: Date) {
+    const growth = await getPlanByCode(admin as never, 'growth');
+    return withTenant(appDb, { tenantId: TENANT_A }, async (tx) => {
+      const subscription = await createSubscription(tx, { planId: growth!.id });
+      const cycle = await openBillingCycle(tx, { subscriptionId: subscription.id, cycleStart, cycleEnd });
+      return cycle.id;
+    });
+  }
+
+  async function insertCost(opts: {
+    tenantId: string;
+    provider: string;
+    amountMicros: bigint | null;
+    currency: string;
+    source: 'provider_api' | 'estimated' | 'manual';
+    recordedAt: Date;
+    costUnavailableReason?: string;
+  }) {
+    await admin.query(
+      `INSERT INTO provider_cost_entry
+         (id, tenant_id, provider, cost_type, provider_ref, amount_micros, currency, source, cost_unavailable_reason, recorded_at)
+       VALUES (gen_random_uuid(), $1, $2, 'video_render', gen_random_uuid()::text, $3, $4, $5, $6, $7)`,
+      [
+        opts.tenantId, opts.provider, opts.amountMicros?.toString() ?? null, opts.currency,
+        opts.source, opts.costUnavailableReason ?? null, opts.recordedAt,
+      ],
+    );
+  }
+
+  it('no contracted revenue recorded — available: false, reason: no_revenue', async () => {
+    const cycleId = await openCycle(new Date('2030-01-01T00:00:00Z'), new Date('2030-02-01T00:00:00Z'));
+    const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) => computeContribution(tx, cycleId));
+    expect(result).toEqual({ available: false, cycleId, reason: 'no_revenue' });
+  });
+
+  it('revenue recorded but no cost entries in the cycle window — reason: no_cost_data', async () => {
+    const cycleId = await openCycle(new Date('2030-02-01T00:00:00Z'), new Date('2030-03-01T00:00:00Z'));
+    await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
+      setContractedRevenue(tx, { cycleId, amountMicros: 10_000_000n, currency: 'USD', actorUserId: USER_ADMIN }),
+    );
+    const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) => computeContribution(tx, cycleId));
+    expect(result).toEqual({ available: false, cycleId, reason: 'no_cost_data' });
+  });
+
+  it('revenue minus provider cost minus AWS infra — never mixing the two cost buckets', async () => {
+    const cycleId = await openCycle(new Date('2030-03-01T00:00:00Z'), new Date('2030-04-01T00:00:00Z'));
+    await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
+      setContractedRevenue(tx, { cycleId, amountMicros: 10_000_000n, currency: 'USD', actorUserId: USER_ADMIN }),
+    );
+    await insertCost({
+      tenantId: TENANT_A, provider: 'heygen', amountMicros: 2_000_000n, currency: 'USD',
+      source: 'provider_api', recordedAt: new Date('2030-03-15T00:00:00Z'),
+    });
+    await insertCost({
+      tenantId: TENANT_A, provider: 'aws', amountMicros: 500_000n, currency: 'USD',
+      source: 'estimated', recordedAt: new Date('2030-03-16T00:00:00Z'),
+    });
+
+    const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) => computeContribution(tx, cycleId));
+    expect(result).toEqual({
+      available: true,
+      cycleId,
+      currency: 'USD',
+      revenueMicros: 10_000_000n,
+      providerCostMicros: 2_000_000n,
+      infrastructureCostMicros: 500_000n,
+      contributionMicros: 7_500_000n,
+      hasEstimatedCost: true,
+    });
+  });
+
+  it('a cost entry outside the cycle window is never included (temporal scoping)', async () => {
+    const cycleId = await openCycle(new Date('2030-04-01T00:00:00Z'), new Date('2030-05-01T00:00:00Z'));
+    await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
+      setContractedRevenue(tx, { cycleId, amountMicros: 10_000_000n, currency: 'USD', actorUserId: USER_ADMIN }),
+    );
+    await insertCost({
+      tenantId: TENANT_A, provider: 'heygen', amountMicros: 2_000_000n, currency: 'USD',
+      source: 'provider_api', recordedAt: new Date('2030-03-01T00:00:00Z'), // before the window
+    });
+    const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) => computeContribution(tx, cycleId));
+    expect(result).toEqual({ available: false, cycleId, reason: 'no_cost_data' });
+  });
+
+  it('a cost entry with an unavailable amount makes the total incomplete, never silently dropped (GATE-COST01)', async () => {
+    const cycleId = await openCycle(new Date('2030-05-01T00:00:00Z'), new Date('2030-06-01T00:00:00Z'));
+    await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
+      setContractedRevenue(tx, { cycleId, amountMicros: 10_000_000n, currency: 'USD', actorUserId: USER_ADMIN }),
+    );
+    await insertCost({
+      tenantId: TENANT_A, provider: 'heygen', amountMicros: null, currency: 'USD',
+      source: 'estimated', recordedAt: new Date('2030-05-15T00:00:00Z'), costUnavailableReason: 'no_usage_field',
+    });
+    const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) => computeContribution(tx, cycleId));
+    expect(result).toEqual({ available: false, cycleId, reason: 'no_cost_data' });
+  });
+
+  it('a cost entry in a different currency than revenue never gets subtracted implicitly', async () => {
+    const cycleId = await openCycle(new Date('2030-06-01T00:00:00Z'), new Date('2030-07-01T00:00:00Z'));
+    await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
+      setContractedRevenue(tx, { cycleId, amountMicros: 10_000_000n, currency: 'USD', actorUserId: USER_ADMIN }),
+    );
+    await insertCost({
+      tenantId: TENANT_A, provider: 'heygen', amountMicros: 2_000_000n, currency: 'EUR',
+      source: 'provider_api', recordedAt: new Date('2030-06-15T00:00:00Z'),
+    });
+    const result = await withTenant(appDb, { tenantId: TENANT_A }, (tx) => computeContribution(tx, cycleId));
+    expect(result).toEqual({ available: false, cycleId, reason: 'currency_mismatch' });
+  });
+
+  it('setContractedRevenue writes an audit_record in the same transaction', async () => {
+    const cycleId = await openCycle(new Date('2030-07-01T00:00:00Z'), new Date('2030-08-01T00:00:00Z'));
+    await withTenant(appDb, { tenantId: TENANT_A }, (tx) =>
+      setContractedRevenue(tx, { cycleId, amountMicros: 5_000_000n, currency: 'BRL', actorUserId: USER_ADMIN }),
+    );
+    const audit = await admin.query<{ c: string }>(
+      `SELECT count(*)::text AS c FROM audit_record
+        WHERE subject_type = 'billing_cycle' AND subject_id = $1
+          AND action = 'billing_cycle.contracted_revenue_set'`,
+      [cycleId],
+    );
+    expect(Number(audit.rows[0]!.c)).toBe(1);
+  });
+
+  it('the database rejects an amount with no currency, or a currency with no amount (paired CHECK)', async () => {
+    const cycleId = await openCycle(new Date('2030-08-01T00:00:00Z'), new Date('2030-09-01T00:00:00Z'));
+    await expect(
+      admin.query('UPDATE billing_cycle SET contracted_revenue_micros = 1000 WHERE id = $1', [cycleId]),
+    ).rejects.toThrow(/billing_cycle_contracted_revenue_paired/);
   });
 });
 

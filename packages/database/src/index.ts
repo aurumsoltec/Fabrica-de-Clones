@@ -112,9 +112,11 @@ export {
 } from './provider-cost/operations';
 
 export {
+  computeContribution,
   createSubscription,
   deriveEntitlement,
   getActiveBillingCycle,
+  getBillingCycle,
   getCurrentSubscriptionForTenant,
   getEntitlement,
   getPlanByCode,
@@ -124,12 +126,15 @@ export {
   listPlans,
   openBillingCycle,
   recordPaymentStatus,
+  setContractedRevenue,
   type BillingCycleRow,
+  type ContributionResult,
   type CreateSubscriptionInput,
   type EntitlementRow,
   type OpenBillingCycleInput,
   type PlanRow,
   type RecordPaymentStatusInput,
+  type SetContractedRevenueInput,
   type SubscriptionRow,
 } from './subscription/operations';
 

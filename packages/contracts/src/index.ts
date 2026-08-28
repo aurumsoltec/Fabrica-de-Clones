@@ -396,6 +396,8 @@ export {
   usageAdjustmentRequestSchema,
   providerCostEntryViewSchema,
   controlProviderCostsQuerySchema,
+  contributionViewSchema,
+  setContractedRevenueRequestSchema,
   type PlanView,
   type SubscriptionView,
   type PortalSubscriptionResponse,
@@ -408,6 +410,8 @@ export {
   type UsageAdjustmentRequest,
   type ProviderCostEntryView,
   type ControlProviderCostsQuery,
+  type ContributionView,
+  type SetContractedRevenueRequest,
 } from './commercial/requests';
 
 // P15 — Studio internal resources (api-contracts.md §4)

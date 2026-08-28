@@ -224,6 +224,9 @@ export interface BillingCycleRow {
   cycleEnd: Date;
   status: BillingCycleStatus;
   createdAt: Date;
+  /** P15.17/ADR-0036 — manual, optional, never inferred. `null` means unknown, never zero. */
+  contractedRevenueMicros: bigint | null;
+  contractedRevenueCurrency: string | null;
 }
 
 interface BillingCycleRowDb {
@@ -234,6 +237,8 @@ interface BillingCycleRowDb {
   cycle_end: Date;
   status: BillingCycleStatus;
   created_at: Date;
+  contracted_revenue_micros: string | null;
+  contracted_revenue_currency: string | null;
 }
 
 const mapBillingCycle = (r: BillingCycleRowDb): BillingCycleRow => ({
@@ -244,6 +249,8 @@ const mapBillingCycle = (r: BillingCycleRowDb): BillingCycleRow => ({
   cycleEnd: r.cycle_end,
   status: r.status,
   createdAt: r.created_at,
+  contractedRevenueMicros: r.contracted_revenue_micros === null ? null : BigInt(r.contracted_revenue_micros),
+  contractedRevenueCurrency: r.contracted_revenue_currency,
 });
 
 export interface OpenBillingCycleInput {
@@ -290,6 +297,141 @@ export async function getActiveBillingCycle(
     [tx.tenantId, subscriptionId],
   );
   return result.rows[0] ? mapBillingCycle(result.rows[0]) : null;
+}
+
+export async function getBillingCycle(tx: TenantTransaction, cycleId: string): Promise<BillingCycleRow | null> {
+  const result = await tx.client.query<BillingCycleRowDb>(
+    'SELECT * FROM billing_cycle WHERE tenant_id = $1 AND id = $2',
+    [tx.tenantId, cycleId],
+  );
+  return result.rows[0] ? mapBillingCycle(result.rows[0]) : null;
+}
+
+/**
+ * P15.17/ADR-0036 — the only writer of `contracted_revenue_*`. Manual,
+ * ADMIN-only, audited; never inferred from `payment_status` or any other
+ * column, and never a float (integer micros, matching
+ * `provider_cost_entry.amount_micros`'s existing convention).
+ */
+export interface SetContractedRevenueInput {
+  cycleId: string;
+  amountMicros: bigint;
+  currency: string;
+  actorUserId: string;
+  correlationId?: string;
+}
+
+export async function setContractedRevenue(
+  tx: TenantTransaction,
+  input: SetContractedRevenueInput,
+): Promise<BillingCycleRow> {
+  const before = await getBillingCycle(tx, input.cycleId);
+  if (!before) throw new Error(`setContractedRevenue: billing cycle ${input.cycleId} not found`);
+
+  const updated = await tx.client.query<BillingCycleRowDb>(
+    `UPDATE billing_cycle SET contracted_revenue_micros = $1, contracted_revenue_currency = $2
+      WHERE id = $3 AND tenant_id = $4
+      RETURNING *`,
+    [input.amountMicros.toString(), input.currency, input.cycleId, tx.tenantId],
+  );
+  const after = mapBillingCycle(updated.rows[0]!);
+
+  await tx.client.query(
+    `INSERT INTO audit_record
+       (id, tenant_id, actor_user_id, actor_type, action, subject_type, subject_id,
+        correlation_id, metadata, retain_until)
+     VALUES ($1, $2, $3, 'internal', 'billing_cycle.contracted_revenue_set', 'billing_cycle', $4,
+             $5, $6, now() + interval '5 years')`,
+    [
+      randomUUID(), tx.tenantId, input.actorUserId, input.cycleId,
+      input.correlationId ?? null,
+      JSON.stringify({
+        before: {
+          amountMicros: before.contractedRevenueMicros?.toString() ?? null,
+          currency: before.contractedRevenueCurrency,
+        },
+        after: { amountMicros: after.contractedRevenueMicros?.toString() ?? null, currency: after.contractedRevenueCurrency },
+      }),
+    ],
+  );
+
+  return after;
+}
+
+/**
+ * P15.17 AC-4 (`provider-cost-ledger.md` §1): "contribution = revenue -
+ * provider_costs - allocable_infrastructure", computed only from these two
+ * separate ledgers (`billing_cycle.contracted_revenue_*` and
+ * `provider_cost_entry`), never by mixing a client-usage row with a VYRA-cost
+ * row (FR-PC01). `provider_cost_entry` carries no `cycle_id`, so the window
+ * is the cycle's own `[cycle_start, cycle_end)`, matching how every other
+ * per-cycle usage read in this module already scopes by that range.
+ *
+ * Every "cannot compute" path returns an explicit reason rather than a
+ * fabricated number (GATE-COST01, RISK-14, ADR-0036): no revenue recorded,
+ * a cost entry in the window with no `amount_micros` (an *incomplete* total
+ * is never silently under-counted), or a cost entry in a currency that does
+ * not match the recorded revenue (arithmetic across currencies is never
+ * performed implicitly).
+ */
+export type ContributionResult =
+  | {
+      available: true;
+      cycleId: string;
+      currency: string;
+      revenueMicros: bigint;
+      providerCostMicros: bigint;
+      infrastructureCostMicros: bigint;
+      contributionMicros: bigint;
+      /** `provider_cost_entry.source === 'estimated'` for at least one summed row (GATE-COST01/RISK-14). */
+      hasEstimatedCost: boolean;
+    }
+  | { available: false; cycleId: string; reason: 'no_revenue' | 'no_cost_data' | 'currency_mismatch' };
+
+export async function computeContribution(tx: TenantTransaction, cycleId: string): Promise<ContributionResult> {
+  const cycle = await getBillingCycle(tx, cycleId);
+  if (!cycle) throw new Error(`computeContribution: billing cycle ${cycleId} not found`);
+  if (cycle.contractedRevenueMicros === null || cycle.contractedRevenueCurrency === null) {
+    return { available: false, cycleId, reason: 'no_revenue' };
+  }
+
+  const costs = await tx.client.query<{
+    provider: string;
+    amount_micros: string | null;
+    currency: string;
+    source: string;
+  }>(
+    `SELECT provider, amount_micros, currency, source FROM provider_cost_entry
+      WHERE tenant_id = $1 AND recorded_at >= $2 AND recorded_at < $3`,
+    [tx.tenantId, cycle.cycleStart, cycle.cycleEnd],
+  );
+  if (costs.rows.length === 0) return { available: false, cycleId, reason: 'no_cost_data' };
+
+  let providerCostMicros = 0n;
+  let infrastructureCostMicros = 0n;
+  let hasEstimatedCost = false;
+
+  for (const row of costs.rows) {
+    if (row.amount_micros === null) return { available: false, cycleId, reason: 'no_cost_data' };
+    if (row.currency !== cycle.contractedRevenueCurrency) {
+      return { available: false, cycleId, reason: 'currency_mismatch' };
+    }
+    if (row.source === 'estimated') hasEstimatedCost = true;
+    const amount = BigInt(row.amount_micros);
+    if (row.provider === 'aws') infrastructureCostMicros += amount;
+    else providerCostMicros += amount;
+  }
+
+  return {
+    available: true,
+    cycleId,
+    currency: cycle.contractedRevenueCurrency,
+    revenueMicros: cycle.contractedRevenueMicros,
+    providerCostMicros,
+    infrastructureCostMicros,
+    contributionMicros: cycle.contractedRevenueMicros - providerCostMicros - infrastructureCostMicros,
+    hasEstimatedCost,
+  };
 }
 
 // ── entitlement derivation ───────────────────────────────────────────────

@@ -107,12 +107,57 @@ export const controlUsageQuerySchema = z.object({
 });
 export type ControlUsageQuery = z.infer<typeof controlUsageQuerySchema>;
 
+/**
+ * P15.17 AC-4 / ADR-0036 ("contracted_revenue") — `provider-cost-ledger.md`
+ * §1's `contribution = revenue - provider_costs - allocable_infrastructure`,
+ * computed only when an explicit `contracted_revenue_micros` and a complete,
+ * currency-matching set of `provider_cost_entry` rows both exist for the
+ * cycle. The `available: false` branch is not an error state — it is the
+ * honest "not yet computable" result GATE-COST01/RISK-14 require, never a
+ * fabricated zero.
+ */
+export const contributionViewSchema = z.discriminatedUnion('available', [
+  z.object({
+    available: z.literal(true),
+    cycleId: z.string().uuid(),
+    currency: z.string(),
+    revenueMicros: z.string(),
+    providerCostMicros: z.string(),
+    infrastructureCostMicros: z.string(),
+    contributionMicros: z.string(),
+    hasEstimatedCost: z.boolean(),
+  }),
+  z.object({
+    available: z.literal(false),
+    cycleId: z.string().uuid(),
+    reason: z.enum(['no_revenue', 'no_cost_data', 'currency_mismatch']),
+  }),
+]);
+export type ContributionView = z.infer<typeof contributionViewSchema>;
+
 export const controlUsageResponseSchema = z.object({
   balance: usageCycleResponseSchema,
   entries: z.array(usageLedgerEntryViewSchema),
   nextCursor: z.string().nullable(),
+  /** `null` only when no cycle was resolved at all (no active subscription/cycle) — distinct from `available: false`. */
+  contribution: contributionViewSchema.nullable(),
 });
 export type ControlUsageResponse = z.infer<typeof controlUsageResponseSchema>;
+
+/**
+ * `PATCH /control/billing-cycles/{id}/revenue` — the only write path for
+ * `contracted_revenue_*` (ADR-0036). Both fields are required together,
+ * matching `billing_cycle`'s own paired CHECK constraint: there is no way to
+ * record "a currency but no amount" through this route.
+ */
+export const setContractedRevenueRequestSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    amountMicros: z.string().regex(/^\d+$/, 'integer micros, never a float'),
+    currency: z.string().length(3),
+  })
+  .strict();
+export type SetContractedRevenueRequest = z.infer<typeof setContractedRevenueRequestSchema>;
 
 /** `POST /control/usage/adjustments` — the only write path into the ledger outside the workflow engine (api-contracts.md §5). */
 export const usageAdjustmentRequestSchema = z
