@@ -244,6 +244,17 @@ export {
   type ListContentItemsQuery,
 } from './content/content-item';
 
+// ADR-0036 — GET /content-items/{id}/script (P15.06 dependency closure)
+export {
+  scriptProvenanceSchema,
+  scriptStatusSchema,
+  scriptRevisionSummarySchema,
+  scriptDetailSchema,
+  type ScriptProvenance,
+  type ScriptRevisionSummary,
+  type ScriptDetailView,
+} from './content/script';
+
 export {
   qaVerdictRequestSchema,
   rejectRequestSchema,
@@ -347,6 +358,16 @@ export {
   type StudioListKnowledgeSourcesQuery,
 } from './knowledge/requests';
 
+// ADR-0036 — GET /studio/retrieval-traces/{id} (P15.12 dependency closure)
+export {
+  retrievedChunkViewSchema,
+  retrievalTraceDetailSchema,
+  studioRetrievalTraceQuerySchema,
+  type RetrievedChunkView,
+  type RetrievalTraceDetailView,
+  type StudioRetrievalTraceQuery,
+} from './knowledge/retrieval-trace';
+
 // P15 — media asset metadata + signed URL (api-contracts.md §3.4)
 export {
   mediaAssetViewSchema,
@@ -390,13 +411,25 @@ export {
   studioTenantViewSchema,
   studioListContentItemsQuerySchema,
   studioQueueDepthSchema,
+  sqsQueueMetricsSchema,
   studioQueuesResponseSchema,
+  studioQaQueueItemSchema,
+  studioQaQueueResponseSchema,
   studioIngestionRetryRequestSchema,
+  studioReconcileGenerationAttemptRequestSchema,
+  studioReconcileOutcomeSchema,
+  studioReconcileResponseSchema,
   type StudioTenantView,
   type StudioListContentItemsQuery,
   type StudioQueueDepth,
+  type SqsQueueMetrics,
   type StudioQueuesResponse,
+  type StudioQaQueueItem,
+  type StudioQaQueueResponse,
   type StudioIngestionRetryRequest,
+  type StudioReconcileGenerationAttemptRequest,
+  type StudioReconcileOutcome,
+  type StudioReconcileResponse,
 } from './studio/requests';
 
 // P15 — Control administration: tenants, audit (api-contracts.md §5)
