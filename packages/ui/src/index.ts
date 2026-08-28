@@ -32,3 +32,5 @@ export * from './tokens/viz';
 export * from './charts/series';
 export * from './charts/palette';
 export * from './charts/chart';
+export * from './grid/virtualizer';
+export * from './grid/data-grid';

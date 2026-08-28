@@ -14,6 +14,7 @@ import {
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
   LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
+  DataGrid,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -106,6 +107,12 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['CalendarHeatGrid', (
     <CalendarHeatGrid key="34" label="Atividade" max={10}
       cells={[{ date: '2026-02-01', value: 3 }, { date: '2026-02-02', value: null }]} />
+  )],
+  ['DataGrid', (
+    <DataGrid key="35" caption="Itens"
+      columns={[{ id: 'n', header: 'Nome', truncation: 'none', render: (r: { id: string; name: string }) => r.name, sortable: true }]}
+      rows={[{ id: '1', name: 'Alpha' }, { id: '2', name: 'Beta' }]}
+      rowKey={(r: { id: string; name: string }) => r.id} />
   )],
 ];
 
