@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  MonthGrid, WeekColumns, AgendaList, Banner, translate,
+  MonthGrid, WeekColumns, AgendaList, Banner, EmptyState, translate,
   CALENDAR_VIEWS, type CalendarView, type CalendarItem, type DragTarget,
 } from '@vyra/ui';
 import { rescheduleItemAction } from '../../actions/calendar-actions';
@@ -145,6 +145,11 @@ export function CalendarView({
           tone="warning"
           message={translate('calendar.conflictWarning', undefined, { count: conflicts.length })}
         />
+      )}
+
+      {/* §19.1 `filtered` — data may well exist outside this period; the grid keeps its frame either way. */}
+      {items.length === 0 && (
+        <EmptyState kind="filtered" title={translate('calendar.emptyPeriodTitle')} body={translate('calendar.emptyPeriodBody')} onClearFilters={() => router.push('/portal/calendar')} />
       )}
 
       <div className="vyra-calendar-layout">

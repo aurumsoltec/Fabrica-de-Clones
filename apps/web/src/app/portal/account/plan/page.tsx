@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { Card, Meter, Banner, translate } from '@vyra/ui';
+import { Card, Meter, Banner, EmptyState, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
@@ -94,7 +94,7 @@ export default async function PlanPage() {
             </p>
           </>
         ) : (
-          <p className="vyra-type-body-md">{translate('plan.noActiveCycle')}</p>
+          <EmptyState kind="absent-by-design" title={translate('plan.noActiveCycleTitle')} body={translate('plan.noActiveCycle')} />
         )}
       </Card>
 
@@ -111,7 +111,7 @@ export default async function PlanPage() {
             )}
           </div>
         ) : (
-          <p className="vyra-type-body-md">{translate('plan.noSubscription')}</p>
+          <EmptyState kind="absent-by-design" title={translate('plan.noSubscriptionTitle')} body={translate('plan.noSubscription')} />
         )}
         {/* ADR-0029/NG6 — stated as a deliberate absence, never "coming soon". */}
         <p className="vyra-type-body-sm">{translate('plan.selfServePaymentAbsent')}</p>

@@ -47,7 +47,7 @@ describe('P21.04 AC-3 — the channel selector lists connected channels only', (
   it('renders a first-run message inside the channel field, not an unusable empty select, when nothing is connected', () => {
     render(<ContentRequestForm blockedReason={null} connectedChannels={[]} />);
     expect(screen.queryByLabelText('Canal')).not.toBeInTheDocument();
-    expect(screen.getByText(/Nenhum canal conectado ainda/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Nenhum canal conectado ainda/).length).toBeGreaterThan(0);
   });
 });
 

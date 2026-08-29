@@ -186,6 +186,12 @@ const CHECKS = [
     story: 'P21.01',
     command: [process.execPath, [join(HERE, 'portal-vocabulary-lint.mjs')]],
   },
+  {
+    id: 'Portal-coverage',
+    title: 'Every Portal §31 blueprint has an implemented loading/empty/error/denied state',
+    story: 'P21.11',
+    command: [process.execPath, [join(HERE, 'portal-blueprint-coverage.mjs')]],
+  },
 ];
 
 const results = [];

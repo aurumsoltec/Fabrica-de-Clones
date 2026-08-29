@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, Banner, MediaPlayer, translate, type SignedMediaSource } from '@vyra/ui';
+import { Card, Banner, MediaPlayer, Skeleton, translate, type SignedMediaSource } from '@vyra/ui';
 import { requestSignedMediaUrl } from '../../../actions/content-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
@@ -27,6 +27,11 @@ export function ReadOnlyVideo({ itemId, tenantVideoApprovalMode }: { itemId: str
   return (
     <Card variant="panel" title={translate('library.view')}>
       {presentation && <p className="vyra-type-body-sm">{presentation.message}</p>}
+      {!source && !presentation && (
+        <Skeleton loading>
+          <div className="vyra-video-skeleton-frame" style={{ aspectRatio: '16 / 9' }} />
+        </Skeleton>
+      )}
       {source && <MediaPlayer source={source} title={translate('library.view')} onRequestRefresh={() => requestSignedMediaUrl(itemId)} />}
       {tenantVideoApprovalMode === 'AUTO' && (
         <Banner scope="region" tone="neutral" message={translate('videoApproval.autoPolicyNote')} />

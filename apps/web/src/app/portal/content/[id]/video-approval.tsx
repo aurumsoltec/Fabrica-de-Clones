@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Banner, MediaPlayer, translate, BLOCKED_REASON_TABLE, type SignedMediaSource } from '@vyra/ui';
+import { Card, Button, Banner, MediaPlayer, Skeleton, translate, BLOCKED_REASON_TABLE, type SignedMediaSource } from '@vyra/ui';
 import {
   approveVideoAction,
   rejectVideoAction,
@@ -78,6 +78,11 @@ export function VideoApprovalSection({
       <Card variant="panel" title={translate('videoApproval.title')}>
         {loadErrorPresentation && (
           <Banner scope="region" tone="error" message={`${loadErrorPresentation.message} ${loadErrorPresentation.nextAction}`} />
+        )}
+        {!source && !loadErrorPresentation && (
+          <Skeleton loading>
+            <div className="vyra-video-skeleton-frame" style={{ aspectRatio: '16 / 9' }} />
+          </Skeleton>
         )}
         {source && (
           <MediaPlayer source={source} title={translate('videoApproval.title')} onRequestRefresh={() => requestSignedMediaUrl(itemId)} />

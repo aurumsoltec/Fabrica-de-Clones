@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { Button, TextInput, TextArea, Select, Banner, translate, BLOCKED_REASON_TABLE } from '@vyra/ui';
+import { Button, TextInput, TextArea, Select, Banner, EmptyState, translate, BLOCKED_REASON_TABLE } from '@vyra/ui';
 import { submitContentRequestAction, type FormActionState } from '../../../actions/content-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { BlockedReasonBanner } from '../../../../components/blocked-reason-banner';
@@ -87,9 +87,22 @@ export function ContentRequestForm({
               options={channelOptions}
             />
           ) : (
-            // AC-3 — `first-run` empty state inside the channel field itself
-            // rather than a select with nothing selectable.
-            <p className="vyra-type-body-sm">{translate('contentRequest.noChannelConnected')}</p>
+            // AC-3/§19.1 — a real `first-run` empty state inside the channel
+            // field itself, rather than a select with nothing selectable or
+            // a bare "no data" line.
+            <EmptyState
+              kind="first-run"
+              title={translate('contentRequest.noChannelConnectedTitle')}
+              body={translate('contentRequest.noChannelConnected')}
+              primaryAction={
+                disconnectedChannels[0] ? (
+                  <ConnectChannelButton
+                    platform={disconnectedChannels[0]}
+                    label={translate('channel.connectAction', undefined, { platform: translate(PLATFORM_LABEL_KEY[disconnectedChannels[0]]) })}
+                  />
+                ) : null
+              }
+            />
           )}
           <RequiredTag />
         </div>

@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { Card, Banner, TextInput, translate } from '@vyra/ui';
+import { Card, Banner, TextInput, EmptyState, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { ScopeReader } from '../../../../components/scope-reader';
@@ -73,6 +73,10 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
             <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
             <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
           </div>
+        )}
+
+        {!params.consentId && !loadError && (
+          <EmptyState kind="absent-by-design" title={translate('consent.noneLookedUpTitle')} body={translate('consent.noneLookedUpBody')} />
         )}
 
         {consent && (

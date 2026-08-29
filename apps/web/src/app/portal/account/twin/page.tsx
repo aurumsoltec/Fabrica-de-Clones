@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, Banner, translate } from '@vyra/ui';
+import { Card, StatusChip, Banner, EmptyState, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TwinElapsedTimer } from './twin-elapsed-timer';
@@ -63,12 +63,18 @@ export default async function TwinStatusPage() {
   return (
     <div>
       <Card variant="metric" title={translate('twinStatus.twinTitle')}>
-        <StatusChip vocabulary="twin" state={twinState} />
-        <p className="vyra-type-body-sm">{translate(`twinStatus.copy.${twinState}` as Parameters<typeof translate>[0])}</p>
-        {(twinState === 'provisioning' || twinState === 'draft') && (
-          <TwinElapsedTimer stepId="twin-account" label={translate('twinStatus.provisioningLabel')} />
+        {twinState === 'absent' ? (
+          <EmptyState kind="absent-by-design" title={translate('twinStatus.absentTitle')} body={translate('twinStatus.copy.absent')} />
+        ) : (
+          <>
+            <StatusChip vocabulary="twin" state={twinState} />
+            <p className="vyra-type-body-sm">{translate(`twinStatus.copy.${twinState}` as Parameters<typeof translate>[0])}</p>
+            {(twinState === 'provisioning' || twinState === 'draft') && (
+              <TwinElapsedTimer stepId="twin-account" label={translate('twinStatus.provisioningLabel')} />
+            )}
+            {twinState === 'revoked' && <Banner scope="region" tone="error" message={translate('twinStatus.revokedNotice')} />}
+          </>
         )}
-        {twinState === 'revoked' && <Banner scope="region" tone="error" message={translate('twinStatus.revokedNotice')} />}
       </Card>
 
       <Card variant="metric" title={translate('twinStatus.voiceTitle')}>
