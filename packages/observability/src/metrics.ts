@@ -36,6 +36,7 @@ export const METRIC_DOMAINS = [
   'outbox',
   'reconciliation',
   'routing',
+  'security',
 ] as const;
 export type MetricDomain = (typeof METRIC_DOMAINS)[number];
 
@@ -110,6 +111,7 @@ export const METRIC_CATALOG: readonly MetricDefinition[] = [
   metric('usage.commit.count', 'usage', 'Count', ['tenantId'], 'Ledger commits (T11).'),
   metric('usage.release.count', 'usage', 'Count', ['tenantId'], 'Reservation releases (T12/T21/T22).'),
   metric('usage.adjustment.count', 'usage', 'Count', ['tenantId'], 'Manual ledger adjustments.'),
+  metric('usage.commit_violation.count', 'usage', 'Count', [], 'observability.md §4 "Usage commit constraint violation rate" — a usage_commit_once unique-index violation, which indicates retry pathology (FF-07).'),
 
   // Cost — provider cost per period, per tenant, per attempt.
   metric('cost.provider.amount_micros', 'cost', 'None', ['provider', 'costType', 'tenantId', 'source'], 'Provider cost recorded, in micros of provider_cost_entry.currency (GATE-COST01: source labels estimated vs provider_api).'),
@@ -144,6 +146,11 @@ export const METRIC_CATALOG: readonly MetricDefinition[] = [
   // Deferred signal — reconciliation loop lag + stuck-item counts (P7.07 AC-4).
   metric('reconciliation.loop_lag_ms', 'reconciliation', 'Milliseconds', ['loop'], 'Wall time a reconciliation pass took to complete.'),
   metric('reconciliation.stuck_items.count', 'reconciliation', 'Count', ['loop'], 'Items the pass found stuck beyond their reconciliation window.'),
+
+  // observability.md §4's "Secret scan finding" alarm — published by the CI
+  // security/static stage (FF-19), never by a running application process;
+  // catalogued here so the alarm (P16.02) and this emitter share one name.
+  metric('security.secret_scan_finding.count', 'security', 'Count', [], 'FF-19 findings from the CI security/static stage.'),
 ] as const;
 
 const CATALOG_BY_NAME: ReadonlyMap<string, MetricDefinition> = new Map(

@@ -11,3 +11,8 @@ output "master_user_secret_arn" {
 output "db_security_group_id" {
   value = aws_security_group.db.id
 }
+
+output "identifier" {
+  description = "P16.02 — the AWS/RDS CloudWatch dimension (DBInstanceIdentifier) the CPU/connections alarms key off."
+  value       = aws_db_instance.this.identifier
+}

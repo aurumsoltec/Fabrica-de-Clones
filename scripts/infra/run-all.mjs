@@ -23,7 +23,10 @@ const CHECKS = [
   { id: 's3-security', story: 'P17.04', script: 'check-s3-security.mjs', args: ['infra'] },
   { id: 'queue-reconciliation', story: 'P17.06', script: 'check-queue-reconciliation.mjs', args: ['.'] },
   { id: 'least-privilege', story: 'P17.07', script: 'check-least-privilege.mjs', args: ['infra'] },
-  { id: 'observability-boundary', story: 'P17.12', script: 'check-observability-boundary.mjs', args: ['infra'] },
+  { id: 'observability-boundary', story: 'P17.12', script: 'check-observability-boundary.mjs', args: ['infra/modules/observability'] },
+  { id: 'alarm-inventory', story: 'P16.02', script: 'check-alarm-inventory.mjs', args: ['--root', 'infra/modules/alarms'] },
+  { id: 'runbook-index', story: 'P16.03', script: 'check-runbook-index.mjs', args: ['--root', 'docs/runbooks'] },
+  { id: 'dashboard-inventory', story: 'P16.08', script: 'check-dashboard-inventory.mjs', args: ['--root', 'infra/modules/dashboards'] },
 ];
 
 const results = [];

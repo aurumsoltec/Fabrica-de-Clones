@@ -14,8 +14,8 @@ describe('P17.12 AC-5 / NG2 — no alarm or dashboard resource in P17', () => {
     expect(violations.some((v) => v.type === 'aws_cloudwatch_metric_alarm')).toBe(true);
   });
 
-  it('the real infra/ tree is green', () => {
-    const { ok, violations } = checkObservabilityBoundary(join(REPO_ROOT, 'infra'));
+  it('the real infra/modules/observability substrate is green', () => {
+    const { ok, violations } = checkObservabilityBoundary(join(REPO_ROOT, 'infra', 'modules', 'observability'));
     expect(ok, JSON.stringify(violations)).toBe(true);
   });
 });

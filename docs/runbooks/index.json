@@ -1,0 +1,19 @@
+[
+  { "docRow": "DLQ non-empty", "severity": "high", "runbook": "dlq-redrive.md", "owner": "on-call engineer" },
+  { "docRow": "Queue oldest-message age", "severity": "high", "runbook": "queue-age.md", "owner": "on-call engineer" },
+  { "docRow": "API 5xx rate", "severity": "high", "runbook": "api-5xx-rate.md", "owner": "on-call engineer" },
+  { "docRow": "API P95 latency", "severity": "medium", "runbook": "api-latency.md", "owner": "on-call engineer" },
+  { "docRow": "Compute CPU/memory", "severity": "medium", "runbook": "compute-pressure.md", "owner": "on-call engineer" },
+  { "docRow": "RDS CPU / connections", "severity": "medium", "runbook": "database-pressure.md", "owner": "on-call engineer" },
+  { "docRow": "Disk", "severity": "medium", "runbook": "disk-pressure.md", "owner": "on-call engineer" },
+  { "docRow": "Provider breaker open", "severity": "high", "runbook": "provider-breaker-open.md", "owner": "on-call engineer" },
+  { "docRow": "Provider auth error", "severity": "critical", "runbook": "provider-authentication-failure.md", "owner": "on-call engineer + operations manager" },
+  { "docRow": "Provider low balance", "severity": "high", "runbook": "provider-low-balance.md", "owner": "operations manager" },
+  { "docRow": "Consent revocation propagation failed", "severity": "critical", "runbook": "consent-propagation-failure.md", "owner": "on-call engineer + governance owner" },
+  { "docRow": "Render stuck in RENDERING", "severity": "high", "runbook": "render-stuck.md", "owner": "on-call engineer" },
+  { "docRow": "Ingestion failed after retry budget", "severity": "high", "runbook": "ingestion-recovery.md", "owner": "operations manager" },
+  { "docRow": "Committed generation without ingested asset", "severity": "high", "runbook": "committed-without-asset.md", "owner": "on-call engineer" },
+  { "docRow": "QA queue oldest item age", "severity": "medium", "runbook": "qa-queue-age.md", "owner": "QA lead" },
+  { "docRow": "Usage commit constraint violation rate", "severity": "high", "runbook": "usage-commit-violation.md", "owner": "on-call engineer" },
+  { "docRow": "Secret scan finding", "severity": "critical", "runbook": "secret-scan-finding.md", "owner": "security owner" }
+]

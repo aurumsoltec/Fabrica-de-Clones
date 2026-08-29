@@ -80,6 +80,26 @@ module "observability" {
   tags           = local.tags
 }
 
+module "alarms" {
+  source           = "../alarms"
+  environment      = var.environment
+  metric_namespace = module.observability.metric_namespace
+  alert_topic_arn  = module.observability.alert_topic_arn
+  alert_email      = var.alert_email
+  kms_key_arn      = module.kms.workload_key_arn
+  ec2_instance_id  = module.ec2.instance_id
+  rds_identifier   = module.rds.identifier
+  tags             = local.tags
+}
+
+module "dashboards" {
+  source           = "../dashboards"
+  environment      = var.environment
+  metric_namespace = module.observability.metric_namespace
+  ec2_instance_id  = module.ec2.instance_id
+  rds_identifier   = module.rds.identifier
+}
+
 module "ecr" {
   source      = "../ecr"
   environment = var.environment
