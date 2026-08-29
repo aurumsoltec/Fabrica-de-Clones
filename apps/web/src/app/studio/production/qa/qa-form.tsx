@@ -19,7 +19,7 @@ const INITIAL_STATE: FormActionState = { error: null };
  * verdict control cannot submit one by simply reaching the submit button,
  * because the button itself stays disabled until an explicit choice exists.
  */
-export function QaForm() {
+export function QaForm({ contentItemId, tenantId }: { contentItemId?: string; tenantId?: string } = {}) {
   const [state, formAction, pending] = useActionState(submitQaVerdictAction, INITIAL_STATE);
   const [verdict, setVerdict] = useState<'pass' | 'fail' | null>(null);
   const error = errorPresentation(state.error);
@@ -28,8 +28,17 @@ export function QaForm() {
     <form action={formAction}>
       {error && <Banner scope="page" tone="error" message={`${error.message} ${error.nextAction}`} />}
 
-      <TextInput name="contentItemId" label={translate('studioQa.itemIdLabel')} required />
-      <TextInput name="tenantId" label={translate('studioQa.tenantIdLabel')} required />
+      {/* P22.06 AC-6 — arriving via the queue's own claim already names the item and tenant; typing them again would just invite a mismatch with the claim just taken. */}
+      {contentItemId ? (
+        <input type="hidden" name="contentItemId" value={contentItemId} />
+      ) : (
+        <TextInput name="contentItemId" label={translate('studioQa.itemIdLabel')} required />
+      )}
+      {tenantId ? (
+        <input type="hidden" name="tenantId" value={tenantId} />
+      ) : (
+        <TextInput name="tenantId" label={translate('studioQa.tenantIdLabel')} required />
+      )}
       <RadioGroup
         legend={translate('studioQa.verdictLabel')}
         name="verdict"
