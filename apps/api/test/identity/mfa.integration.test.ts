@@ -34,6 +34,32 @@ async function loginAndGetCookies(t: TestApp, email: string, password: string) {
   };
 }
 
+describe('GET /api/v1/auth/session while pending MFA (P24 real-browser finding)', () => {
+  it('succeeds with mfaVerified: false, rather than the blanket 401 that made apps/web\'s middleware unable to ever detect a pending-MFA session', async () => {
+    current = await bootTestApp();
+    const t = current;
+    const secret = newTestTotpSecret();
+    const user = await t.seedInternalUser({
+      internalRole: 'SUPER_ADMIN',
+      mfaEnrolled: true,
+      mfaSecretEncrypted: encryptTestMfaSecret(secret),
+    });
+    const login = await loginAndGetCookies(t, user.email, user.password);
+    expect(login.body.status).toBe('mfa_challenge_required');
+
+    // Before this fix, GET /session threw `unauthenticated` (401) for any
+    // session with mfaVerified: false, indistinguishable from no session at
+    // all — apps/web's middleware.ts calls exactly this endpoint to decide
+    // whether to route to /mfa/challenge, and a 401 made it redirect to
+    // /login instead, in an infinite loop, for every real MFA-mandatory
+    // login attempt through the actual web app.
+    const res = await request(t.server).get('/api/v1/auth/session').set('Cookie', login.cookieHeader);
+    expect(res.status).toBe(200);
+    expect(res.body.mfaVerified).toBe(false);
+    expect(res.body.role).toBe('SUPER_ADMIN');
+  });
+});
+
 describe('POST /api/v1/auth/mfa/enroll (AC-1 — shown once, never re-displayed)', () => {
   it('returns a secret and otpauth URI for a not-yet-enrolled user', async () => {
     current = await bootTestApp();
@@ -153,11 +179,24 @@ describe('POST /api/v1/auth/mfa/challenge (AC-3 — replay-safe)', () => {
     expect(login.status).toBe(200);
     expect(login.body.status).toBe('mfa_challenge_required');
 
-    // Pending MFA: the ordinary "my session" route is denied...
-    const blocked = await request(t.server).get('/api/v1/auth/session').set('Cookie', login.cookieHeader);
+    // Pending MFA: a real business route is denied...
+    const blocked = await request(t.server).get('/api/v1/control/tenants').set('Cookie', login.cookieHeader);
     expect(blocked.status).toBe(401);
 
-    // ...but the challenge route itself is reachable.
+    // ...GET /session is reachable (P24 real-browser finding) — it is a
+    // fifth, deliberate MFA_BOOTSTRAP_ACTIONS entry, the same exception
+    // already made for `logout`: a read of the caller's own
+    // already-partially-authenticated session (the metadata it discloses —
+    // role/email/tenantId — is exactly what the caller already knew by
+    // having typed this email and password) is what lets apps/web's
+    // middleware ever observe `mfaVerified: false` and route to
+    // `/mfa/challenge` at all; blocking it made that route unreachable
+    // through the real web app.
+    const ownSession = await request(t.server).get('/api/v1/auth/session').set('Cookie', login.cookieHeader);
+    expect(ownSession.status).toBe(200);
+    expect(ownSession.body.mfaVerified).toBe(false);
+
+    // ...and the challenge route itself is reachable.
     const challenge = await request(t.server)
       .post('/api/v1/auth/mfa/challenge')
       .set('Cookie', login.cookieHeader)
