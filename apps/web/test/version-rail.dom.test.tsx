@@ -11,9 +11,16 @@ import { translate } from '@vyra/ui';
 import { VersionRail, type ScriptRevisionSummary } from '../src/app/studio/production/scripts/version-rail';
 
 const TWO_VERSIONS: ScriptRevisionSummary[] = [
-  { id: 'v1', versionNumber: 1, status: 'rejected', wordCount: 3, createdAt: '2026-01-01T00:00:00Z', body: 'hello world today' },
-  { id: 'v2', versionNumber: 2, status: 'current', wordCount: 4, createdAt: '2026-01-02T00:00:00Z', body: 'hello there world today' },
+  { id: 'v1', versionNumber: 1, status: 'rejected', wordCount: 3, createdAt: '2026-01-01T00:00:00Z', body: 'hello world today', rejectionReason: 'Off-brand tone.' },
+  { id: 'v2', versionNumber: 2, status: 'current', wordCount: 4, createdAt: '2026-01-02T00:00:00Z', body: 'hello there world today', rejectionReason: null },
 ];
+
+describe('P22.03 AC-1 — a rejected version carries its rejection reason attached to it', () => {
+  it('shows the reason beside the rejected version', () => {
+    render(<VersionRail revisions={TWO_VERSIONS} maxScriptRevisions={5} />);
+    expect(screen.getByText('Off-brand tone.')).toBeInTheDocument();
+  });
+});
 
 describe('P22.03 AC-4 — the revision budget states the BLOCKED consequence before it happens', () => {
   it('shows the warning at the last permitted revision (2 versions = 1 used, max 2)', () => {

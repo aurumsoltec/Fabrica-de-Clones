@@ -23,6 +23,8 @@ export interface ScriptRevisionSummary {
   wordCount: number;
   createdAt: string;
   body: string;
+  /** P22.03 AC-1 — non-null only when `status === 'rejected'`. */
+  rejectionReason: string | null;
 }
 
 export interface VersionRailProps {
@@ -117,6 +119,9 @@ export function VersionRail({ revisions, maxScriptRevisions }: VersionRailProps)
             <span className="vyra-type-body-sm">
               {translate('versionRail.versionLabel', undefined, { version: v.versionNumber })} — {translate(STATUS_LABEL_KEY[v.status])}
             </span>
+            {v.status === 'rejected' && v.rejectionReason && (
+              <p className="vyra-type-body-sm vyra-tone-warning">{v.rejectionReason}</p>
+            )}
             <label className="vyra-type-body-sm">
               <input type="radio" name="compare-from" checked={compareFrom === v.id} onChange={() => setCompareFrom(v.id)} />
               {translate('versionRail.selectFrom')}

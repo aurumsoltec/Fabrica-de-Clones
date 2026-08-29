@@ -26,6 +26,8 @@ export const scriptRevisionSummarySchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
   /** ADR-0037 (P22.03) — added to the same existing `script` read so the version rail can diff without a new route. */
   body: z.string(),
+  /** ADR-0037 (P22.03 AC-1) — non-null only when `status === 'rejected'`. */
+  rejectionReason: z.string().nullable(),
 });
 export type ScriptRevisionSummary = z.infer<typeof scriptRevisionSummarySchema>;
 

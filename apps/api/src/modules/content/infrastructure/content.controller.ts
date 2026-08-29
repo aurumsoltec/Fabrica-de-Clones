@@ -274,6 +274,7 @@ export class ContentController {
         estimatedDurationSeconds: r.estimatedDurationSeconds,
         createdAt: r.createdAt.toISOString(),
         body: r.body,
+        rejectionReason: r.rejectionReason,
       })),
       tenantScriptApprovalMode,
       wordsPerMinute: this.scriptWordsPerMinute,

@@ -62,6 +62,8 @@ export interface ScriptSummary {
   createdAt: Date;
   /** ADR-0037 (P22.03) — the version rail's diff needs each version's text, not only its metadata. */
   body: string;
+  /** ADR-0037 (P22.03 AC-1) — non-null only when `status === 'rejected'`. */
+  rejectionReason: string | null;
 }
 
 /**

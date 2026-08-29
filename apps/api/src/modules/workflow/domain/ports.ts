@@ -68,7 +68,8 @@ export interface GenerationRepository {
   findScript(tenantId: string, id: string): Promise<ScriptRecord | null>;
   findCurrentScript(tenantId: string, contentItemId: string): Promise<ScriptRecord | null>;
   countScriptVersions(tenantId: string, contentItemId: string): Promise<number>;
-  supersedeScript(tenantId: string, id: string, status: 'superseded' | 'rejected'): Promise<void>;
+  /** ADR-0037 (P22.03 AC-1) — `reason` is stored only alongside `status: 'rejected'`; a plain `superseded` carries none. */
+  supersedeScript(tenantId: string, id: string, status: 'superseded' | 'rejected', reason?: string): Promise<void>;
 
   // ── generation_attempt (T08-T12) ──────────────────────────────────────
   insertGenerationAttempt(record: {

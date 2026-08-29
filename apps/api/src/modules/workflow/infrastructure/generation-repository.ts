@@ -93,9 +93,9 @@ export class PgGenerationRepository implements GenerationRepository {
     return Number(result.rows[0]!.count);
   }
 
-  async supersedeScript(tenantId: string, id: string, status: 'superseded' | 'rejected'): Promise<void> {
-    await this.client.query('UPDATE script SET status = $3 WHERE tenant_id = $1 AND id = $2', [
-      tenantId, id, status,
+  async supersedeScript(tenantId: string, id: string, status: 'superseded' | 'rejected', reason?: string): Promise<void> {
+    await this.client.query('UPDATE script SET status = $3, rejection_reason = $4 WHERE tenant_id = $1 AND id = $2', [
+      tenantId, id, status, reason ?? null,
     ]);
   }
 

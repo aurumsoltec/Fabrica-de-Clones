@@ -35,8 +35,8 @@ function renderWorkspace(overrides: Partial<Parameters<typeof ScriptWorkspace>[0
       readOnly={false}
       lockedBy={null}
       revisions={[
-        { id: 'v1', versionNumber: 1, status: 'rejected', wordCount: 5, createdAt: '2026-01-01T00:00:00Z', body: 'Old body.' },
-        { id: 'v2', versionNumber: 2, status: 'current', wordCount: 8, createdAt: '2026-01-02T00:00:00Z', body: 'Hello world. This is the rest of the script.' },
+        { id: 'v1', versionNumber: 1, status: 'rejected', wordCount: 5, createdAt: '2026-01-01T00:00:00Z', body: 'Old body.', rejectionReason: 'Tone mismatch.' },
+        { id: 'v2', versionNumber: 2, status: 'current', wordCount: 8, createdAt: '2026-01-02T00:00:00Z', body: 'Hello world. This is the rest of the script.', rejectionReason: null },
       ]}
       maxScriptRevisions={5}
       {...overrides}

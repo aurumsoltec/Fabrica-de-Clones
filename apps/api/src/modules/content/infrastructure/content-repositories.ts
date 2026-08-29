@@ -191,8 +191,9 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       estimated_duration_seconds: number;
       created_at: Date;
       body: string;
+      rejection_reason: string | null;
     }>(
-      `SELECT id, content_item_id, version_number, status, word_count, estimated_duration_seconds, created_at, body
+      `SELECT id, content_item_id, version_number, status, word_count, estimated_duration_seconds, created_at, body, rejection_reason
        FROM script WHERE tenant_id = $1 AND content_item_id = $2 ORDER BY version_number ASC`,
       [tenantId, contentItemId],
     );
@@ -202,6 +203,7 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       versionNumber: r.version_number,
       status: r.status,
       wordCount: r.word_count,
+      rejectionReason: r.rejection_reason,
       estimatedDurationSeconds: r.estimated_duration_seconds,
       createdAt: r.created_at,
       body: r.body,
