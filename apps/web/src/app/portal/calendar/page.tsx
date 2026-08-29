@@ -1,45 +1,42 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, translate } from '@vyra/ui';
-import { apiCall, ApiError } from '../../../lib/api';
+import { translate } from '@vyra/ui';
+import { ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
+import { fetchCalendarEntries, fetchConnectedChannels, fetchUnscheduledReadyItems } from '../../../lib/calendar-data';
+import { CalendarView } from './calendar-view';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
 
+function visibleRange(view: string | undefined, date: string): { from: string; to: string } {
+  const ref = new Date(`${date}T00:00:00Z`);
+  if (view === 'agenda') {
+    return { from: ref.toISOString(), to: new Date(ref.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() };
+  }
+  if (view === 'week') {
+    const start = new Date(ref);
+    start.setUTCDate(start.getUTCDate() - start.getUTCDay() - 7);
+    return { from: start.toISOString(), to: new Date(start.getTime() + 21 * 24 * 60 * 60 * 1000).toISOString() };
+  }
+  // month — six-week grid, generous padding either side.
+  const start = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth() - 1, 1));
+  const end = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth() + 2, 0));
+  return { from: start.toISOString(), to: end.toISOString() };
+}
 
 /**
- * P15.08 AC-2/AC-3 — the editorial calendar. Fields rendered are exactly
- * FR-CA01's set: channel (platform), date/time, campaign, status, mode and
- * external post id where present. Scheduling itself happens from the item
- * detail screen's own T17 action (not built as a separate calendar-side
- * scheduling form — the calendar here is a read view, per AC-3: "the screen
- * adds no scheduling semantics of its own").
+ * §27.1/§31.9 `portal-calendar`. Server component: real data, one round
+ * trip each for entries/channels/unscheduled; `CalendarView` (client) owns
+ * the interaction layer (drag, drawers, view switching).
  */
-interface CalendarEntry {
-  id: string;
-  contentItemId: string;
-  platform: string;
-  campaignId: string | null;
-  scheduledFor: string;
-  status: string;
-  mode: string;
-  externalPostId: string | null;
-}
-
-function defaultRange(): { from: string; to: string } {
-  const now = new Date();
-  const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const to = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-  return { from: from.toISOString(), to: to.toISOString() };
-}
-
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<{ view?: string; date?: string }>;
 }) {
   const params = await searchParams;
-  const { from, to } = { ...defaultRange(), ...params };
+  const date = params.date ?? new Date().toISOString().slice(0, 10);
+  const { from, to } = visibleRange(params.view, date);
 
   const jar = await cookies();
   const cookieHdr = jar
@@ -47,49 +44,22 @@ export default async function CalendarPage({
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 
-  let entries: CalendarEntry[] = [];
-  let loadError: string | null = null;
   try {
-    const result = await apiCall<{ data: CalendarEntry[] }>(
-      'GET',
-      `/calendar?${new URLSearchParams({ from, to }).toString()}`,
-      { cookieHeader: cookieHdr },
-    );
-    entries = result.body.data;
+    const [entries, channels, unscheduled] = await Promise.all([
+      fetchCalendarEntries(cookieHdr, from, to),
+      fetchConnectedChannels(cookieHdr),
+      fetchUnscheduledReadyItems(cookieHdr),
+    ]);
+    return <CalendarView entries={entries} channels={channels} unscheduled={unscheduled} />;
   } catch (err) {
-    loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
-  }
-
-  if (loadError) {
-    const presentation = errorPresentation(loadError);
+    const code = err instanceof ApiError ? err.problem.code : 'internal_error';
+    const presentation = errorPresentation(code);
     return (
-      <Card variant="panel" title={translate('calendar.loadErrorTitle')}>
+      <div>
+        <h1 className="vyra-type-heading-lg">{translate('calendar.title')}</h1>
         <p className="vyra-type-body-md">{presentation?.message}</p>
         <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
-      </Card>
+      </div>
     );
   }
-
-  return (
-    <Card variant="object" title={translate('calendar.title')} eyebrow={translate('calendar.rangeLabel', undefined, {
-      from: new Date(from).toLocaleDateString('pt-BR'),
-      to: new Date(to).toLocaleDateString('pt-BR'),
-    })}>
-      {entries.length === 0 ? (
-        <p className="vyra-type-body-md">{translate('calendar.empty')}</p>
-      ) : (
-        <ul className="vyra-calendar-list">
-          {entries.map((entry) => (
-            <li key={entry.id} className="vyra-calendar-row">
-              <span className="vyra-type-body-md">{entry.platform}</span>
-              <span className="vyra-type-body-sm">{new Date(entry.scheduledFor).toLocaleString('pt-BR')}</span>
-              <StatusChip vocabulary="publication" state={entry.status} />
-              <span className="vyra-type-body-sm">{entry.mode}</span>
-              {entry.externalPostId && <span className="vyra-type-body-sm">{entry.externalPostId}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
 }
