@@ -73,22 +73,43 @@ describe('AC-4 — nothing auto-advances', () => {
   });
 });
 
-describe('AC-3 (disclosed, currently unmet) — §10.3 restricts animatable properties to transform and opacity only', () => {
-  it('names the four pre-existing transitions on background/border-color/color, a real, disclosed gap this story finds but does not fix', () => {
-    // Deliberately not asserted as green: converting these four hover/active
-    // micro-transitions (Button, Switch, Segment, Combobox) to an opacity- or
-    // transform-only technique is a visual-behaviour change each of those
-    // primitives' own owner (P18) should make deliberately, not a mechanical
-    // rename this conformance sweep should force through. Recorded here so
-    // it is visible and named, not silently absent from the suite (ASM-P24-01
-    // — a defect this epic finds is fixed by the owning epic).
-    const offenders = [...CSS.matchAll(/\.([a-z-]+)\s*\{[^}]*transition:\s*(background|border-color|color)\b/g)]
-      .map((m) => `.${m[1]} transitions ${m[2]}`);
-    expect(offenders).toEqual([
-      '.vyra-combobox transitions border-color',
-      '.vyra-switch transitions background',
-      '.vyra-segment transitions background',
-      '.vyra-button transitions background',
-    ]);
+/**
+ * §10.3 restricts animatable properties to transform and opacity only. This
+ * scans every `transition:` declaration in the stylesheet (not just one
+ * selector at a time — a shared rule like `.vyra-input, .vyra-select,
+ * .vyra-textarea, .vyra-combobox { ... }` transitions all four at once) and
+ * flags any animated property outside {transform, opacity}.
+ */
+function forbiddenTransitionProperties(css) {
+  const offenders = [];
+  for (const match of css.matchAll(/transition:\s*([^;]+);/g)) {
+    const line = css.slice(0, match.index).split('\n').length;
+    const entries = match[1].split(',').map((e) => e.trim());
+    for (const entry of entries) {
+      const property = entry.split(/\s+/)[0];
+      if (property && !['transform', 'opacity'].includes(property)) {
+        offenders.push({ line, property, declaration: entry });
+      }
+    }
+  }
+  return offenders;
+}
+
+describe('AC-3 — §10.3 restricts animatable properties to transform and opacity only', () => {
+  it('P24.05 fixed the four found violations (Button, Switch, Segment, Combobox/Input/Select/Textarea) by making those state changes instant rather than eased — zero forbidden transitions remain', () => {
+    const offenders = forbiddenTransitionProperties(CSS);
+    expect(offenders, JSON.stringify(offenders, null, 2)).toEqual([]);
+  });
+
+  it('EX (seeded) — a reintroduced background/color/border-color transition is caught, naming the line and property', () => {
+    const seeded = `${CSS}\n.vyra-seeded { transition: background 200ms ease; }\n`;
+    const offenders = forbiddenTransitionProperties(seeded);
+    expect(offenders.length).toBe(1);
+    expect(offenders[0].property).toBe('background');
+  });
+
+  it('a legitimate transform/opacity transition (or a comma list of only those two) is never flagged', () => {
+    const clean = 'transition: transform 200ms ease, opacity 200ms ease;';
+    expect(forbiddenTransitionProperties(clean)).toEqual([]);
   });
 });

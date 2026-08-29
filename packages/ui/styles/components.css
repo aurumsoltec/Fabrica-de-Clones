@@ -225,9 +225,9 @@ body {
   border-radius: var(--vyra-radius-md);
   color: var(--vyra-text-primary);
   font-size: var(--vyra-type-body-md-size);
-  /* §10.3 permits only transform/opacity as animatable — the focus ring
-     itself (box-shadow) appears instantly; only the border-colour eases. */
-  transition: border-color var(--vyra-dur-fast) var(--vyra-ease-move);
+  /* §10.3 permits only transform/opacity as animatable — border-colour is
+     neither, so every state change (hover/focus/invalid/disabled) is an
+     instant snap rather than an eased colour transition (P24.05). */
 }
 .vyra-textarea {
   height: auto;
@@ -282,7 +282,8 @@ body {
   border-radius: var(--vyra-radius-full);
   background: var(--vyra-surface-3);
   border: 1px solid var(--vyra-border-default);
-  transition: background var(--vyra-dur-instant) var(--vyra-ease-move);
+  /* §10.3 — background is neither transform nor opacity; the checked/
+     unchecked track colour snaps instantly (P24.05). */
 }
 .vyra-switch[aria-checked="true"] { background: var(--vyra-accent-solid); border-color: var(--vyra-accent-solid); }
 
@@ -302,7 +303,8 @@ body {
   padding-inline: var(--vyra-space-4);
   border-radius: var(--vyra-radius-sm);
   color: var(--vyra-text-secondary);
-  transition: background var(--vyra-dur-base) var(--vyra-ease-move), color var(--vyra-dur-base) var(--vyra-ease-move);
+  /* §10.3 — background/colour are neither transform nor opacity; the
+     selected-segment change snaps instantly (P24.05). */
 }
 .vyra-segment[aria-selected="true"], .vyra-segment[data-selected="true"] {
   background: var(--vyra-surface-4);
@@ -341,7 +343,8 @@ body {
   border: 1px solid transparent;
   background: var(--vyra-accent-solid);
   color: var(--vyra-text-on-accent);
-  transition: background var(--vyra-dur-instant) var(--vyra-ease-move);
+  /* §10.3 — background is neither transform nor opacity; hover/active/
+     disabled all snap instantly rather than easing (P24.05). */
 }
 .vyra-button:hover { background: var(--vyra-accent-hover); }
 .vyra-button:active { background: var(--vyra-accent-pressed); }
