@@ -1,4 +1,5 @@
 import { Icon } from '../icons/icon';
+import { NAV_ICONS } from '../icons/nav-glyphs';
 import { translate } from '../i18n/strings';
 import { manifestDepth, type RouteManifestEntry } from './route-manifest';
 
@@ -110,6 +111,13 @@ function RailLink({
   disabledReason?: string;
 }) {
   const reasonId = `${entry.id}-disabled-reason`;
+  // P24 real-browser finding — `entry.icon` is never populated on the real,
+  // server-constructed manifests (a live component reference cannot cross
+  // the RSC server→client props boundary; see `route-manifest.ts`'s doc
+  // comment on the field), so the rail resolves the glyph itself, by id,
+  // from the client-bundled `NAV_ICONS` table. `entry.icon` stays available
+  // as an explicit override for callers that build a manifest client-side.
+  const glyph = entry.icon ?? NAV_ICONS[entry.id];
 
   // §23.3 — soft-disable: still focusable, still announced, the reason
   // discoverable rather than the item just quietly not navigating.
@@ -122,9 +130,9 @@ function RailLink({
         role="link"
         aria-disabled="true"
         aria-describedby={reasonId}
-        aria-label={collapsed && !entry.icon ? entry.label : undefined}
+        aria-label={collapsed && !glyph ? entry.label : undefined}
       >
-        {entry.icon && <Icon glyph={entry.icon} size={20} label={collapsed ? entry.label : undefined} />}
+        {glyph && <Icon glyph={glyph} size={20} label={collapsed ? entry.label : undefined} />}
         {!collapsed && <span className="vyra-type-label-md">{entry.label}</span>}
         <span id={reasonId} className="vyra-type-body-sm vyra-nav-rail-disabled-reason">{disabledReason}</span>
       </span>
@@ -138,13 +146,13 @@ function RailLink({
       data-active={active || undefined}
       aria-current={active ? 'page' : undefined}
       // Collapsed rail: the link's accessible name has to come from
-      // somewhere even when the caller supplied no icon (the icon, when
-      // present, carries its own label instead, so only one name source
-      // applies at a time).
-      aria-label={collapsed && !entry.icon ? entry.label : undefined}
+      // somewhere even when no icon resolves (the icon, when present,
+      // carries its own label instead, so only one name source applies at a
+      // time).
+      aria-label={collapsed && !glyph ? entry.label : undefined}
       onClick={onNavigate ? (event) => { event.preventDefault(); onNavigate(entry); } : undefined}
     >
-      {entry.icon && <Icon glyph={entry.icon} size={20} label={collapsed ? entry.label : undefined} />}
+      {glyph && <Icon glyph={glyph} size={20} label={collapsed ? entry.label : undefined} />}
       {!collapsed && <span className="vyra-type-label-md">{entry.label}</span>}
     </a>
   );

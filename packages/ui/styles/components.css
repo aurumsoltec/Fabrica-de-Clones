@@ -800,6 +800,22 @@ body {
   align-items: center;
   padding-inline: var(--vyra-space-5);
 }
+/*
+ * P24 real-browser finding — `surface-shell.tsx`'s topbar row (wordmark,
+ * per-surface extras, search trigger, notification bell, account button) had
+ * no layout rule at all: every surface's topbar rendered as an unspaced
+ * inline run of text and buttons. Portal's own green "Solicitar conteúdo"
+ * button and status badge carry their own padding, which happened to mask
+ * the defect there; Control, whose row has no such extras, ran its three
+ * plain-text buttons together with zero gap.
+ */
+.vyra-shell-topbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-4);
+  width: 100%;
+}
+.vyra-shell-topbar-row .vyra-shell-palette-trigger { margin-inline-start: auto; }
 .vyra-shell-rail {
   background: var(--vyra-surface-1);
   border-right: 1px solid var(--vyra-border-subtle);
@@ -856,6 +872,15 @@ body {
   color: var(--vyra-text-primary);
   box-shadow: inset 2px 0 0 var(--vyra-accent-solid); /* §9.2 — 2px indicator, not a border */
 }
+.vyra-nav-rail-item[data-disabled="true"], .vyra-nav-rail-item[aria-disabled="true"] { color: var(--vyra-text-tertiary); cursor: not-allowed; }
+/*
+ * §23.3's soft-disable reason is discoverable via `aria-describedby` on the
+ * item itself — it was never meant to render as visible body text (P24
+ * real-browser finding): with no rule at all for this class, every disabled
+ * rail item's reason painted as raw, unstyled, overlapping text stacked
+ * under its icon, in both the collapsed and the expanded rail.
+ */
+.vyra-nav-rail-disabled-reason { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .vyra-rail-collapse-toggle {
   margin-block-start: auto;
   padding: var(--vyra-space-3);

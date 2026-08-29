@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Check } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import {
   AppShell, ShellDataRegion, useRailCollapsed, railCollapsedStorageKey,
@@ -153,6 +154,27 @@ describe('P20.02 AC-1 — the rail renders solely from the manifest prop', () =>
     expect(source).not.toContain('CONTROL_IA');
     // The type import is fine and necessary; only the declared IA constants would be a defect.
   });
+
+  it('P24 real-browser finding — an entry with no `icon` field still renders a glyph, resolved by id from NAV_ICONS', () => {
+    // `manifest` above deliberately leaves `icon` unset on every entry, the
+    // same shape `apps/web`'s server-constructed PORTAL_IA/STUDIO_IA/CONTROL_IA
+    // manifests have (a live component reference cannot cross the RSC
+    // server->client props boundary — see `route-manifest.ts`'s doc comment).
+    render(<NavRail manifest={manifest} currentPath="/dashboard" collapsed={true} />);
+    const items = document.querySelectorAll('.vyra-nav-rail-item');
+    expect(items).toHaveLength(manifest.length);
+    for (const item of items) {
+      expect(item.querySelector('svg'), `${item.outerHTML} rendered no icon`).toBeTruthy();
+    }
+  });
+
+  it('an id absent from NAV_ICONS and with no explicit icon renders no glyph, but keeps its accessible name', () => {
+    const noIcon: RouteManifestEntry[] = [{ id: 'not-a-real-id', path: '/x', surface: 'portal', label: 'Mystery', l1: 'X' }];
+    render(<NavRail manifest={noIcon} currentPath="/x" collapsed={true} />);
+    const item = document.querySelector('.vyra-nav-rail-item')!;
+    expect(item.querySelector('svg')).toBeFalsy();
+    expect(item.getAttribute('aria-label')).toBe('Mystery');
+  });
 });
 
 describe('P20.02 AC-2 — the three declared information architectures', () => {
@@ -171,9 +193,21 @@ describe('P20.02 AC-3 — depth <= 3', () => {
   });
 
   it('validateManifestShape flags an entry missing its mandatory L1', () => {
-    const bad = [{ id: 'x', path: '/x', surface: 'portal', label: 'X', l1: '' }] as RouteManifestEntry[];
+    const bad = [
+      { id: 'x', path: '/x', surface: 'portal', label: 'X', l1: '', icon: Check },
+    ] as RouteManifestEntry[];
     expect(validateManifestShape(bad)).toHaveLength(1);
-    expect(validateManifestShape(PORTAL_IA as RouteManifestEntry[])).toEqual([]);
+  });
+
+  it('validateManifestShape flags an entry missing its icon (P24 real-browser finding) — a collapsed rail renders nothing without one', () => {
+    const bad = [{ id: 'x', path: '/x', surface: 'portal', label: 'X', l1: 'X' }] as RouteManifestEntry[];
+    expect(validateManifestShape(bad)).toHaveLength(1);
+  });
+
+  it('every declared entry across all three surfaces carries both an L1 and an icon', () => {
+    for (const entries of [PORTAL_IA, STUDIO_IA, CONTROL_IA]) {
+      expect(validateManifestShape(entries as RouteManifestEntry[])).toEqual([]);
+    }
   });
 });
 

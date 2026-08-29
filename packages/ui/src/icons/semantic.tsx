@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, Ban, Check, CircleDashed, CircleDot, Clock, Loader,
+  AlertTriangle, Ban, Bell, Check, CircleDashed, CircleDot, Clock, Loader,
   Facebook, Instagram, Linkedin, Youtube, Music2,
   type LucideIcon,
 } from 'lucide-react';
@@ -134,6 +134,15 @@ export function VyraMark({ context, label = 'VYRA' }: VyraMarkProps) {
   );
 }
 
+/**
+ * The notification bell — §3.4 (P20.04). Decorative: the button already
+ * carries its own `aria-label` (unread count or "notifications"), so the
+ * glyph needs no label of its own.
+ */
+export function BellGlyph() {
+  return createElement(Icon, { glyph: Bell as LucideIcon, size: 20 });
+}
+
 /** Exported for the conformance harness (P18.16). */
-export const SEMANTIC_ICON_EXPORTS = ['StatusIcon', 'ChannelMark', 'VyraMark'] as const;
+export const SEMANTIC_ICON_EXPORTS = ['StatusIcon', 'ChannelMark', 'VyraMark', 'BellGlyph'] as const;
 export { ICON_SIZE_VALUES };

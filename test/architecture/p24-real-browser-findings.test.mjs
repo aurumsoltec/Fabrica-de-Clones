@@ -64,3 +64,52 @@ describe('the auth-screen layout carries real CSS, not an unstyled class name', 
     expect(rule[0]).toMatch(/margin-inline:\s*auto/);
   });
 });
+
+/**
+ * P24 real-browser conformance finding, second pass — standing up a real
+ * backend and logging into Portal, Studio and Control in a real Chrome
+ * surfaced three more real, previously invisible rendering defects, all in
+ * `surface-shell.tsx`'s topbar/nav-rail chrome, none catchable by jsdom (no
+ * real layout/paint engine — components.css's own axe-contrast-rule comment
+ * makes the same point about colour):
+ *
+ *  1. `.vyra-shell-topbar-row` (the wordmark/search/bell/account row every
+ *     surface renders) had no CSS rule at all — every topbar's buttons ran
+ *     together with zero gap; Portal's own padded child components partly
+ *     masked it, Control's plain-text buttons did not.
+ *  2. `.vyra-nav-rail-disabled-reason` (§23.3's soft-disable reason,
+ *     `aria-describedby`-discoverable) also had no CSS rule — it rendered as
+ *     visible, unclipped, overlapping text under every disabled rail item.
+ *  3. `NotificationBell` never rendered a glyph at all when `unreadCount` was
+ *     0 (the only value any surface ever passes it today) — a fully empty,
+ *     invisible button.
+ */
+describe('the topbar row carries real flex/gap layout, not an unstyled wrapper div', () => {
+  it('.vyra-shell-topbar-row lays its children out in a row with a real gap', () => {
+    const css = readFileSync(join(ROOT, 'packages/ui/styles/components.css'), 'utf8');
+    const rule = css.match(/\.vyra-shell-topbar-row\s*\{[^}]*\}/);
+    expect(rule, 'no CSS rule found for .vyra-shell-topbar-row').not.toBeNull();
+    expect(rule[0]).toMatch(/display:\s*flex/);
+    expect(rule[0]).toMatch(/gap:\s*var\(--vyra-space-\d+\)/);
+  });
+});
+
+describe('the nav-rail disabled-reason is screen-reader-only, not visible overlapping text', () => {
+  it('.vyra-nav-rail-disabled-reason uses the sr-only clip-rect pattern', () => {
+    const css = readFileSync(join(ROOT, 'packages/ui/styles/components.css'), 'utf8');
+    const rule = css.match(/\.vyra-nav-rail-disabled-reason\s*\{[^}]*\}/);
+    expect(rule, 'no CSS rule found for .vyra-nav-rail-disabled-reason').not.toBeNull();
+    expect(rule[0]).toMatch(/clip:\s*rect\(0 0 0 0\)/);
+  });
+});
+
+describe('the notification bell always renders a visible glyph', () => {
+  it('NotificationBell renders BellGlyph unconditionally, not only when a badge/dot is present', () => {
+    const source = readFileSync(join(ROOT, 'packages/ui/src/shell/notification-centre.tsx'), 'utf8');
+    const bellFn = source.slice(source.indexOf('export function NotificationBell'));
+    const body = bellFn.slice(0, bellFn.indexOf('\n}'));
+    expect(body).toContain('<BellGlyph');
+    // Not gated behind the same condition that guards the badge/dot markup.
+    expect(body).not.toMatch(/unreadCount[^;]*&&\s*<BellGlyph/);
+  });
+});

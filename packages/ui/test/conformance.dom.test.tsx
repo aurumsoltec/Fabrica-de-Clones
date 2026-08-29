@@ -44,6 +44,7 @@ import {
   EstimatedValueChip,
   BalanceMeter, ErrorClassBreakdown, GateConditionNotice, ConnectionRow,
   AuditDiffViewer, CorrelationIdChip, ActorChip, AuditActionCell, PolicyPanel,
+  BellGlyph,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -89,6 +90,7 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['StatusChip', <StatusChip key="13" vocabulary="contentItem" state="RENDERING" />],
   ['Timestamp', <Timestamp key="14" value="2026-02-24T14:28:00.000Z" />],
   ['Icon', <Icon key="15" glyph={Check} label="Feito" />],
+  ['BellGlyph', <BellGlyph key="15b" />],
   ['EmptyState', <EmptyState key="16" kind="restricted" title="Conteúdo restrito" body="x" />],
   ['ErrorState', <ErrorState key="17" scope="page" code="not_found" />],
   ['Skeleton', <Skeleton key="18" loading>x</Skeleton>],

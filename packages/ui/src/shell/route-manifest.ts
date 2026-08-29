@@ -1,4 +1,5 @@
 import type { LucideLike } from '../icons/icon';
+import { NAV_ICONS } from '../icons/nav-glyphs';
 
 /**
  * The route-manifest contract — §2.2-§2.4, §3.2, FF-17 (P20.02).
@@ -56,9 +57,16 @@ export interface RouteManifestEntry {
    * never the other way around).
    *
    * Optional so `packages/ui`'s own shell/nav-rail/command-palette tests
-   * (P20, out of P15's boundary) can keep constructing minimal fixtures;
-   * `PORTAL_IA`/`STUDIO_IA`/`CONTROL_IA` below — the manifest `apps/web`
-   * actually renders from — populate it on every entry.
+   * (P20, out of P15's boundary) can keep constructing minimal fixtures.
+   * `PORTAL_IA`/`STUDIO_IA`/`CONTROL_IA` below deliberately leave it unset:
+   * they are constructed server-side (`apps/web`'s `portal/layout.tsx` and
+   * siblings) and passed as a prop into `SurfaceShell`, a Client Component —
+   * a live glyph component reference on the entry would be a function inside
+   * that props payload, which Next.js's RSC boundary rejects at runtime
+   * ("Only plain objects can be passed to Client Components from Server
+   * Components", a P24 real-browser finding). `NavRail` resolves the glyph
+   * itself instead, from `icons/nav-glyphs.ts`'s `NAV_ICONS`, keyed by
+   * `entry.id` — code that runs inside the client bundle, never serialized.
    */
   readonly roles?: readonly ManifestRole[];
 }
@@ -79,11 +87,21 @@ export interface ManifestShapeViolation {
  * `l3` field), so this validates the *declared IA fixtures* below and any
  * caller-supplied manifest for the one remaining defect the type cannot catch
  * by itself: an L2 present without an L1.
+ *
+ * Also flags an entry with no resolvable icon (P24 real-browser finding) — an
+ * explicit `entry.icon` or an `icons/nav-glyphs.ts` `NAV_ICONS` entry keyed
+ * by `entry.id`; every entry in a real, declared IA below must resolve to
+ * one, since `NavRail`'s collapsed state (the `lg`-breakpoint default,
+ * `responsive-shell.tsx`) renders an icon or nothing at all — never the
+ * label.
  */
 export function validateManifestShape(entries: readonly RouteManifestEntry[]): ManifestShapeViolation[] {
   const violations: ManifestShapeViolation[] = [];
   for (const entry of entries) {
     if (!entry.l1) violations.push({ entryId: entry.id, message: `${entry.id}: missing L1 (§3.2 rule 1)` });
+    if (!entry.icon && !NAV_ICONS[entry.id]) {
+      violations.push({ entryId: entry.id, message: `${entry.id}: missing icon (collapsed rail renders nothing)` });
+    }
   }
   return violations;
 }
