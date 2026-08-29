@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DataGrid, Overlay, Banner, translate, type GridColumn, type BulkAction } from '@vyra/ui';
+import { useStudioDegraded } from '../../../../lib/studio-degraded-context';
 import { requeueJobAction, retryJobIngestionAction } from '../../../actions/studio-actions';
 
 /**
@@ -99,6 +100,7 @@ export interface JobGridProps {
 export function JobGrid({ jobs }: JobGridProps) {
   const router = useRouter();
   const onRefresh = () => router.refresh();
+  const degraded = useStudioDegraded();
   const [openJob, setOpenJob] = useState<StudioGenerationJob | null>(null);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<{ action: LegalAction; rows: StudioGenerationJob[] } | null>(null);
@@ -145,14 +147,18 @@ export function JobGrid({ jobs }: JobGridProps) {
           onDismiss={() => setConfirming(null)}
         />
       )}
+      {degraded && <Banner scope="region" tone="neutral" message={translate('jobGrid.degradedNote')} />}
       <DataGrid
         caption={translate('jobGrid.caption')}
         columns={columns}
         rows={jobs}
         rowKey={(r) => r.id}
-        selection={selection}
-        onSelectionChange={setSelection}
-        bulkActions={bulkActions}
+        // P22.11 AC-5 — `md`'s degraded/read-only tier drops multi-select and
+        // bulk actions (multi-object interactions); a row can still be
+        // opened for its own single-object actions via the drawer below.
+        selection={degraded ? undefined : selection}
+        onSelectionChange={degraded ? undefined : setSelection}
+        bulkActions={degraded ? [] : bulkActions}
         onOpenRow={setOpenJob}
         status={jobs.length === 0 ? 'empty' : 'ready'}
       />
