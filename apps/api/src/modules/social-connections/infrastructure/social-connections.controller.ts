@@ -6,13 +6,11 @@ import {
   socialConnectionViewSchema,
   socialPlatformSchema,
   startOAuthResponseSchema,
-  studioSocialConnectionsQuerySchema,
   type OAuthCallbackQuery,
   type SocialConnectionListResponse,
   type SocialConnectionView,
   type SocialPlatform,
   type StartOAuthResponse,
-  type StudioSocialConnectionsQuery,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
 import { ContractParam, ContractQuery } from '../../../common/pipes/contract';
@@ -67,24 +65,5 @@ export class SocialConnectionsController {
     } catch (error) {
       mapSocialConnectionsError(error);
     }
-  }
-}
-
-/**
- * `GET /studio/social-connections?tenantId=` — ADR-0037 (P22.07). A
- * separate controller (a distinct route prefix, not a method under
- * `SocialConnectionsController` above) calling the exact same
- * `SocialConnectionsService.list` — the same projection `GET /
- * social-connections` already returns; never a token value (FF-10).
- */
-@Controller(`${API_BASE_PATH}/studio/social-connections`)
-export class StudioSocialConnectionsController {
-  constructor(@Inject(SocialConnectionsService) private readonly service: SocialConnectionsService) {}
-
-  @Get()
-  @Guard(authenticatedRoute(['OPERATIONS_MANAGER', 'PUBLISHER'], { note: 'ADR-0037 — connection health, explicit tenantId.' }))
-  async list(@ContractQuery(studioSocialConnectionsQuerySchema) query: StudioSocialConnectionsQuery): Promise<SocialConnectionListResponse> {
-    const data = await this.service.list(query.tenantId);
-    return socialConnectionListResponseSchema.parse({ data });
   }
 }

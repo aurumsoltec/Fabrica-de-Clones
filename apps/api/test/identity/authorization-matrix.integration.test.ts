@@ -605,6 +605,43 @@ async function callAs(role: RoleToken, routeKey: string) {
         .set(csrf)
         .send({ tenantId: randomUUID() });
 
+    // ── ADR-0037 — P22 dependency closure additive routes ───────────────────
+    case 'GET /api/v1/studio/generation-jobs':
+      return request(t.server).get('/api/v1/studio/generation-jobs').set(cookie);
+
+    case 'PATCH /api/v1/studio/content-items/:id/script':
+      return request(t.server)
+        .patch(`/api/v1/studio/content-items/${randomUUID()}/script`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), body: 'hello' });
+
+    case 'POST /api/v1/studio/content-items/:id/schedule':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/schedule`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), channelId: randomUUID(), scheduledFor: new Date(Date.now() + 60_000).toISOString() });
+
+    case 'DELETE /api/v1/studio/scheduled-publications/:id':
+      return request(t.server)
+        .delete(`/api/v1/studio/scheduled-publications/${randomUUID()}`)
+        .query({ tenantId: randomUUID() })
+        .set(cookie)
+        .set(csrf);
+
+    case 'GET /api/v1/studio/social-connections':
+      return request(t.server).get('/api/v1/studio/social-connections').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/content-requests':
+      return request(t.server).get('/api/v1/studio/content-requests').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/digital-twins':
+      return request(t.server).get('/api/v1/studio/digital-twins').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/voice-clones':
+      return request(t.server).get('/api/v1/studio/voice-clones').query({ tenantId: randomUUID() }).set(cookie);
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -674,18 +711,30 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/studio/content-items/:id/qa': onlyFor(['QA_REVIEWER']),
   'POST /api/v1/studio/content-items/:id/ingestion/retry': onlyFor(['OPERATIONS_MANAGER']),
   'POST /api/v1/studio/content-items/:id/requeue': onlyFor(['OPERATIONS_MANAGER']),
+  // ADR-0037 (P22.02, P22.05, P22.09) — explicit tenantId.
+  'PATCH /api/v1/studio/content-items/:id/script': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/generation-jobs': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/content-requests': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/digital-twins': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/voice-clones': onlyFor(['OPERATIONS_MANAGER']),
 
   // ── P13 — calendar, scheduling, social connections ──────────────────────
   'GET /api/v1/calendar': onlyFor(['portal_user']),
-  'GET /api/v1/studio/calendar': onlyFor(['OPERATIONS_MANAGER']),
+  // ADR-0037 (P22.07/P22.08) — PUBLISHER added: Distribution is that role's own screen family.
+  'GET /api/v1/studio/calendar': onlyFor(['OPERATIONS_MANAGER', 'PUBLISHER']),
   'POST /api/v1/content-items/:id/schedule': onlyFor(['portal_user', 'PUBLISHER']),
   'DELETE /api/v1/scheduled-publications/:id': onlyFor(['portal_user', 'PUBLISHER']),
   'GET /api/v1/social-connections': onlyFor(['portal_user']),
   'POST /api/v1/social-connections/:platform/start': onlyFor(['portal_user']),
   'DELETE /api/v1/social-connections/:id': onlyFor(['portal_user']),
+  // ADR-0037 (P22.07) — Studio-side dispatchers/reads, explicit tenantId.
+  'POST /api/v1/studio/content-items/:id/schedule': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
+  'DELETE /api/v1/studio/scheduled-publications/:id': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/social-connections': onlyFor(['OPERATIONS_MANAGER', 'PUBLISHER']),
 
   // ── P14 — performance read path ──────────────────────────────────────────
   'GET /api/v1/performance': onlyFor(['portal_user']),
+  // ADR-0037 (P22.10) — cross-tenant fold; guard unchanged.
   'GET /api/v1/studio/performance': onlyFor(['OPERATIONS_MANAGER']),
 
   // ── P15 gap closure — commercial (api-contracts.md §3.5, §5) ────────────

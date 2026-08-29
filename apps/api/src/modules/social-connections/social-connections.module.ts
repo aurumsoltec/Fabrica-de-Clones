@@ -3,7 +3,8 @@ import type { VyraDatabase } from '@vyra/database';
 import { DATABASE } from '../../common/database/database.tokens';
 import { SocialConnectionsService } from './application/social-connections.service';
 import { SOCIAL_CONNECTIONS_CONFIG, SOCIAL_OAUTH_TRANSPORT, type SocialConnectionsConfig, type SocialOAuthTransport } from './domain/ports';
-import { SocialConnectionsController, StudioSocialConnectionsController } from './infrastructure/social-connections.controller';
+import { SocialConnectionsController } from './infrastructure/social-connections.controller';
+import { StudioSocialConnectionsController } from './infrastructure/studio-social-connections.controller';
 
 export interface SocialConnectionsModuleOptions {
   database: VyraDatabase;
