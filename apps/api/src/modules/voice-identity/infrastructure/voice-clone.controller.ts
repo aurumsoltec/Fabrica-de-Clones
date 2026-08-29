@@ -1,8 +1,15 @@
-import { Controller, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { API_BASE_PATH, createVoiceCloneRequestSchema, type CreateVoiceCloneRequest } from '@vyra/contracts';
+import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import {
+  API_BASE_PATH,
+  createVoiceCloneRequestSchema,
+  studioTenantScopeQuerySchema,
+  studioVoiceClonesResponseSchema,
+  type CreateVoiceCloneRequest,
+  type StudioTenantScopeQuery,
+} from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
-import { ContractBody } from '../../../common/pipes/contract';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
 import { VoiceCloneService } from '../application/voice-clone.service';
@@ -16,6 +23,23 @@ import { mapVoiceCloneError } from './error-mapping';
 @Controller(`${API_BASE_PATH}/studio/voice-clones`)
 export class VoiceCloneController {
   constructor(@Inject(VoiceCloneService) private readonly clones: VoiceCloneService) {}
+
+  /** `GET /studio/voice-clones?tenantId=` — ADR-0037 (P22.09). */
+  @Get()
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — identity-asset list, explicit tenantId.' }))
+  async list(@ContractQuery(studioTenantScopeQuerySchema) query: StudioTenantScopeQuery) {
+    const clones = await this.clones.list(query.tenantId);
+    return studioVoiceClonesResponseSchema.parse({
+      data: clones.map((c) => ({
+        id: c.id,
+        kind: c.kind,
+        status: c.status,
+        verificationState: c.verificationState,
+        consentId: c.consentId,
+        createdAt: c.createdAt.toISOString(),
+      })),
+    });
+  }
 
   @Post(':id/verify-start')
   @HttpCode(200)

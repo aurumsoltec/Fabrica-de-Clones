@@ -2,7 +2,9 @@ import { cookies } from 'next/headers';
 import { Card, translate, CONTENT_ITEM_STATE } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { getSession } from '../../../../lib/session';
 import { QaForm } from './qa-form';
+import { QaQueueList, type QaQueueItem } from './qa-queue-list';
 
 /** P15.22/FF-17 — mirrors `studio-qa`'s narrower role set (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['QA_REVIEWER', 'ADMIN', 'SUPER_ADMIN'] };
@@ -13,19 +15,13 @@ interface QueueDepth {
   oldestEnteredAt: string | null;
 }
 
-interface QaQueueItem {
-  id: string;
-  tenantId: string;
-  campaignId: string | null;
-  stateEnteredAt: string;
-}
-
 /**
  * P15.14 AC-1 — depth/oldest-age (`GET /studio/queues`, `observability.md`
  * §3, RISK-18 relief) plus the itemized projection (`GET /studio/qa-queue`,
- * ADR-0036): each item's id/tenantId, so a reviewer can carry them straight
- * into `QaForm` below rather than looking them up elsewhere. The verdict
- * submission itself (AC-2/AC-3/AC-4) is wired to the real T13/T14 route.
+ * ADR-0036, now carrying `claimedBy`/`claimedAt`, ADR-0037 P22.06 AC-6). The
+ * verdict submission itself (AC-2/AC-3/AC-4) is wired to the real T13/T14
+ * route; `QaQueueList` (the client half) wires claim/release and, once
+ * claimed, the signed-URL media preview (AC-8) ahead of the verdict form.
  */
 export default async function StudioQaPage() {
   const jar = await cookies();
@@ -47,6 +43,7 @@ export default async function StudioQaPage() {
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
+  const session = await getSession();
 
   return (
     <div>
@@ -72,26 +69,9 @@ export default async function StudioQaPage() {
         )}
       </Card>
 
-      {items.length > 0 && (
+      {items.length > 0 && session && (
         <Card variant="object" title={translate('studioQa.queueListTitle')}>
-          <ul className="vyra-qa-queue-list">
-            {items.map((item) => (
-              <li key={item.id} className="vyra-qa-queue-row">
-                <span className="vyra-type-body-sm">{item.id}</span>
-                <span className="vyra-type-body-sm">{item.tenantId}</span>
-                {item.campaignId && (
-                  <span className="vyra-type-body-sm">
-                    {translate('studioQa.campaignLabel', undefined, { campaignId: item.campaignId })}
-                  </span>
-                )}
-                <span className="vyra-type-body-sm">
-                  {translate('studioQa.enteredAtLabel', undefined, {
-                    date: new Date(item.stateEnteredAt).toLocaleString('pt-BR'),
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <QaQueueList items={items} currentUserId={session.userId} />
         </Card>
       )}
 

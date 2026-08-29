@@ -20,6 +20,7 @@ interface TwinRow {
   revocation_propagation_state: 'pending' | 'succeeded' | 'failed' | null;
   revocation_attempts: number;
   revocation_last_error: string | null;
+  created_at: Date;
 }
 
 function toRecord(row: TwinRow): DigitalTwinRecord {
@@ -34,12 +35,13 @@ function toRecord(row: TwinRow): DigitalTwinRecord {
     revocationPropagationState: row.revocation_propagation_state,
     revocationAttempts: row.revocation_attempts,
     revocationLastError: row.revocation_last_error,
+    createdAt: row.created_at,
   };
 }
 
 const TWIN_COLUMNS =
   'id, tenant_id, provider_ref, engine, status, capability_snapshot_id, consent_id, ' +
-  'revocation_propagation_state, revocation_attempts, revocation_last_error';
+  'revocation_propagation_state, revocation_attempts, revocation_last_error, created_at';
 
 export class PgDigitalTwinRepository implements DigitalTwinRepository {
   constructor(private readonly client: PoolClient) {}

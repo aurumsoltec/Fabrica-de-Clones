@@ -15,6 +15,16 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: '@vyra/contracts', replacement: join(ROOT, 'packages/contracts/src/index.ts') },
+      // ADR-0035/P24.06 — the five heavy-family subpaths, resolved to their
+      // own src entry points, same as the main barrel below (real package
+      // resolution would use package.json's "exports" map instead; Vitest's
+      // alias list here has to name each one explicitly).
+      { find: '@vyra/ui/charts', replacement: join(ROOT, 'packages/ui/src/charts/index.ts') },
+      { find: '@vyra/ui/grid', replacement: join(ROOT, 'packages/ui/src/grid/index.ts') },
+      { find: '@vyra/ui/editor', replacement: join(ROOT, 'packages/ui/src/editor/index.ts') },
+      { find: '@vyra/ui/player', replacement: join(ROOT, 'packages/ui/src/media/player.ts') },
+      { find: '@vyra/ui/drag', replacement: join(ROOT, 'packages/ui/src/interaction/index.ts') },
+      { find: '@vyra/ui/calendar', replacement: join(ROOT, 'packages/ui/src/calendar/calendar.tsx') },
       { find: '@vyra/ui', replacement: join(ROOT, 'packages/ui/src/index.ts') },
     ],
   },

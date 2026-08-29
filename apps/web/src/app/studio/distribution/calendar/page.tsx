@@ -1,7 +1,11 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, TextInput, translate } from '@vyra/ui';
+import { Card, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
+import { resolveStudioTenantId } from '../../../../lib/studio-scope';
+import { readStudioClientScope } from '../../../../lib/session';
+import { CalendarBoard, type UnscheduledItem } from './calendar-board';
 
 /** P15.22/FF-17 — mirrors `STUDIO_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = {
@@ -12,12 +16,14 @@ export const routeGuard = {
 interface CalendarEntry {
   id: string;
   contentItemId: string;
+  channelId: string;
   platform: string;
   campaignId: string | null;
   scheduledFor: string;
   status: string;
   mode: string;
   externalPostId: string | null;
+  tenantId?: string;
 }
 
 function defaultRange(): { from: string; to: string } {
@@ -28,14 +34,21 @@ function defaultRange(): { from: string; to: string } {
 }
 
 /**
- * P15.16 — `GET /studio/calendar?tenantId=&from=&to=` (ADR-0036) is real:
- * the same `CalendarService.listInRange` as Portal's own `GET /calendar`,
- * with an explicit `tenantId` a role-gated Studio operator names.
+ * P22.08 — the cross-client editorial calendar (§32.12, §27). Reuses the
+ * same `GET /studio/calendar` cross-tenant fold as the publishing board
+ * (ADR-0037); the client dimension (AC-2) appears only when unscoped, and
+ * disappears entirely once a client is selected — `CalendarBoard` folds the
+ * client label into each chip's title only in that case.
+ *
+ * AC-4 (drag/keyboard reschedule) and AC-5 (bulk scheduling) are now wired,
+ * over `PATCH /studio/scheduled-publications/{id}` and the existing
+ * `POST /studio/content-items/{id}/schedule` respectively — both in
+ * `calendar-board.tsx`, the client half of this screen.
  */
 export default async function StudioCalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenantId?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ tenantId?: string; from?: string; to?: string; date?: string }>;
 }) {
   const params = await searchParams;
   const { from, to } = { ...defaultRange(), ...params };
@@ -44,48 +57,23 @@ export default async function StudioCalendarPage({
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
-
-  const lookupForm = (
-    <form method="get" className="vyra-content-filter-form">
-      <TextInput name="tenantId" label={translate('studioCalendar.tenantIdLabel')} defaultValue={params.tenantId ?? ''} required />
-      <input type="hidden" name="from" value={from} />
-      <input type="hidden" name="to" value={to} />
-      <button type="submit" className="vyra-button vyra-button-secondary">
-        {translate('studioCalendar.lookupSubmit')}
-      </button>
-    </form>
-  );
-
-  if (!params.tenantId) {
-    return (
-      <Card variant="panel" title={translate('studioCalendar.title')}>
-        {lookupForm}
-        <p className="vyra-type-body-md">{translate('studioCalendar.empty')}</p>
-      </Card>
-    );
-  }
+  const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
+  const tenantOptions = await TenantOptions(cookieHdr);
+  const tenantLabel = (id: string) => tenantOptions.find((t) => t.value === id)?.label ?? id;
+  const referenceDate = params.date ?? new Date().toISOString().slice(0, 10);
 
   let entries: CalendarEntry[] = [];
+  let unscheduledItems: UnscheduledItem[] = [];
   let loadError: string | null = null;
   try {
-    const query = new URLSearchParams({ tenantId: params.tenantId, from, to });
-    const result = await apiCall<{ data: CalendarEntry[] }>('GET', `/studio/calendar?${query.toString()}`, {
-      cookieHeader: cookieHdr,
-    });
+    const query = new URLSearchParams({ from, to });
+    if (tenantId) query.set('tenantId', tenantId);
+    const result = await apiCall<{ data: CalendarEntry[] }>('GET', `/studio/calendar?${query.toString()}`, { cookieHeader: cookieHdr });
     entries = result.body.data;
+    const unscheduled = await apiCall<{ data: UnscheduledItem[] }>('GET', '/studio/unscheduled-items', { cookieHeader: cookieHdr });
+    unscheduledItems = unscheduled.body.data;
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
-  }
-
-  if (loadError) {
-    const presentation = errorPresentation(loadError);
-    return (
-      <Card variant="panel" title={translate('calendar.loadErrorTitle')}>
-        {lookupForm}
-        <p className="vyra-type-body-md">{presentation?.message}</p>
-        <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
-      </Card>
-    );
   }
 
   return (
@@ -97,21 +85,30 @@ export default async function StudioCalendarPage({
         to: new Date(to).toLocaleDateString('pt-BR'),
       })}
     >
-      {lookupForm}
-      {entries.length === 0 ? (
+      <form method="get" className="vyra-content-filter-form">
+        <TenantSelect options={tenantOptions} defaultValue={tenantId} />
+        <input type="hidden" name="from" value={from} />
+        <input type="hidden" name="to" value={to} />
+        <button type="submit" className="vyra-button vyra-button-secondary">
+          {translate('contentTracking.applyFilter')}
+        </button>
+      </form>
+
+      {loadError ? (
+        <div>
+          <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
+          <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
+        </div>
+      ) : entries.length === 0 && unscheduledItems.length === 0 ? (
         <p className="vyra-type-body-md">{translate('studioCalendar.empty')}</p>
       ) : (
-        <ul className="vyra-calendar-list">
-          {entries.map((entry) => (
-            <li key={entry.id} className="vyra-calendar-row">
-              <span className="vyra-type-body-md">{entry.platform}</span>
-              <span className="vyra-type-body-sm">{new Date(entry.scheduledFor).toLocaleString('pt-BR')}</span>
-              <StatusChip vocabulary="publication" state={entry.status} />
-              <span className="vyra-type-body-sm">{entry.mode}</span>
-              {entry.externalPostId && <span className="vyra-type-body-sm">{entry.externalPostId}</span>}
-            </li>
-          ))}
-        </ul>
+        <CalendarBoard
+          entries={entries.map((e) => ({ ...e, tenantId: e.tenantId ?? tenantId ?? 'unknown' }))}
+          unscheduledItems={unscheduledItems}
+          tenantId={tenantId}
+          tenantLabel={tenantLabel}
+          referenceDate={referenceDate}
+        />
       )}
     </Card>
   );

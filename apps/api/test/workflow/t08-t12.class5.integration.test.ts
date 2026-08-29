@@ -54,10 +54,13 @@ describe('T08 — SCRIPT_APPROVED -> VOICE_GENERATION', () => {
     );
     expect(reservation.rows[0].status).toBe('held');
     const attempts = await admin.query(
-      `SELECT COUNT(*) AS n FROM generation_attempt WHERE tenant_id = $1 AND content_item_id = $2 AND kind = 'voice'`,
+      `SELECT COUNT(*) AS n, script_version_id FROM generation_attempt
+        WHERE tenant_id = $1 AND content_item_id = $2 AND kind = 'voice' GROUP BY script_version_id`,
       [fixture.tenantId, item.id],
     );
     expect(Number(attempts.rows[0].n)).toBe(1);
+    // P22.03 AC-5 — the attempt persists which script version it was generated from.
+    expect(attempts.rows[0].script_version_id).toBe(scriptId);
   });
 
   it('denied actor: portal user may not trigger T08', async () => {
@@ -125,12 +128,20 @@ describe('T09 — VOICE_GENERATION -> RENDER_QUEUED', () => {
   it('allowed actor: system, audio asset ingested', async () => {
     const t = await app();
     const { engine, catalog, fixture, admin } = await harness(t);
-    const { item, voiceAttemptId } = await walkHappyPath({ admin, engine, catalog, fixture }, 'T08');
+    const { item, scriptId, voiceAttemptId } = await walkHappyPath({ admin, engine, catalog, fixture }, 'T08');
     await simulateAttemptCompleted(admin, fixture, voiceAttemptId, { producedDurationSeconds: 58, providerAssetRef: 'mock-audio-ref' });
     const advanced = await engine.trigger(catalog.get('T09'), {
       tenantId: fixture.tenantId, actor: SYSTEM_ACTOR, contentItemId: item.id, correlationId: correlationId(), input: { voiceAttemptId },
     });
     expect(advanced.state).toBe('RENDER_QUEUED');
+    // P22.03 AC-5 — the video attempt carries the same script version
+    // forward from its triggering voice attempt: script version ->
+    // generation attempt is traceable across both attempt kinds.
+    const videoAttempt = await admin.query(
+      `SELECT script_version_id FROM generation_attempt WHERE tenant_id = $1 AND content_item_id = $2 AND kind = 'video'`,
+      [fixture.tenantId, item.id],
+    );
+    expect(videoAttempt.rows[0].script_version_id).toBe(scriptId);
   });
 
   it('denied actor: portal user', async () => {

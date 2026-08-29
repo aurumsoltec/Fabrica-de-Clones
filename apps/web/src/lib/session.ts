@@ -31,6 +31,35 @@ export const CSRF_COOKIE_NAME = 'vyra_csrf';
  */
 export const THEME_COOKIE_NAME = 'vyra_theme';
 
+/**
+ * P21.02 AC-5/AC-6 — the onboarding completion hero (§30.4) "appears once,
+ * is not repeatable, and is never re-shown". There is no server-side field
+ * for this (NG1: no new API resource) and no user-profile flag exists to
+ * read one from, so — same reasoning as `THEME_COOKIE_NAME` above — a plain
+ * cookie is the mechanism: genuinely durable across visits, adds no backend
+ * surface. Not a secret, not `HttpOnly`.
+ */
+export const ONBOARDING_COMPLETION_SEEN_COOKIE_NAME = 'vyra_onboarding_seen';
+
+/**
+ * P22.01 AC-2 — the persistent Studio client-scope cookie. Not a credential
+ * (ADR-0036's P15.15 audit note applies identically here): it only names
+ * *which* tenant's data a scoped screen defaults to when the URL itself
+ * carries no `tenantId`; the real authorization boundary stays the RBAC role
+ * guard plus each request's own explicit, server-validated `tenantId`. Not
+ * `HttpOnly` for the same reason `THEME_COOKIE_NAME` above is not: it carries
+ * no secret and the one client component that writes it needs to read it back
+ * without a round trip.
+ */
+export const STUDIO_SCOPE_COOKIE_NAME = 'vyra_studio_scope';
+
+/** Server-side read of the persisted Studio client scope, for a page whose own URL carries no explicit `tenantId` (AC-2's "impossible to lose"). */
+export async function readStudioClientScope(): Promise<string | undefined> {
+  const { cookies } = await import('next/headers');
+  const jar = await cookies();
+  return jar.get(STUDIO_SCOPE_COOKIE_NAME)?.value || undefined;
+}
+
 /** The `Role` union (`packages/contracts/src/auth/roles.ts`), duplicated as literals for the same reason. */
 export const INTERNAL_ROLES = [
   'SUPER_ADMIN',

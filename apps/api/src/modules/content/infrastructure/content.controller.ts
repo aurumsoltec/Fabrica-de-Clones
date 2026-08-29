@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Param } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   contentItemDetailSchema,
@@ -7,15 +7,32 @@ import {
   cursorPaginationQuerySchema,
   listContentItemsQuerySchema,
   scriptDetailSchema,
+  scriptLockRequestSchema,
+  scriptLockStateSchema,
   studioScriptQuerySchema,
+  studioUpdateScriptRequestSchema,
+  studioListContentRequestsQuerySchema,
+  studioGenerationAttemptsQuerySchema,
+  studioGenerationAttemptsResponseSchema,
+  type ScriptLockRequest,
   type StudioScriptQuery,
+  type StudioUpdateScriptRequest,
+  type StudioListContentRequestsQuery,
+  type StudioGenerationAttemptsQuery,
+  type StudioGenerationAttemptsResponse,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
-import { ContractQuery } from '../../../common/pipes/contract';
+import { currentCorrelationId } from '@vyra/observability';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
 import { ContentService } from '../application/content.service';
 import { mapContentError } from './error-mapping';
+
+/** OQ-PX-02/ASM-P22-02 — `config.SCRIPT_WORDS_PER_MINUTE` (P22.02 AC-3). */
+export const SCRIPT_WORDS_PER_MINUTE = Symbol('SCRIPT_WORDS_PER_MINUTE');
+/** T07/`config.MAX_SCRIPT_REVISIONS` — read-only for the version rail (P22.03 AC-4). */
+export const MAX_SCRIPT_REVISIONS = Symbol('MAX_SCRIPT_REVISIONS');
 
 /**
  * `api-contracts.md` §3.1/§3.2 — read routes only. `POST /content-requests`
@@ -25,7 +42,11 @@ import { mapContentError } from './error-mapping';
  */
 @Controller(`${API_BASE_PATH}`)
 export class ContentController {
-  constructor(@Inject(ContentService) private readonly content: ContentService) {}
+  constructor(
+    @Inject(ContentService) private readonly content: ContentService,
+    @Inject(SCRIPT_WORDS_PER_MINUTE) private readonly scriptWordsPerMinute: number,
+    @Inject(MAX_SCRIPT_REVISIONS) private readonly maxScriptRevisions: number,
+  ) {}
 
   @Get('content-requests')
   @Guard(authenticatedRoute(['portal_user']))
@@ -34,6 +55,20 @@ export class ContentController {
     @ContractQuery(cursorPaginationQuerySchema) query: { cursor?: string; limit: number },
   ) {
     const page = await this.content.listRequests(actor.tenantId!, {
+      cursor: query.cursor ?? null,
+      limit: query.limit,
+    });
+    return {
+      data: page.items.map((r) => contentRequestSchema.parse(toRequestView(r))),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /** `GET /studio/content-requests?tenantId=` — ADR-0037 (P22.09). Same read/shape as `GET /content-requests` above, explicit `tenantId`. */
+  @Get('studio/content-requests')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — request list, explicit tenantId.' }))
+  async listStudioRequests(@ContractQuery(studioListContentRequestsQuerySchema) query: StudioListContentRequestsQuery) {
+    const page = await this.content.listRequests(query.tenantId, {
       cursor: query.cursor ?? null,
       limit: query.limit,
     });
@@ -131,11 +166,128 @@ export class ContentController {
     }
   }
 
+  /**
+   * `PATCH /studio/content-items/{id}/script` — ADR-0037 (P22.02 AC-2). Not
+   * a `WorkflowEngine` transition (FF-06's target, `content_item.state`, is
+   * untouched) — a plain, audited content update, so this file writes the
+   * `audit_record` itself rather than relying on a transition's own audit
+   * write (mirrors `control-admin.controller.ts`'s `updateTenantStatus`).
+   */
+  @Patch('studio/content-items/:id/script')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — script edit, explicit tenantId.' }))
+  async updateStudioScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(studioUpdateScriptRequestSchema) body: StudioUpdateScriptRequest,
+  ) {
+    try {
+      const script = await this.content.updateScriptBody(
+        body.tenantId,
+        id,
+        body.body,
+        this.scriptWordsPerMinute,
+        { userId: actor.userId, type: actor.type },
+        currentCorrelationId() ?? null,
+      );
+      return scriptDetailSchema.pick({
+        id: true, contentItemId: true, versionNumber: true, body: true, wordCount: true, estimatedDurationSeconds: true,
+      }).parse(script);
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/script/lock` — ADR-0037 (P22.02 AC-6).
+   * Acquires if free or already held by this operator; refuses with
+   * `conflict` (naming the holder) otherwise — the workspace then renders
+   * read-only rather than ever attempting to write.
+   */
+  @Post('studio/content-items/:id/script/lock')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — single-writer script lock, explicit tenantId.' }))
+  async lockScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(scriptLockRequestSchema) body: ScriptLockRequest,
+  ) {
+    try {
+      const lock = await this.content.acquireScriptLock(body.tenantId, id, { userId: actor.userId, type: actor.type }, currentCorrelationId() ?? null);
+      return scriptLockStateSchema.parse({ lockedBy: lock.lockedBy, lockedAt: lock.lockedAt?.toISOString() ?? null });
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  /** `POST /studio/content-items/{id}/script/take-over` — ASM-P22-03: force-transfers the lock, always audited with the previous holder. */
+  @Post('studio/content-items/:id/script/take-over')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — audited lock take-over, explicit tenantId.' }))
+  async takeOverScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(scriptLockRequestSchema) body: ScriptLockRequest,
+  ) {
+    try {
+      const lock = await this.content.takeOverScriptLock(body.tenantId, id, { userId: actor.userId, type: actor.type }, currentCorrelationId() ?? null);
+      return scriptLockStateSchema.parse({ lockedBy: lock.lockedBy, lockedAt: lock.lockedAt?.toISOString() ?? null });
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  /** `POST /studio/content-items/{id}/script/release` — ADR-0037 (P22.02 AC-6): only the current holder may release explicitly. */
+  @Post('studio/content-items/:id/script/release')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — release the script lock, explicit tenantId.' }))
+  async releaseScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(scriptLockRequestSchema) body: ScriptLockRequest,
+  ) {
+    try {
+      await this.content.releaseScriptLock(body.tenantId, id, { userId: actor.userId, type: actor.type }, currentCorrelationId() ?? null);
+      return scriptLockStateSchema.parse({ lockedBy: null, lockedAt: null });
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  /**
+   * `GET /studio/content-items/{id}/generation-attempts?tenantId=` —
+   * ADR-0037 (P22.03 AC-5). Makes the script version -> generation attempt
+   * -> media/result chain traceable end to end: `scriptVersionNumber`
+   * (from the new `generation_attempt.script_version_id`) and
+   * `mediaAssetId` (the existing `asset_ingestion` link). A thin read,
+   * `ContentService.listGenerationAttempts` unchanged in shape of call.
+   */
+  @Get('studio/content-items/:id/generation-attempts')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — generation attempt provenance, explicit tenantId.' }))
+  async studioGenerationAttempts(
+    @Param('id') id: string,
+    @ContractQuery(studioGenerationAttemptsQuerySchema) query: StudioGenerationAttemptsQuery,
+  ): Promise<StudioGenerationAttemptsResponse> {
+    const attempts = await this.content.listGenerationAttempts(query.tenantId, id);
+    return studioGenerationAttemptsResponseSchema.parse({
+      data: attempts.map((a) => ({
+        id: a.id,
+        attemptNumber: a.attemptNumber,
+        kind: a.kind,
+        status: a.status,
+        startedAt: a.startedAt.toISOString(),
+        completedAt: a.completedAt?.toISOString() ?? null,
+        scriptVersionNumber: a.scriptVersionNumber,
+        mediaAssetId: a.mediaAssetId,
+      })),
+    });
+  }
+
   private async loadScriptDetail(tenantId: string, id: string) {
-    const [script, revisions, tenantScriptApprovalMode] = await Promise.all([
+    const [script, revisions, tenantScriptApprovalMode, lock] = await Promise.all([
       this.content.getCurrentScript(tenantId, id),
       this.content.listScriptVersions(tenantId, id),
       this.content.getScriptApprovalMode(tenantId),
+      this.content.getScriptLock(tenantId, id),
     ]);
     return scriptDetailSchema.parse({
       id: script.id,
@@ -154,8 +306,14 @@ export class ContentController {
         wordCount: r.wordCount,
         estimatedDurationSeconds: r.estimatedDurationSeconds,
         createdAt: r.createdAt.toISOString(),
+        body: r.body,
+        rejectionReason: r.rejectionReason,
       })),
       tenantScriptApprovalMode,
+      wordsPerMinute: this.scriptWordsPerMinute,
+      maxScriptRevisions: this.maxScriptRevisions,
+      scriptLockedBy: lock.lockedBy,
+      scriptLockedAt: lock.lockedAt?.toISOString() ?? null,
     });
   }
 }

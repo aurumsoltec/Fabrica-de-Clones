@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   contentItemSchema,
@@ -8,23 +8,35 @@ import {
   mediaAssetViewSchema,
   qaVerdictRequestSchema,
   rejectRequestSchema,
+  qaClaimRequestSchema,
+  qaClaimStateSchema,
   scheduleContentItemRequestSchema,
+  studioContentItemMediaQuerySchema,
   studioIngestionRetryRequestSchema,
+  studioScheduleContentItemRequestSchema,
+  studioCancelScheduleQuerySchema,
+  studioRescheduleRequestSchema,
   type ContentItemView,
   type ContentRequestView,
   type CreateContentRequest,
   type DownloadUrlResponse,
   type MediaAssetView,
+  type QaClaimRequest,
   type QaVerdictRequest,
   type RejectRequest,
+  type StudioContentItemMediaQuery,
   type ScheduleContentItemRequest,
   type StudioIngestionRetryRequest,
+  type StudioScheduleContentItemRequest,
+  type StudioCancelScheduleQuery,
+  type StudioRescheduleRequest,
+  type ErrorCode,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
 import { findSocialConnectionById, isConnectionHealthy, withTenant, type VyraDatabase } from '@vyra/database';
 import type { StorageProvider } from '@vyra/providers';
-import { ContractBody } from '../../../common/pipes/contract';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
 import { DATABASE } from '../../../common/database/database.tokens';
@@ -35,10 +47,16 @@ import type { T11cInput } from '../application/t08-t12';
 import type { T13Input, T14Input, T15Input, T16Input } from '../application/t13-t16';
 import type { T17Input, T21Input } from '../application/t17-t23';
 import { PgPublicationRepository } from './publication-repository';
+import { PgWorkflowAuditWriter } from './workflow-audit-writer';
 import type { TransitionActor } from '../domain/actor';
 import type { ContentItemRow } from '../domain/content-item';
 import { AppError } from '../../../common/errors/app-error';
 import { mapWorkflowError } from './error-mapping';
+
+/** Every literal error code below is typo-checked against the canonical set (`packages/contracts/test/error-codes.test.ts` AC-2). */
+const CONFLICT: ErrorCode = 'conflict';
+const FORBIDDEN: ErrorCode = 'forbidden';
+const STATE_TRANSITION_NOT_ALLOWED: ErrorCode = 'state_transition_not_allowed';
 
 /**
  * `api-contracts.md` §3.1/§3.2 — the resource sub-action routes. Each maps to
@@ -212,6 +230,97 @@ export class WorkflowController {
     });
   }
 
+  /**
+   * `POST /studio/content-items/{id}/schedule` — ADR-0037 (P22.08). An
+   * internal actor's own session has `tenantId: null` (`ADR-0036`'s P15.15
+   * audit note), so `schedule` above is unusable from Studio despite its
+   * guard already naming `PUBLISHER` — this is the same T17 dispatch with
+   * the target named explicitly in the body instead.
+   */
+  @Post('studio/content-items/:id/schedule')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — T17, explicit tenantId.' }))
+  async studioSchedule(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(studioScheduleContentItemRequestSchema) body: StudioScheduleContentItemRequest,
+  ): Promise<ContentItemView> {
+    const channelConnected = await withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const connection = await findSocialConnectionById(tx.client, body.tenantId, body.channelId);
+      return connection !== null && isConnectionHealthy(connection);
+    });
+    try {
+      const item = await this.engine.trigger<T17Input>(this.catalog.get('T17'), {
+        tenantId: body.tenantId,
+        actor: toTransitionActor(actor),
+        contentItemId: id,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input: {
+          channelId: body.channelId,
+          scheduledFor: body.scheduledFor,
+          mode: body.mode,
+          channelConnected,
+        },
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  /** `DELETE /studio/scheduled-publications/{id}?tenantId=` — ADR-0037 (P22.07/P22.08). Same as `cancelSchedule` above, explicit `tenantId`. */
+  @Delete('studio/scheduled-publications/:id')
+  @HttpCode(204)
+  @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — cancel schedule, explicit tenantId.' }))
+  async studioCancelSchedule(
+    @Param('id') id: string,
+    @ContractQuery(studioCancelScheduleQuerySchema) query: StudioCancelScheduleQuery,
+  ): Promise<void> {
+    await withTenant(this.database, { tenantId: query.tenantId }, async (tx) => {
+      const repo = new PgPublicationRepository(tx.client);
+      const publication = await repo.findById(query.tenantId, id);
+      if (!publication) throw AppError.notFound();
+      await repo.cancel(query.tenantId, id);
+    });
+  }
+
+  /**
+   * `PATCH /studio/scheduled-publications/{id}` — ADR-0037 (P22.08 AC-4):
+   * drag-to-reschedule's server authority. Only a row still `scheduled`
+   * (not yet dispatched) may move — `PgPublicationRepository.reschedule`'s
+   * own `WHERE status = 'scheduled'` guard, never a client-side mutation.
+   */
+  @Patch('studio/scheduled-publications/:id')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — reschedule, explicit tenantId.' }))
+  async studioReschedule(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(studioRescheduleRequestSchema) body: StudioRescheduleRequest,
+  ) {
+    return withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const repo = new PgPublicationRepository(tx.client);
+      const existing = await repo.findById(body.tenantId, id);
+      if (!existing) throw AppError.notFound();
+      const updated = await repo.reschedule(body.tenantId, id, new Date(body.scheduledFor));
+      if (!updated) {
+        throw new AppError(STATE_TRANSITION_NOT_ALLOWED, { detail: `publication is ${existing.status}, not reschedulable` });
+      }
+      // P22.01/P22.09 AC-7 — this route is Studio-only (explicit tenantId, no
+      // portal counterpart), always acting on the tenant's behalf.
+      await new PgWorkflowAuditWriter(tx.client).write({
+        tenantId: body.tenantId,
+        actorUserId: actor.userId,
+        actorType: 'internal',
+        action: 'content_item.publication_rescheduled_on_behalf',
+        subjectId: updated.contentItemId,
+        correlationId: currentCorrelationId() ?? null,
+        metadata: { publicationId: updated.id, scheduledFor: updated.scheduledFor.toISOString() },
+      });
+      return { id: updated.id, scheduledFor: updated.scheduledFor.toISOString(), status: updated.status };
+    });
+  }
+
   private async runScriptDecision(
     transitionId: 'T05' | 'T06',
     actor: CurrentActorType,
@@ -289,6 +398,41 @@ export class WorkflowController {
     });
   }
 
+  /**
+   * `GET /studio/content-items/{id}/media/signed-url?tenantId=` — ADR-0037
+   * (P22.06 AC-1). Same signed-read issuance as `signedMediaUrl` above,
+   * explicit `tenantId` — an internal `QA_REVIEWER` session has none of its
+   * own to derive from.
+   */
+  @Get('studio/content-items/:id/media/signed-url')
+  @Guard(authenticatedRoute(['QA_REVIEWER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — media access, explicit tenantId.' }))
+  async studioSignedMediaUrl(
+    @Param('id') id: string,
+    @ContractQuery(studioContentItemMediaQuerySchema) query: StudioContentItemMediaQuery,
+  ): Promise<{ url: string; expiresAt: string }> {
+    return withTenant(this.database, { tenantId: query.tenantId }, async (tx) => {
+      const item = await tx.client.query<{ media_asset_id: string | null }>(
+        'SELECT media_asset_id FROM content_item WHERE tenant_id = $1 AND id = $2',
+        [query.tenantId, id],
+      );
+      const mediaAssetId = item.rows[0]?.media_asset_id;
+      if (!mediaAssetId) throw AppError.notFound('the item has no media asset yet');
+
+      const asset = await tx.client.query<{ s3_key: string }>(
+        'SELECT s3_key FROM media_asset WHERE tenant_id = $1 AND id = $2',
+        [query.tenantId, mediaAssetId],
+      );
+      const s3Key = asset.rows[0]?.s3_key;
+      if (!s3Key) throw AppError.notFound();
+
+      const signed = await this.storage.createSignedRead({
+        asset: { vendor: 'mock', externalId: s3Key },
+        ttlSeconds: this.signedUrlTtlSeconds,
+      });
+      return signed;
+    });
+  }
+
   /** `GET /media-assets/{id}` — `api-contracts.md` §3.4, metadata only; bytes are never proxied. */
   @Get('media-assets/:id')
   @Guard(authenticatedRoute(['portal_user', 'OPERATIONS_MANAGER', 'QA_REVIEWER'], { note: 'P11.07 — media metadata.' }))
@@ -352,6 +496,7 @@ export class WorkflowController {
     @Param('id') id: string,
     @ContractBody(qaVerdictRequestSchema) body: QaVerdictRequest,
   ): Promise<ContentItemView> {
+    await this.assertChecklistConfirmed(body.tenantId, body.findings);
     const attemptId = await this.currentVideoAttemptId(body.tenantId, id);
     try {
       if (body.verdict === 'pass') {
@@ -360,6 +505,7 @@ export class WorkflowController {
           correlationId: currentCorrelationId() ?? 'unknown',
           input: { attemptId, findings: body.findings },
         });
+        await this.clearQaClaim(body.tenantId, id);
         return contentItemSchema.parse(toItemView(item));
       }
 
@@ -371,12 +517,155 @@ export class WorkflowController {
       const item = await this.engine.trigger<T14Input>(this.catalog.get('T14'), {
         tenantId: body.tenantId, actor: toTransitionActor(actor), contentItemId: id,
         correlationId: currentCorrelationId() ?? 'unknown',
-        input: { attemptId, reason },
+        input: { attemptId, reason, marks: body.findings?.marks },
       });
+      await this.clearQaClaim(body.tenantId, id);
       return contentItemSchema.parse(toItemView(item));
     } catch (error) {
       mapWorkflowError(error);
     }
+  }
+
+  /**
+   * ADR-0037 (P22.06 AC-3) — "submitting requires the reviewer to confirm
+   * each [checklist] item rather than the form as a whole": server-side, not
+   * merely a disabled button — a client that skips the checklist UI entirely
+   * still cannot record a verdict once the tenant has configured items. A
+   * tenant with none configured (the shipped default — no seeded catalog)
+   * imposes no gate at all.
+   */
+  private async assertChecklistConfirmed(tenantId: string, findings: Record<string, unknown> | undefined): Promise<void> {
+    const activeIds = await withTenant(this.database, { tenantId }, async (tx) => {
+      const result = await tx.client.query<{ id: string }>(
+        `SELECT id FROM qa_checklist_item WHERE tenant_id = $1 AND active = true`,
+        [tenantId],
+      );
+      return result.rows.map((r) => r.id);
+    });
+    if (activeIds.length === 0) return;
+
+    const rawAnswers = findings?.checklistAnswers;
+    const answers = Array.isArray(rawAnswers) ? rawAnswers : [];
+    const confirmedIds = new Set(
+      answers
+        .filter(
+          (a): a is { itemId: string; confirmed: boolean } =>
+            typeof a === 'object' && a !== null && typeof (a as { itemId?: unknown }).itemId === 'string' && (a as { confirmed?: unknown }).confirmed === true,
+        )
+        .map((a) => a.itemId),
+    );
+    const missing = activeIds.filter((itemId) => !confirmedIds.has(itemId));
+    if (missing.length > 0) {
+      throw AppError.validationFailed(
+        missing.map((itemId) => ({ pointer: `/findings/checklistAnswers/${itemId}`, reason: 'checklist_item_not_confirmed' })),
+      );
+    }
+  }
+
+  /**
+   * ADR-0037 (P22.06 AC-6) — "the reviewer's own verdict submission is
+   * itself the release": clears `qa_claimed_by`/`qa_claimed_at` once T13/T14
+   * has already moved the item out of `QA`. Not a `content_item.state`
+   * write (FF-06 unaffected) — a plain follow-up column clear, same shape
+   * as the P22.02 script-edit closure.
+   */
+  private async clearQaClaim(tenantId: string, contentItemId: string): Promise<void> {
+    await withTenant(this.database, { tenantId }, (tx) =>
+      tx.client.query(
+        `UPDATE content_item SET qa_claimed_by = NULL, qa_claimed_at = NULL WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, contentItemId],
+      ),
+    );
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/qa-claim` — ADR-0037 (P22.06 AC-6).
+   * Exclusive: only succeeds when the item is in `QA` and currently
+   * unclaimed. Not a `content_item.state` write (FF-06 unaffected).
+   */
+  @Post('studio/content-items/:id/qa-claim')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['QA_REVIEWER'], { note: 'ADR-0037 — exclusive QA claim.' }))
+  async claimQa(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(qaClaimRequestSchema) body: QaClaimRequest,
+  ) {
+    return withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const existing = await tx.client.query<{ state: string; qa_claimed_by: string | null }>(
+        `SELECT state, qa_claimed_by FROM content_item WHERE tenant_id = $1 AND id = $2`,
+        [body.tenantId, id],
+      );
+      const row = existing.rows[0];
+      if (!row) throw AppError.notFound();
+      if (row.state !== 'QA') {
+        throw new AppError(STATE_TRANSITION_NOT_ALLOWED, { detail: `content_item is in ${row.state}, not QA` });
+      }
+      if (row.qa_claimed_by && row.qa_claimed_by !== actor.userId) {
+        throw new AppError(CONFLICT, { detail: 'already claimed by another reviewer' });
+      }
+      const result = await tx.client.query<{ qa_claimed_by: string; qa_claimed_at: Date }>(
+        `UPDATE content_item SET qa_claimed_by = $3, qa_claimed_at = now()
+           WHERE tenant_id = $1 AND id = $2
+         RETURNING qa_claimed_by, qa_claimed_at`,
+        [body.tenantId, id, actor.userId],
+      );
+      const claimed = result.rows[0]!;
+      // P22.06 AC-6 — "claim and release are audited."
+      await new PgWorkflowAuditWriter(tx.client).write({
+        tenantId: body.tenantId,
+        actorUserId: actor.userId,
+        actorType: 'internal',
+        action: 'qa.claimed',
+        subjectId: id,
+        correlationId: currentCorrelationId() ?? null,
+        metadata: {},
+      });
+      return qaClaimStateSchema.parse({
+        claimedBy: claimed.qa_claimed_by,
+        claimedAt: claimed.qa_claimed_at.toISOString(),
+      });
+    });
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/qa-release` — ADR-0037 (P22.06 AC-6).
+   * Only the reviewer holding the claim may release it explicitly — the
+   * same exclusivity guarantee in reverse.
+   */
+  @Post('studio/content-items/:id/qa-release')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['QA_REVIEWER'], { note: 'ADR-0037 — release an exclusive QA claim.' }))
+  async releaseQa(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(qaClaimRequestSchema) body: QaClaimRequest,
+  ) {
+    return withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const existing = await tx.client.query<{ qa_claimed_by: string | null }>(
+        `SELECT qa_claimed_by FROM content_item WHERE tenant_id = $1 AND id = $2`,
+        [body.tenantId, id],
+      );
+      const row = existing.rows[0];
+      if (!row) throw AppError.notFound();
+      if (row.qa_claimed_by !== actor.userId) {
+        throw new AppError(FORBIDDEN, { detail: 'not held by this reviewer' });
+      }
+      await tx.client.query(
+        `UPDATE content_item SET qa_claimed_by = NULL, qa_claimed_at = NULL WHERE tenant_id = $1 AND id = $2`,
+        [body.tenantId, id],
+      );
+      await new PgWorkflowAuditWriter(tx.client).write({
+        tenantId: body.tenantId,
+        actorUserId: actor.userId,
+        actorType: 'internal',
+        action: 'qa.released',
+        subjectId: id,
+        correlationId: currentCorrelationId() ?? null,
+        metadata: {},
+      });
+      return qaClaimStateSchema.parse({ claimedBy: null, claimedAt: null });
+    });
   }
 
   /**
@@ -407,7 +696,7 @@ export class WorkflowController {
     });
     if (!item) throw AppError.notFound();
     if (item.state !== 'BLOCKED' || item.blocked_reason_code !== 'ingestion_failed') {
-      throw new AppError('state_transition_not_allowed', {
+      throw new AppError(STATE_TRANSITION_NOT_ALLOWED, {
         detail: 'requeue only dispatches the ingestion-retry recovery path (T11c); no other recovery transition exists yet for this item’s state/reason.',
       });
     }

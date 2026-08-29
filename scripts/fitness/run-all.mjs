@@ -192,6 +192,24 @@ const CHECKS = [
     story: 'P16.04',
     command: [process.execPath, [join(HERE, 'ff-31-retention.mjs')]],
   },
+  {
+    id: 'Portal-vocab',
+    title: 'No provider/model/queue/job/engine vocabulary renders in the Portal',
+    story: 'P21.01',
+    command: [process.execPath, [join(HERE, 'portal-vocabulary-lint.mjs')]],
+  },
+  {
+    id: 'Portal-coverage',
+    title: 'Every Portal §31 blueprint has an implemented loading/empty/error/denied state',
+    story: 'P21.11',
+    command: [process.execPath, [join(HERE, 'portal-blueprint-coverage.mjs')]],
+  },
+  {
+    id: 'Bundle-boundary',
+    title: 'The light @vyra/ui barrel stays light; every heavy family is imported through its own subpath',
+    story: 'ADR-0035/P24.06',
+    command: [process.execPath, [join(HERE, 'bundle-boundary.mjs')]],
+  },
 ];
 
 const results = [];

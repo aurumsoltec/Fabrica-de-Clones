@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AdaptiveRail, OffCanvasRail, BottomTabBar, DesignedRefusal, ResponsiveShellGate,
   classifyBreakpoint, TooManyBottomTabsError, BOTTOM_TAB_BAR_MAX_ITEMS,
-  type RouteManifestEntry,
+  RESPONSIVE_COMMITMENT, commitmentAt, SURFACES,
+  type RouteManifestEntry, type ShellBreakpoint,
 } from '../src/index';
 
 /** P20.06 — responsive shell across the breakpoint matrix. */
@@ -60,6 +61,55 @@ describe('classifyBreakpoint — the pixel-to-adaptation mapping (structural pro
     [320, 'xs'], [640, 'sm'], [768, 'md'], [1024, 'lg'], [1440, 'xl'], [1760, 'xl'],
   ] as const)('%dpx classifies as %s', (width, expected) => {
     expect(classifyBreakpoint(width)).toBe(expected);
+  });
+});
+
+describe('P24.01 AC-1 — the §22.1 commitment matrix, declared as data', () => {
+  it('is total: every surface, every breakpoint, no gaps', () => {
+    const breakpoints: ShellBreakpoint[] = ['xs', 'sm', 'md', 'lg', 'xl'];
+    for (const surface of SURFACES) {
+      for (const bp of breakpoints) {
+        expect(RESPONSIVE_COMMITMENT[surface][bp], `${surface}/${bp}`).toBeDefined();
+      }
+    }
+  });
+
+  it('matches §22.1 exactly: Portal full end to end', () => {
+    for (const bp of ['xs', 'sm', 'md', 'lg', 'xl'] as const) {
+      expect(commitmentAt('portal', bp), bp).toBe('full');
+    }
+  });
+
+  it.each(['studio', 'control'] as const)('matches §22.1 exactly: %s refuses below md, degrades at md, full from lg', (surface) => {
+    expect(commitmentAt(surface, 'xs')).toBe('refused');
+    expect(commitmentAt(surface, 'sm')).toBe('refused');
+    expect(commitmentAt(surface, 'md')).toBe('degraded');
+    expect(commitmentAt(surface, 'lg')).toBe('full');
+    expect(commitmentAt(surface, 'xl')).toBe('full');
+  });
+
+  it('drives ResponsiveShellGate directly: every "refused" cell renders the designed refusal, every other cell renders children', () => {
+    const breakpoints: ShellBreakpoint[] = ['xs', 'sm', 'md', 'lg', 'xl'];
+    for (const surface of SURFACES) {
+      for (const bp of breakpoints) {
+        const { unmount } = render(
+          <ResponsiveShellGate surface={surface} breakpoint={bp} portalHref="/portal"><p>real content</p></ResponsiveShellGate>,
+        );
+        const refused = commitmentAt(surface, bp) === 'refused';
+        expect(screen.queryByText('real content') !== null, `${surface}/${bp}`).toBe(!refused);
+        unmount();
+      }
+    }
+  });
+
+  it('EX-P24-15b (seeded) — a matrix drifted from §22.1 would be caught by the exact-value assertions above, not silently accepted', () => {
+    // The assertions above pin literal values (`'full'`, `'degraded'`,
+    // `'refused'`) rather than re-deriving the same boolean the code under
+    // test computes — a defensive rewrite of this file that flipped a cell
+    // would fail one of them, not just agree with itself.
+    expect(RESPONSIVE_COMMITMENT.studio.md).toBe('degraded');
+    expect(RESPONSIVE_COMMITMENT.studio.md).not.toBe('full');
+    expect(RESPONSIVE_COMMITMENT.studio.md).not.toBe('refused');
   });
 });
 

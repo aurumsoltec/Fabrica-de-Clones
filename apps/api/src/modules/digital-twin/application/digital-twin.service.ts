@@ -37,6 +37,33 @@ export class DigitalTwinService {
     @Inject(AVATAR_PROVIDER) private readonly avatarProvider: AvatarProvider,
   ) {}
 
+  /**
+   * `GET /studio/digital-twins?tenantId=` — ADR-0037 (P22.09). NG3 fixes at
+   * most one *live* twin per tenant; this surfaces the tenant's most recent
+   * one regardless of status (so a `revoked`/`failed` twin's history is
+   * still visible), as a zero-or-one-element list rather than a bare
+   * nullable — the shape the identity screen's grid actually renders.
+   */
+  async list(tenantId: string): Promise<DigitalTwinRecord[]> {
+    const twin = await this.uow.run(tenantId, (repos) => repos.twins.findMostRecentForTenant(tenantId));
+    return twin ? [twin] : [];
+  }
+
+  /**
+   * P22.09 AC-4's "capability list" — reads the *stored* snapshot taken at
+   * activation (`applyActivation`), the exact same read `assertSupportsCapability`
+   * uses for T10's own precondition; this is a read for display, never a
+   * live provider re-resolution.
+   */
+  async getCapabilities(
+    tenantId: string,
+    capabilitySnapshotId: string | null,
+  ): Promise<Array<{ name: string; supported: boolean }> | null> {
+    if (!capabilitySnapshotId) return null;
+    const snapshot = await this.uow.run(tenantId, (repos) => repos.snapshots.findById(capabilitySnapshotId));
+    return (snapshot?.capabilities as Array<{ name: string; supported: boolean }> | undefined) ?? null;
+  }
+
   /** `POST /studio/digital-twins/{id}/provision` — OPERATIONS_MANAGER. */
   async provision(
     tenantId: string,

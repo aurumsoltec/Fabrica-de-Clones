@@ -68,7 +68,8 @@ export interface GenerationRepository {
   findScript(tenantId: string, id: string): Promise<ScriptRecord | null>;
   findCurrentScript(tenantId: string, contentItemId: string): Promise<ScriptRecord | null>;
   countScriptVersions(tenantId: string, contentItemId: string): Promise<number>;
-  supersedeScript(tenantId: string, id: string, status: 'superseded' | 'rejected'): Promise<void>;
+  /** ADR-0037 (P22.03 AC-1) — `reason` is stored only alongside `status: 'rejected'`; a plain `superseded` carries none. */
+  supersedeScript(tenantId: string, id: string, status: 'superseded' | 'rejected', reason?: string): Promise<void>;
 
   // ── generation_attempt (T08-T12) ──────────────────────────────────────
   insertGenerationAttempt(record: {
@@ -78,6 +79,8 @@ export interface GenerationRepository {
     attemptNumber: number;
     kind: 'voice' | 'video';
     idempotencyKey: string;
+    /** ADR-0037 (P22.03 AC-5) — the script version this attempt was generated from, when known at creation time. */
+    scriptVersionId?: string | null;
   }): Promise<GenerationAttemptRecord>;
   findGenerationAttempt(tenantId: string, id: string): Promise<GenerationAttemptRecord | null>;
   findGenerationAttemptByIdempotencyKey(tenantId: string, idempotencyKey: string): Promise<GenerationAttemptRecord | null>;
@@ -147,6 +150,8 @@ export interface GenerationAttemptRecord {
   providerAssetRef: string | null;
   producedDurationSeconds: number | null;
   failureClass: string | null;
+  /** ADR-0037 (P22.03 AC-5) — `null` when not known at creation time (e.g. a system/reconciliation-originated attempt). */
+  scriptVersionId: string | null;
 }
 
 export interface RenderJobRecord {
@@ -202,6 +207,8 @@ export interface PublicationRepository {
   markPublished(tenantId: string, id: string, externalPostId: string): Promise<void>;
   markFailed(tenantId: string, id: string, errorClass: string): Promise<void>;
   cancel(tenantId: string, id: string): Promise<void>;
+  /** ADR-0037 (P22.08 AC-4) — moves an already-scheduled, still-`scheduled` (not yet dispatched) publication to a new time; a plain data update, never a `content_item.state` write (FF-06 unaffected). */
+  reschedule(tenantId: string, id: string, scheduledFor: Date): Promise<ScheduledPublicationRecord | null>;
 }
 
 // ── audit (mirrors the P5 governance pattern) ───────────────────────────────

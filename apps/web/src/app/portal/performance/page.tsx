@@ -1,30 +1,20 @@
 import { cookies } from 'next/headers';
-import { Card, MultiLineChart, translate, type ChartSeries } from '@vyra/ui';
+import { EmptyState, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
+import { fetchAllPerformanceEntries } from '../../../lib/performance-data';
+import { PUBLISHED } from '../../../lib/content-item-states';
+import { PerformanceView } from './performance-view';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
 
-
 /**
- * P15.10 — reads only `GET /performance` (snapshot-backed, FF-16: zero
- * provider calls). AC-2: the x-axis label is each entry's own
- * `capturedBucket` value, never a screen constant. AC-3: `views` is already
- * `number | null` on the wire — mapped straight into `SeriesPoint.y` with no
- * coercion, so an absent metric renders as a gap, never a zero (FR-PF03).
- * AC-4: the charting library is `@vyra/ui`'s `MultiLineChart` (Recharts via
- * shadcn Charts, ADR-0035) — the one sanctioned charting primitive, not a
- * direct Recharts import.
+ * §29.1/§31.11 `portal-performance`. AC-2 — `GET /performance` is the only
+ * call this screen ever makes (plus, only for the first-run/absent-by-design
+ * distinction below, `GET /content-items?state=PUBLISHED&limit=1`) — both
+ * are snapshot/read routes, never a provider call (`FF-16`).
  */
-interface PerformanceEntry {
-  id: string;
-  platform: string;
-  capturedBucket: string;
-  capturedAt: string;
-  views: number | null;
-}
-
 export default async function PerformancePage() {
   const jar = await cookies();
   const cookieHdr = jar
@@ -32,11 +22,10 @@ export default async function PerformancePage() {
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 
-  let entries: PerformanceEntry[] = [];
+  let allEntries: Awaited<ReturnType<typeof fetchAllPerformanceEntries>> = [];
   let loadError: string | null = null;
   try {
-    const result = await apiCall<{ data: PerformanceEntry[] }>('GET', '/performance', { cookieHeader: cookieHdr });
-    entries = result.body.data;
+    allEntries = await fetchAllPerformanceEntries(cookieHdr);
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
@@ -44,45 +33,56 @@ export default async function PerformancePage() {
   if (loadError) {
     const presentation = errorPresentation(loadError);
     return (
-      <Card variant="panel" title={translate('performance.loadErrorTitle')}>
+      <div>
+        <h2 className="vyra-type-heading-lg">{translate('performance.title')}</h2>
         <p className="vyra-type-body-md">{presentation?.message}</p>
         <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
-      </Card>
+      </div>
     );
   }
 
-  if (entries.length === 0) {
+  if (allEntries.length === 0) {
+    let everPublished = false;
+    try {
+      const result = await apiCall<{ data: unknown[] }>('GET', `/content-items?state=${PUBLISHED}&limit=1`, { cookieHeader: cookieHdr });
+      everPublished = result.body.data.length > 0;
+    } catch {
+      everPublished = false;
+    }
+
+    if (!everPublished) {
+      return (
+        <EmptyState
+          kind="first-run"
+          title={translate('performance.firstRunTitle')}
+          body={translate('performance.firstRunBody')}
+          primaryAction={
+            <a href="/portal/content" className="vyra-button vyra-button-primary">
+              {translate('pipeline.viewBoard')}
+            </a>
+          }
+        />
+      );
+    }
+
     return (
-      <Card variant="panel" title={translate('performance.title')}>
-        <p className="vyra-type-body-md">{translate('performance.empty')}</p>
-      </Card>
+      <EmptyState
+        kind="absent-by-design"
+        title={translate('performance.collectionPendingTitle')}
+        body={translate('performance.collectionPendingBody')}
+      />
     );
   }
 
-  const byPlatform = new Map<string, PerformanceEntry[]>();
-  for (const entry of entries) {
-    const list = byPlatform.get(entry.platform) ?? [];
-    list.push(entry);
-    byPlatform.set(entry.platform, list);
-  }
-
-  const series: ChartSeries[] = [...byPlatform.entries()].map(([platform, platformEntries]) => ({
-    id: platform,
-    label: platform,
-    points: platformEntries
-      .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt))
-      .map((e) => ({ x: e.capturedBucket, y: e.views })),
-  }));
-
-  const mostRecent = entries.reduce((latest, e) => (e.capturedAt > latest ? e.capturedAt : latest), entries[0]!.capturedAt);
+  const snapshotAt = allEntries.reduce<string | null>(
+    (latest, e) => (latest === null || e.capturedAt > latest ? e.capturedAt : latest),
+    null,
+  );
 
   return (
-    <Card variant="object" title={translate('performance.title')}>
-      <MultiLineChart
-        series={series}
-        xLabel={translate('performance.xLabel')}
-        snapshot={{ collectedAt: mostRecent, bucket: entries[0]!.capturedBucket }}
-      />
-    </Card>
+    <div>
+      <h2 className="vyra-type-heading-lg">{translate('performance.title')}</h2>
+      <PerformanceView allEntries={allEntries} snapshotAt={snapshotAt} />
+    </div>
   );
 }

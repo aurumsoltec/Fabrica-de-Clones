@@ -23,8 +23,16 @@ export type CalendarQuery = z.infer<typeof calendarQuerySchema>;
  * never one inferred from the operator's own session (an internal actor has
  * none).
  */
+/**
+ * ADR-0037 (P22.07/P22.08) — `tenantId` is now optional: present, the read
+ * stays exactly what `ADR-0036` built (one tenant); absent, it folds
+ * cross-tenant the same "one already-authorized per-tenant query per known
+ * tenant" way `studio-ops.controller.ts`'s `queues()` does, per
+ * `VYRA_PRODUCT_EXPERIENCE.md` §32.0's Distribution-is-cross-tenant-by-
+ * default rule.
+ */
 export const studioCalendarQuerySchema = calendarQuerySchema.extend({
-  tenantId: z.string().uuid(),
+  tenantId: z.string().uuid().optional(),
 });
 export type StudioCalendarQuery = z.infer<typeof studioCalendarQuerySchema>;
 
@@ -38,6 +46,8 @@ export const calendarEntrySchema = z.object({
   status: z.enum(['scheduled', 'publishing', 'published', 'failed', 'cancelled']),
   mode: z.enum(['auto', 'manual']),
   externalPostId: z.string().nullable(),
+  /** ADR-0037 (P22.07 AC-3) — an existing, previously unselected `scheduled_publication` column; null except for `status: 'failed'`. */
+  lastErrorClass: z.string().nullable(),
 });
 export type CalendarEntry = z.infer<typeof calendarEntrySchema>;
 
@@ -45,3 +55,14 @@ export const calendarResponseSchema = z.object({
   data: z.array(calendarEntrySchema),
 });
 export type CalendarResponse = z.infer<typeof calendarResponseSchema>;
+
+/** ADR-0037 — the cross-tenant fold's own entry shape: `CalendarEntry` plus the owning tenant, since `GET /calendar`'s single-tenant shape has nowhere to put it. */
+export const studioCalendarEntrySchema = calendarEntrySchema.extend({
+  tenantId: z.string().uuid(),
+});
+export type StudioCalendarEntry = z.infer<typeof studioCalendarEntrySchema>;
+
+export const studioCalendarResponseSchema = z.object({
+  data: z.array(studioCalendarEntrySchema),
+});
+export type StudioCalendarResponse = z.infer<typeof studioCalendarResponseSchema>;

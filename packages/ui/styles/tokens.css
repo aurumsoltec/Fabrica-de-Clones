@@ -202,6 +202,11 @@
   --vyra-shell-rail-w-expanded: 248px;
   --vyra-shell-rail-w-collapsed: 64px;
 
+  /* ── §6.1 Font families — bridged to the self-hosted next/font/local
+     variables apps/web applies via fontVariables on <html> (P18.03/P24) ── */
+  --vyra-font-sans: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
+  --vyra-font-mono: var(--font-geist-mono, ui-monospace, SFMono-Regular, monospace);
+
   /* ── §6.2 Typography scale — indivisible role: size+line+tracking+weight ── */
   --vyra-type-display-2xl-size: 72px;
   --vyra-type-display-2xl-line: 1;

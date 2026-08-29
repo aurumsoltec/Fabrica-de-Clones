@@ -162,7 +162,7 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         avatarProvider: options.avatarProvider ?? MOCK_PORTS.avatar(),
         voiceProvider: options.voiceProvider ?? MOCK_PORTS.voice(),
       },
-      content: { database },
+      content: { database, scriptWordsPerMinute: 150, maxScriptRevisions: 5 },
       calendar: { database },
       socialConnections: {
         database,

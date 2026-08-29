@@ -51,7 +51,7 @@ structural mitigation enforced by a fitness function, not by process discipline.
 | GATE-MT01 | Meta App Review | Commercial |
 | GATE-MT02 | Meta scope names confirmation | Integration |
 | GATE-COST01 | Per-provider cost field availability | Integration |
-| GATE-UX01 | Storybook adapter absence accepted | Engineering |
+| GATE-UX01 | Storybook adapter absence accepted — substitute: `P18.16`'s primitive-level conformance harness plus `P24`'s screen-level blueprint conformance audit (§34's 14 criteria × every §31/32/33 screen, `test/architecture/p24-*.test.mjs`), both blocking in `security/static`/`test:all` | Engineering |
 | GATE-NOTIF01 | Email delivery vendor selection (blocks email only) | Product |
 
 None blocks architecture. All block production launch of the affected capability.

@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { apiCall, ApiError, type RelayCookie } from '../../lib/api';
-import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, THEME_COOKIE_NAME } from '../../lib/session';
+import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, STUDIO_SCOPE_COOKIE_NAME, THEME_COOKIE_NAME } from '../../lib/session';
 
 /**
  * Server actions backing P15.03's login/MFA/session screens. Every one is a
@@ -132,6 +132,16 @@ export async function setThemeAction(theme: 'dark' | 'light' | 'system'): Promis
     jar.delete(THEME_COOKIE_NAME);
   } else {
     jar.set(THEME_COOKIE_NAME, theme, { httpOnly: false, secure: true, sameSite: 'lax', path: '/', maxAge: 31536000 });
+  }
+}
+
+/** P22.01 AC-2 — persists (or clears, for cross-tenant) the operator's Studio client scope. See `STUDIO_SCOPE_COOKIE_NAME`'s comment. */
+export async function setStudioClientScopeAction(tenantId: string | null): Promise<void> {
+  const jar = await cookies();
+  if (!tenantId) {
+    jar.delete(STUDIO_SCOPE_COOKIE_NAME);
+  } else {
+    jar.set(STUDIO_SCOPE_COOKIE_NAME, tenantId, { httpOnly: false, secure: true, sameSite: 'lax', path: '/', maxAge: 2592000 });
   }
 }
 

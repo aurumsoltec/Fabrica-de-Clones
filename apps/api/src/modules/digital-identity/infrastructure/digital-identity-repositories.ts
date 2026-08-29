@@ -122,6 +122,16 @@ export class PgIdentityVersionRepository implements IdentityVersionRepository {
     return result.rows.map(toVersion);
   }
 
+  async findAllForTenant(tenantId: string, digitalIdentityId: string): Promise<IdentityVersionRecord[]> {
+    const result = await this.client.query<IdentityVersionRow>(
+      `SELECT ${VERSION_COLUMNS} FROM identity_version
+       WHERE tenant_id = $1 AND digital_identity_id = $2
+       ORDER BY element, version_number DESC`,
+      [tenantId, digitalIdentityId],
+    );
+    return result.rows.map(toVersion);
+  }
+
   async closeActive(
     tenantId: string,
     digitalIdentityId: string,

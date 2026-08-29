@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   AreaChart, BarChart, CHART_PRIMITIVES, CalendarHeatGrid, LineChart, Meter,
   MultiLineChart, Sparkline, StackedBarChart,
-  VIZ_TOKENS, VIZ_TOKEN_ORDER, PLATFORM_CHANNEL_VIZ,
   assertNoCoercedGap, checkAdjacentSeriesDistinguishability, mergeSeriesRows,
   seriesColour, seriesDash, seriesMarker,
-} from '../src/index';
-import * as ui from '../src/index';
+} from '../src/charts/index';
+import * as chartsModule from '../src/charts/index';
+import { VIZ_TOKENS, VIZ_TOKEN_ORDER, PLATFORM_CHANNEL_VIZ } from '../src/index';
 
 /**
  * P19.01 — chart primitives over shadcn Charts and Recharts.
@@ -38,7 +38,7 @@ describe('AC-1 — the chart primitive family', () => {
 
 describe('AC-3 — the prohibited chart types do not exist', () => {
   it('EX-P19-10 — no pie, donut, radar, 3D, dual-axis or stacked-area primitive is exported', () => {
-    const exportedNames = Object.keys(ui);
+    const exportedNames = Object.keys(chartsModule);
     for (const banned of ['PieChart', 'DonutChart', 'RadarChart', 'ScatterChart', 'FunnelChart', 'RadialBarChart', 'ComposedChart']) {
       expect(exportedNames).not.toContain(banned);
     }

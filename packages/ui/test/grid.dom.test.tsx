@@ -6,7 +6,7 @@ import {
   DataGrid, MAX_USER_PINS, type BulkAction, type ColumnPinning,
   type GridColumn, type GridFilterChip, type GridSort,
   computeVirtualRange, keyboardTargetIndex, scrollTopToReveal,
-} from '../src/index';
+} from '../src/grid/index';
 
 /** P19.03 — data-grid primitives over TanStack Table. P19.04 — virtualisation, keyboard, truncation. */
 

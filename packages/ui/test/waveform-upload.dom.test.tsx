@@ -1,10 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  WaveformPlayer, UploadPrimitive, validateFile, validateFiles, WAVEFORM_HEIGHT_PX,
-  type UploadItem,
-} from '../src/index';
+import { WaveformPlayer, WAVEFORM_HEIGHT_PX } from '../src/media/player';
+import { UploadPrimitive, validateFile, validateFiles, type UploadItem } from '../src/index';
 
 /** P19.06 — audio waveform player and upload primitives. */
 

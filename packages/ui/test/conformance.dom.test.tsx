@@ -7,21 +7,44 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Check } from 'lucide-react';
 import * as ui from '../src/index';
+// ADR-0035/P24.06 — the five heavy families live behind their own entry
+// points, not the light barrel; this harness still asserts every one of
+// them (AC-1's coverage check below reads all six modules, not just `ui`).
+import * as heavyCharts from '../src/charts/index';
+import * as heavyGrid from '../src/grid/index';
+import * as heavyEditor from '../src/editor/index';
+import * as heavyPlayer from '../src/media/player';
+import * as heavyDrag from '../src/interaction/index';
+import * as heavyCalendar from '../src/calendar/calendar';
+import {
+  LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
+} from '../src/charts/index';
+import { DataGrid } from '../src/grid/index';
+import { MediaPlayer, MediaComparisonPlayer, WaveformPlayer } from '../src/media/player';
+import { ScriptEditor } from '../src/editor/index';
+import { DragIntentProvider, Draggable, DropTarget } from '../src/interaction/index';
+import { MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader } from '../src/calendar/calendar';
 import {
   Button, Card, Checkbox, Combobox, DeterminateProgress, EmptyState, ErrorState,
   Icon, InlineSpinner, LiveIndicator, LiveRegion, MOTION_PATTERNS, MOTION_SPECS,
   Overlay, OverlayProvider, RadioGroup, Section, SegmentedControl, Select,
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
-  LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
-  DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive, ScriptEditor,
-  DragIntentProvider, Draggable, DropTarget,
-  MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
+  UploadPrimitive,
   AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
   CommandPalette, NotificationBell, NotificationPanel,
   AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
   AdaptiveRail, OffCanvasRail, BottomTabBar, DesignedRefusal, ResponsiveShellGate,
   GlobalBannerRegion, GlobalSurface, OfflineSurface,
+  MfaReassertionProvider, MfaCodePrompt, SensitiveActionButton,
+  AlarmList, PressureGaugeRow, GateRegisterTable,
+  RoleMatrix,
+  ImpactPreviewPanel, PaymentExtensionNotice,
+  LedgerEntryTypeChip, CommitFinalityNote, ReservationChain, AppendOnlyNotice, AdjustmentDialog,
+  EstimatedValueChip,
+  BalanceMeter, ErrorClassBreakdown, GateConditionNotice, ConnectionRow,
+  AuditDiffViewer, CorrelationIdChip, ActorChip, AuditActionCell, PolicyPanel,
+  BellGlyph,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -67,6 +90,7 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['StatusChip', <StatusChip key="13" vocabulary="contentItem" state="RENDERING" />],
   ['Timestamp', <Timestamp key="14" value="2026-02-24T14:28:00.000Z" />],
   ['Icon', <Icon key="15" glyph={Check} label="Feito" />],
+  ['BellGlyph', <BellGlyph key="15b" />],
   ['EmptyState', <EmptyState key="16" kind="restricted" title="Conteúdo restrito" body="x" />],
   ['ErrorState', <ErrorState key="17" scope="page" code="not_found" />],
   ['Skeleton', <Skeleton key="18" loading>x</Skeleton>],
@@ -236,6 +260,67 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   )],
   ['GlobalSurface', <GlobalSurface key="67" kind="not_found" screenId="portal-content-item" />],
   ['OfflineSurface', <OfflineSurface key="68" onRetry={() => {}} />],
+  // P23 — Control primitives.
+  ['MfaCodePrompt', (
+    <MfaCodePrompt key="69" open onClose={() => {}} onVerified={async () => {}} verifyCode={async () => true} />
+  )],
+  ['SensitiveActionButton', (
+    <MfaReassertionProvider key="70">
+      <SensitiveActionButton
+        action="role_change" actorLabel="ana@vyra.test" label="Alterar papel"
+        verifyCode={async () => true} onConfirmed={() => {}}
+      />
+    </MfaReassertionProvider>
+  )],
+  ['AlarmList', (
+    <AlarmList key="71" alarms={[{ id: 'a1', name: 'API 5xx rate', severity: 'high', condition: '> 1%', runbookHref: '/runbooks/x' }]} />
+  )],
+  ['PressureGaugeRow', <PressureGaugeRow key="72" />],
+  ['GateRegisterTable', <GateRegisterTable key="73" />],
+  ['RoleMatrix', <RoleMatrix key="74" />],
+  ['ImpactPreviewPanel', (
+    <ImpactPreviewPanel
+      key="75"
+      result={{ affected: [{ tenantId: 't1', tenantName: 'Acme', consumedSeconds: 500 }], affectedCount: 1 }}
+      acknowledged={false}
+      onAcknowledgedChange={() => {}}
+    />
+  )],
+  ['PaymentExtensionNotice', <PaymentExtensionNotice key="76" />],
+  ['LedgerEntryTypeChip', <LedgerEntryTypeChip key="77" entryType="commit" />],
+  ['CommitFinalityNote', <CommitFinalityNote key="78" entryType="commit" />],
+  ['ReservationChain', (
+    <ReservationChain
+      key="79"
+      generationAttemptId="attempt-1"
+      entries={[{ id: 'e1', cycleId: 'c1', entryType: 'reserve', seconds: 60, direction: 'debit', reasonCode: 'render_start', createdAt: '2026-01-01T00:00:00Z', createdBy: 'system', generationAttemptId: 'attempt-1', reservationId: 'r1' }]}
+    />
+  )],
+  ['AppendOnlyNotice', <AppendOnlyNotice key="80" />],
+  ['AdjustmentDialog', (
+    <MfaReassertionProvider key="81">
+      <AdjustmentDialog open actorLabel="ana@vyra.test" onClose={() => {}} verifyCode={async () => true} onSubmit={async () => {}} />
+    </MfaReassertionProvider>
+  )],
+  ['EstimatedValueChip', (
+    <EstimatedValueChip key="82" formatted="$0.50" entry={{ source: 'estimated', amountMicros: '500000', costUnavailableReason: null }} />
+  )],
+  ['BalanceMeter', (
+    <BalanceMeter
+      key="83"
+      snapshot={{ provider: 'heygen', providerMode: 'mock', status: 'mock', observedAt: '2026-01-01T00:00:00Z', balanceMicros: '5000000', balanceCurrency: 'USD', balanceReason: null, capabilityNote: 'mock mode' }}
+    />
+  )],
+  ['ErrorClassBreakdown', <ErrorClassBreakdown key="84" />],
+  ['GateConditionNotice', <GateConditionNotice key="85" gate="GATE-MT01" />],
+  ['ConnectionRow', (
+    <table key="86"><tbody><ConnectionRow connection={{ id: 'c1', platform: 'instagram', status: 'expiring', tokenExpiresAt: null, healthCheckFailedReason: null }} /></tbody></table>
+  )],
+  ['AuditDiffViewer', <AuditDiffViewer key="87" before={{ status: 'ADMIN' }} after={{ status: 'SUPER_ADMIN' }} />],
+  ['CorrelationIdChip', <CorrelationIdChip key="88" correlationId="corr-123" />],
+  ['ActorChip', <ActorChip key="89" row={{ actorUserId: 'u1', actorType: 'internal' }} />],
+  ['AuditActionCell', <AuditActionCell key="90" action="role_changed" />],
+  ['PolicyPanel', <PolicyPanel key="91" mfaMandatoryRoles={['SUPER_ADMIN', 'ADMIN']} reassertionWindowSeconds={300} />],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {
@@ -260,7 +345,12 @@ describe('AC-1 — axe: zero serious or critical violations, per primitive', () 
 
   it('coverage: every exported component has an assertion here', () => {
     // Components are exported as functions with a capitalised name.
-    const exported = Object.entries(ui)
+    // ADR-0035/P24.06 — the light barrel plus the five heavy-family entry
+    // points together are the whole exported surface; a component moving
+    // behind a heavy subpath must not silently drop out of this coverage
+    // check.
+    const surfaces = { ...ui, ...heavyCharts, ...heavyGrid, ...heavyEditor, ...heavyPlayer, ...heavyDrag, ...heavyCalendar };
+    const exported = Object.entries(surfaces)
       .filter(([name, value]) => /^[A-Z]/.test(name) && typeof value === 'function')
       .map(([name]) => name)
       // Providers, hooks-in-disguise and error classes are not renderable leaves.

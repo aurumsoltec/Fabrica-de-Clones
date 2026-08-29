@@ -25,6 +25,14 @@
 html {
   background: var(--vyra-bg-base);
   color: var(--vyra-text-primary);
+  /* §8.4 / P24.01 AC-2 — the page body never scrolls horizontally, at any
+     breakpoint or screen. Wide content scrolls inside its own container
+     instead (`.vyra-table-frame`, `.vyra-grid-scroll`, `.vyra-scroll-region`
+     below) — this is the site-wide backstop, not a per-page opt-in; only 2 of
+     43 pages composed a `LAYOUT_COMPONENTS` wrapper, so the per-element
+     `[data-overflow-x="hidden"]` marker alone left every other page
+     unguarded at the real viewport/body level. */
+  overflow-x: hidden;
 }
 
 body {
@@ -32,6 +40,7 @@ body {
   color: var(--vyra-text-primary);
   font-family: var(--vyra-font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 * {
@@ -45,7 +54,11 @@ body {
   border-radius: var(--vyra-radius-sm);
 }
 
-/* §23.4 — reduced motion: every duration collapses to 1ms except opacity fades. */
+/* §10.4/§23.4 — reduced motion: every duration collapses to 1ms except
+   opacity cross-fades, which stay at dur-fast (P24.05 AC-1). The opacity
+   exception is a second, more specific rule after the blanket one — the
+   blanket rule alone (an earlier version of this file) forced opacity
+   fades to 1ms too, silently erasing the one motion §10.4 explicitly keeps. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -57,6 +70,10 @@ body {
   .vyra-skeleton {
     animation: none !important;
     background: var(--vyra-surface-2) !important;
+  }
+  /* The one sanctioned opacity cross-fade (§16's scrim enter/exit). */
+  .vyra-scrim {
+    transition-duration: var(--vyra-dur-fast) !important;
   }
 }
 
@@ -153,8 +170,33 @@ body {
 
 .vyra-reading-column { max-width: var(--vyra-grid-reading-column-max); }
 
+/* §8.4 — the page body never scrolls horizontally; a wide ad hoc region
+   (chart, code block) scrolls inside its own container instead (ScrollRegion,
+   layout/layout.tsx). Table/DataGrid carry the same guarantee via their own
+   `.vyra-table-frame`/`.vyra-grid-scroll` classes below. */
+[data-overflow-x="hidden"] { overflow-x: hidden; }
+.vyra-scroll-region { overflow-x: auto; }
+
 /* §7.4 density — comfortable default at :root (tokens.css); overridden here per surface root. */
 .vyra-density { display: contents; }
+
+/* §31.1 — the three pre-auth screens (login, mfa/challenge, mfa/enroll) sit
+   outside AppShell/SurfaceShell (no session yet to render a shell for), so
+   they carry their own minimal layout rather than one of the seven
+   AppShell-composed `L-*` layouts: a single centered column, matching
+   §31.1's own "L-focus single 400px column on bg-base" (the blueprint's
+   left-panel carbon/editorial treatment is a separate, larger visual
+   addition — out of scope for a token-only fix — this is the column width
+   and centering the class was already named for but never received). */
+.vyra-auth-screen {
+  max-width: 400px;
+  margin-inline: auto;
+  padding-block-start: var(--vyra-space-10);
+  padding-inline: var(--vyra-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vyra-space-6);
+}
 
 /* ════════════════════════════════════════════════════════════════════════
    §13 Forms and controls (primitives/controls.tsx, forms/*)
@@ -201,9 +243,9 @@ body {
   border-radius: var(--vyra-radius-md);
   color: var(--vyra-text-primary);
   font-size: var(--vyra-type-body-md-size);
-  /* §10.3 permits only transform/opacity as animatable — the focus ring
-     itself (box-shadow) appears instantly; only the border-colour eases. */
-  transition: border-color var(--vyra-dur-fast) var(--vyra-ease-move);
+  /* §10.3 permits only transform/opacity as animatable — border-colour is
+     neither, so every state change (hover/focus/invalid/disabled) is an
+     instant snap rather than an eased colour transition (P24.05). */
 }
 .vyra-textarea {
   height: auto;
@@ -258,7 +300,8 @@ body {
   border-radius: var(--vyra-radius-full);
   background: var(--vyra-surface-3);
   border: 1px solid var(--vyra-border-default);
-  transition: background var(--vyra-dur-instant) var(--vyra-ease-move);
+  /* §10.3 — background is neither transform nor opacity; the checked/
+     unchecked track colour snaps instantly (P24.05). */
 }
 .vyra-switch[aria-checked="true"] { background: var(--vyra-accent-solid); border-color: var(--vyra-accent-solid); }
 
@@ -278,7 +321,8 @@ body {
   padding-inline: var(--vyra-space-4);
   border-radius: var(--vyra-radius-sm);
   color: var(--vyra-text-secondary);
-  transition: background var(--vyra-dur-base) var(--vyra-ease-move), color var(--vyra-dur-base) var(--vyra-ease-move);
+  /* §10.3 — background/colour are neither transform nor opacity; the
+     selected-segment change snaps instantly (P24.05). */
 }
 .vyra-segment[aria-selected="true"], .vyra-segment[data-selected="true"] {
   background: var(--vyra-surface-4);
@@ -317,7 +361,8 @@ body {
   border: 1px solid transparent;
   background: var(--vyra-accent-solid);
   color: var(--vyra-text-on-accent);
-  transition: background var(--vyra-dur-instant) var(--vyra-ease-move);
+  /* §10.3 — background is neither transform nor opacity; hover/active/
+     disabled all snap instantly rather than easing (P24.05). */
 }
 .vyra-button:hover { background: var(--vyra-accent-hover); }
 .vyra-button:active { background: var(--vyra-accent-pressed); }
@@ -408,6 +453,12 @@ body {
   background: var(--vyra-surface-1);
   overflow-x: auto; /* §8.4.1 — wide content scrolls in its own region */
 }
+
+/* §8.4.1 — the same scroll-in-place guarantee, for the handful of ad hoc
+   `<table>` markups (audit diff, role matrix, gate register, cost/plan/
+   connection tables) that predate the shared `Table`/`DataGrid` primitives
+   and render their own bespoke columns rather than a generic grid. */
+.vyra-table-scroll { overflow-x: auto; }
 .vyra-table, .vyra-data-grid-table {
   width: 100%;
   border-collapse: collapse;
@@ -749,6 +800,22 @@ body {
   align-items: center;
   padding-inline: var(--vyra-space-5);
 }
+/*
+ * P24 real-browser finding — `surface-shell.tsx`'s topbar row (wordmark,
+ * per-surface extras, search trigger, notification bell, account button) had
+ * no layout rule at all: every surface's topbar rendered as an unspaced
+ * inline run of text and buttons. Portal's own green "Solicitar conteúdo"
+ * button and status badge carry their own padding, which happened to mask
+ * the defect there; Control, whose row has no such extras, ran its three
+ * plain-text buttons together with zero gap.
+ */
+.vyra-shell-topbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-4);
+  width: 100%;
+}
+.vyra-shell-topbar-row .vyra-shell-palette-trigger { margin-inline-start: auto; }
 .vyra-shell-rail {
   background: var(--vyra-surface-1);
   border-right: 1px solid var(--vyra-border-subtle);
@@ -805,6 +872,15 @@ body {
   color: var(--vyra-text-primary);
   box-shadow: inset 2px 0 0 var(--vyra-accent-solid); /* §9.2 — 2px indicator, not a border */
 }
+.vyra-nav-rail-item[data-disabled="true"], .vyra-nav-rail-item[aria-disabled="true"] { color: var(--vyra-text-tertiary); cursor: not-allowed; }
+/*
+ * §23.3's soft-disable reason is discoverable via `aria-describedby` on the
+ * item itself — it was never meant to render as visible body text (P24
+ * real-browser finding): with no rule at all for this class, every disabled
+ * rail item's reason painted as raw, unstyled, overlapping text stacked
+ * under its icon, in both the collapsed and the expanded rail.
+ */
+.vyra-nav-rail-disabled-reason { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .vyra-rail-collapse-toggle {
   margin-block-start: auto;
   padding: var(--vyra-space-3);
@@ -832,6 +908,11 @@ body {
 }
 
 .vyra-breadcrumbs { min-height: var(--vyra-control-h); }
+
+/* §22.4 / WCAG 2.2 SC 2.5.8 — coarse-pointer minimum target size. The marker
+   attribute carries its own px value (always 44, TOUCH_TARGET_COARSE_MIN_PX)
+   for the tests to read; this is what makes the marker real in a browser. */
+[data-min-touch] { min-width: 44px; min-height: 44px; }
 
 /* Command palette — e4, §3.3. */
 .vyra-palette-input {

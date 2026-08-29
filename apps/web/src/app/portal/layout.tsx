@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { PORTAL_IA, PORTAL_ROLES, type RouteManifestEntry } from '@vyra/ui';
 import { getSession, readInitialTheme } from '../../lib/session';
 import { SurfaceShell } from '../../components/surface-shell';
+import { PortalTopbarExtras } from '../../components/portal-topbar-extras';
+import { getPortalTopbarSignals } from '../../lib/portal-signals';
 
 /**
  * Portal route-group layout (P15.02). `middleware.ts` has already denied a
@@ -20,6 +23,12 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   const manifest: RouteManifestEntry[] = PORTAL_IA.filter((entry) => entry.roles?.includes(session.role));
   const initialTheme = await readInitialTheme();
 
+  const cookieHeader = (await cookies())
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+  const signals = await getPortalTopbarSignals(cookieHeader);
+
   return (
     <SurfaceShell
       surface="portal"
@@ -27,6 +36,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
       userName={session.email}
       profileHref="/portal/account/profile"
       initialTheme={initialTheme}
+      portalExtras={<PortalTopbarExtras signals={signals} />}
     >
       {children}
     </SurfaceShell>

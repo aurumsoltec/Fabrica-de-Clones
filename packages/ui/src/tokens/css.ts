@@ -10,6 +10,7 @@ import {
   DENSITY_TOKENS,
   DURATION_TOKENS,
   EASING_TOKENS,
+  FONT_FAMILIES,
   GLOW_TOKENS,
   GRID,
   INDICATOR_TOKENS,
@@ -162,6 +163,13 @@ export function renderTokenCss(): string {
   lines.push('     tokenised so packages/ui/styles/components.css never re-guesses them. */');
   for (const [name, px] of Object.entries(SHELL_CHROME_PX)) {
     lines.push(`  ${cssVarName(name)}: ${px}px;`);
+  }
+
+  lines.push('');
+  lines.push('  /* ── §6.1 Font families — bridged to the self-hosted next/font/local');
+  lines.push('     variables apps/web applies via fontVariables on <html> (P18.03/P24) ── */');
+  for (const [name, value] of Object.entries(FONT_FAMILIES)) {
+    lines.push(`  ${cssVarName(name)}: ${value};`);
   }
 
   lines.push('');

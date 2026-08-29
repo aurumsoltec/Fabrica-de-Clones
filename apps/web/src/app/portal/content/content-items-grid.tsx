@@ -1,20 +1,17 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { DataGrid, StatusChip, type GridColumn } from '@vyra/ui';
-import { translate } from '@vyra/ui';
+import { StatusChip, Timestamp, translate } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
+import type { ContentItemRow } from '../../../lib/content-items';
 
-export interface ContentItemRow {
-  id: string;
-  state: string;
-  campaignId: string | null;
-  updatedAt: string;
-}
+export type { ContentItemRow };
 
 /**
- * P15.08 AC-4 — the only label rendered for `state` is `StatusChip`'s, drawn
- * from the P18 `contentItem` vocabulary (the transition table's own
- * language), never a screen-local string.
+ * §31.5 `L-collection` — the table view over the same dataset the board
+ * renders (AC-1). AC-4 — the only label rendered for `state` is
+ * `StatusChip`'s, drawn from the P18 `contentItem` vocabulary, never a
+ * screen-local string.
  */
 export function ContentItemsGrid({ rows, status }: { rows: readonly ContentItemRow[]; status: 'ready' | 'empty' }) {
   const router = useRouter();
@@ -27,7 +24,7 @@ export function ContentItemsGrid({ rows, status }: { rows: readonly ContentItemR
       id: 'updatedAt',
       header: translate('contentTracking.columnUpdated'),
       truncation: 'none',
-      render: (r) => new Date(r.updatedAt).toLocaleDateString('pt-BR', { dateStyle: 'medium' }),
+      render: (r) => <Timestamp value={r.updatedAt} />,
     },
   ];
 

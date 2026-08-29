@@ -59,3 +59,9 @@ export const socialConnectionListResponseSchema = z.object({
   data: z.array(socialConnectionViewSchema),
 });
 export type SocialConnectionListResponse = z.infer<typeof socialConnectionListResponseSchema>;
+
+/** `GET /studio/social-connections?tenantId=` — ADR-0037 (P22.07). Same read as `GET /social-connections`, explicit `tenantId`. */
+export const studioSocialConnectionsQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+});
+export type StudioSocialConnectionsQuery = z.infer<typeof studioSocialConnectionsQuerySchema>;

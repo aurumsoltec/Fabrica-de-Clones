@@ -178,6 +178,18 @@ export function Overlay({
     if (invoker instanceof HTMLElement) invoker.focus();
   }, [open]);
 
+  // P24.02 AC-2 — the same restore, but on unmount. React never re-runs an
+  // effect body on unmount, only its cleanup — so a caller that closes this
+  // overlay by conditionally unmounting it entirely (`{open && <Overlay .../>}`,
+  // the pattern most real screens use — `JobDrawer`, `UserDrawer` and others —
+  // rather than always rendering it with `open` toggling false) would
+  // otherwise never see the effect above fire at all. Re-focusing an invoker
+  // that already regained focus via the effect above is harmless.
+  useEffect(() => () => {
+    const invoker = invokerRef.current;
+    if (invoker instanceof HTMLElement) invoker.focus();
+  }, []);
+
   const requestClose = useCallback(() => {
     if (isDirty && onRequestDiscard) {
       onRequestDiscard();

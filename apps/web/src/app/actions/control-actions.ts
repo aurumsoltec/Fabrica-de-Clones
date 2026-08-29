@@ -37,6 +37,28 @@ export interface FormActionState {
   error: string | null;
 }
 
+/**
+ * P23.01 (RISK-11) — the real MFA re-assertion call, `POST /auth/mfa/
+ * challenge`. `MfaService.challenge` verifies a *fresh* TOTP step
+ * (replay-guarded against `mfaLastUsedStep`) and marks the session
+ * `mfaVerified` again — the same mechanism login's own step-up challenge
+ * uses. Returns a plain boolean rather than throwing: `SensitiveActionButton`
+ * (`@vyra/ui`) treats "verification failed" as an ordinary outcome to show
+ * inline, not an exceptional one.
+ */
+export async function reassertMfaAction(code: string): Promise<boolean> {
+  try {
+    await apiCall('POST', '/auth/mfa/challenge', {
+      body: { code },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function changeRoleAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const userId = String(formData.get('userId') ?? '');
   const internalRole = String(formData.get('internalRole') ?? '');
@@ -97,13 +119,42 @@ export async function updateTenantStatusAction(_prev: FormActionState, formData:
   return { error: null };
 }
 
+/**
+ * P23.05 — powers the change-impact preview with a real `GET /control/
+ * usage?tenantId=` read (the only usage read route; there is no bulk
+ * "every tenant assigned to this plan" route to enumerate — NG1). Returns
+ * `null` on any error rather than throwing: the impact preview treats "could
+ * not verify" as its own state, never a fabricated zero.
+ */
+export async function fetchTenantUsageAction(
+  tenantId: string,
+): Promise<{ entitlementSeconds: number | null; remainingSeconds: number | null; consumedSeconds: number | null } | null> {
+  try {
+    const query = new URLSearchParams({ tenantId });
+    const result = await apiCall<{ balance: { entitlementSeconds: number | null; remainingSeconds: number | null } }>(
+      'GET',
+      `/control/usage?${query.toString()}`,
+      { cookieHeader: await cookieHeader() },
+    );
+    const { entitlementSeconds, remainingSeconds } = result.body.balance;
+    const consumedSeconds =
+      entitlementSeconds !== null && remainingSeconds !== null ? entitlementSeconds - remainingSeconds : null;
+    return { entitlementSeconds, remainingSeconds, consumedSeconds };
+  } catch {
+    return null;
+  }
+}
+
 /** `POST /control/subscriptions` — ADMIN (api-contracts.md §5). */
 export async function createSubscriptionAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const tenantId = String(formData.get('tenantId') ?? '');
   const planId = String(formData.get('planId') ?? '');
+  const customMinutesRaw = formData.get('customMinutesPerCycle');
+  const customMinutesPerCycle =
+    customMinutesRaw && String(customMinutesRaw).trim() !== '' ? Number(customMinutesRaw) : undefined;
   try {
     await apiCall('POST', '/control/subscriptions', {
-      body: { tenantId, planId },
+      body: { tenantId, planId, ...(customMinutesPerCycle !== undefined ? { customMinutesPerCycle } : {}) },
       cookieHeader: await cookieHeader(),
       csrfToken: await csrfToken(),
     });
@@ -168,19 +219,35 @@ export async function setContractedRevenueAction(_prev: FormActionState, formDat
   return { error: null };
 }
 
-/** `POST /control/consents/{id}/revoke` — SUPER_ADMIN, audited, ADR-0024: irreversible. */
-export async function revokeConsentAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
+export interface RevokeConsentResult {
+  propagationState: 'pending' | 'succeeded' | 'failed';
+  twin: { bound: boolean; propagationState: 'pending' | 'succeeded' | 'failed' | null };
+  voice: { bound: boolean; propagationState: 'pending' | 'succeeded' | 'failed' | null };
+}
+
+export interface RevokeConsentState {
+  error: string | null;
+  result: RevokeConsentResult | null;
+}
+
+/**
+ * `POST /control/consents/{id}/revoke` — SUPER_ADMIN, audited, ADR-0024:
+ * irreversible. P22.09 AC-6 — surfaces `RevocationService.revoke`'s own
+ * per-target propagation (twin/voice), the same cascade `apps/api` already
+ * performs; this action only reports it, it never re-decides it.
+ */
+export async function revokeConsentAction(_prev: RevokeConsentState, formData: FormData): Promise<RevokeConsentState> {
   const consentId = String(formData.get('consentId') ?? '');
   const tenantId = String(formData.get('tenantId') ?? '');
   const reason = String(formData.get('reason') ?? '');
   try {
-    await apiCall('POST', `/control/consents/${consentId}/revoke`, {
+    const response = await apiCall<RevokeConsentResult>('POST', `/control/consents/${consentId}/revoke`, {
       body: { tenantId, reason },
       cookieHeader: await cookieHeader(),
       csrfToken: await csrfToken(),
     });
+    return { error: null, result: response.body };
   } catch (err) {
-    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error', result: null };
   }
-  return { error: null };
 }

@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { ContentItemBlockedReason, ContentItemState } from '@vyra/contracts';
 import type { PoolClient } from '@vyra/database';
+import { ContentItemNotFoundError, ScriptNotFoundError } from '../domain/errors';
 import type {
+  ContentAuditWriter,
   ContentItemReadRepository,
   ContentItemRecord,
   ContentRequestRecord,
@@ -8,6 +11,7 @@ import type {
   GenerationAttemptSummary,
   Page,
   ScriptDetail,
+  ScriptLock,
   ScriptSummary,
 } from '../domain/ports';
 
@@ -186,8 +190,10 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       word_count: number;
       estimated_duration_seconds: number;
       created_at: Date;
+      body: string;
+      rejection_reason: string | null;
     }>(
-      `SELECT id, content_item_id, version_number, status, word_count, estimated_duration_seconds, created_at
+      `SELECT id, content_item_id, version_number, status, word_count, estimated_duration_seconds, created_at, body, rejection_reason
        FROM script WHERE tenant_id = $1 AND content_item_id = $2 ORDER BY version_number ASC`,
       [tenantId, contentItemId],
     );
@@ -197,11 +203,22 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       versionNumber: r.version_number,
       status: r.status,
       wordCount: r.word_count,
+      rejectionReason: r.rejection_reason,
       estimatedDurationSeconds: r.estimated_duration_seconds,
       createdAt: r.created_at,
+      body: r.body,
     }));
   }
 
+  /**
+   * ADR-0037 (P22.03 AC-5) — `script_version_number`/`media_asset_id` make
+   * the script version -> generation attempt -> media/result chain
+   * traceable in one read: `generation_attempt.script_version_id` (added
+   * this pass) resolved to its human-readable version number, and the
+   * attempt's own `asset_ingestion` row's `media_asset_id` (the existing
+   * link an attempt's ingested result already carries) — never a new fact,
+   * only two existing columns joined into the one summary this route reads.
+   */
   async listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]> {
     const result = await this.client.query<{
       id: string;
@@ -211,9 +228,15 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       status: 'pending' | 'submitted' | 'completed' | 'failed';
       started_at: Date;
       completed_at: Date | null;
+      script_version_number: number | null;
+      media_asset_id: string | null;
     }>(
-      `SELECT id, content_item_id, attempt_number, kind, status, started_at, completed_at
-       FROM generation_attempt WHERE tenant_id = $1 AND content_item_id = $2 ORDER BY attempt_number ASC`,
+      `SELECT ga.id, ga.content_item_id, ga.attempt_number, ga.kind, ga.status, ga.started_at, ga.completed_at,
+              s.version_number AS script_version_number, ai.media_asset_id
+       FROM generation_attempt ga
+       LEFT JOIN script s ON s.tenant_id = ga.tenant_id AND s.id = ga.script_version_id
+       LEFT JOIN asset_ingestion ai ON ai.tenant_id = ga.tenant_id AND ai.attempt_id = ga.id
+       WHERE ga.tenant_id = $1 AND ga.content_item_id = $2 ORDER BY ga.attempt_number ASC`,
       [tenantId, contentItemId],
     );
     return result.rows.map((r) => ({
@@ -224,6 +247,8 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       status: r.status,
       startedAt: r.started_at,
       completedAt: r.completed_at,
+      scriptVersionNumber: r.script_version_number,
+      mediaAssetId: r.media_asset_id,
     }));
   }
 
@@ -272,5 +297,73 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
           }
         : null,
     };
+  }
+
+  async updateCurrentScriptBody(
+    tenantId: string,
+    contentItemId: string,
+    body: string,
+    wordCount: number,
+    estimatedDurationSeconds: number,
+  ): Promise<ScriptDetail> {
+    await this.client.query(
+      `UPDATE script SET body = $3, word_count = $4, estimated_duration_seconds = $5
+         WHERE tenant_id = $1 AND id = (SELECT current_script_id FROM content_item WHERE tenant_id = $1 AND id = $2)`,
+      [tenantId, contentItemId, body, wordCount, estimatedDurationSeconds],
+    );
+    const updated = await this.findCurrentScript(tenantId, contentItemId);
+    if (!updated) throw new ScriptNotFoundError(contentItemId);
+    return updated;
+  }
+
+  async getScriptLock(tenantId: string, contentItemId: string): Promise<ScriptLock | null> {
+    const result = await this.client.query<{ script_locked_by: string | null; script_locked_at: Date | null }>(
+      'SELECT script_locked_by, script_locked_at FROM content_item WHERE tenant_id = $1 AND id = $2',
+      [tenantId, contentItemId],
+    );
+    const row = result.rows[0];
+    return row ? { lockedBy: row.script_locked_by, lockedAt: row.script_locked_at } : null;
+  }
+
+  async setScriptLock(tenantId: string, contentItemId: string, userId: string | null): Promise<ScriptLock> {
+    const result = await this.client.query<{ script_locked_by: string | null; script_locked_at: Date | null }>(
+      `UPDATE content_item SET script_locked_by = $3, script_locked_at = ${userId ? 'now()' : 'NULL'}
+         WHERE tenant_id = $1 AND id = $2
+       RETURNING script_locked_by, script_locked_at`,
+      [tenantId, contentItemId, userId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new ContentItemNotFoundError(contentItemId);
+    return { lockedBy: row.script_locked_by, lockedAt: row.script_locked_at };
+  }
+}
+
+export class PgContentAuditWriter implements ContentAuditWriter {
+  constructor(private readonly client: PoolClient) {}
+
+  async write(entry: {
+    tenantId: string;
+    actorUserId: string | null;
+    actorType: 'portal' | 'internal';
+    action: string;
+    subjectId: string;
+    correlationId: string | null;
+    metadata: Record<string, unknown>;
+  }): Promise<void> {
+    await this.client.query(
+      `INSERT INTO audit_record
+         (id, tenant_id, actor_user_id, actor_type, action, subject_type, subject_id, correlation_id, metadata)
+       VALUES ($1, $2, $3, $4, $5, 'content_item', $6, $7, $8::jsonb)`,
+      [
+        randomUUID(),
+        entry.tenantId,
+        entry.actorUserId,
+        entry.actorType,
+        entry.action,
+        entry.subjectId,
+        entry.correlationId,
+        JSON.stringify(entry.metadata),
+      ],
+    );
   }
 }

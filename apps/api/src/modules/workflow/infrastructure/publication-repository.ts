@@ -96,4 +96,20 @@ export class PgPublicationRepository implements PublicationRepository {
       [tenantId, id],
     );
   }
+
+  /**
+   * ADR-0037 (P22.08 AC-4) — only a row still in `scheduled` (not yet
+   * picked up by the dispatcher) may move; `null` covers both "not found"
+   * and "no longer reschedulable" so the caller states one honest reason
+   * rather than guessing which.
+   */
+  async reschedule(tenantId: string, id: string, scheduledFor: Date): Promise<ScheduledPublicationRecord | null> {
+    const result = await this.client.query<Row>(
+      `UPDATE scheduled_publication SET scheduled_for = $3, updated_at = now()
+        WHERE tenant_id = $1 AND id = $2 AND status = 'scheduled'
+        RETURNING ${COLUMNS}`,
+      [tenantId, id, scheduledFor],
+    );
+    return result.rows[0] ? toRecord(result.rows[0]) : null;
+  }
 }

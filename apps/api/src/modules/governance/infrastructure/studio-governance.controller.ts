@@ -1,14 +1,17 @@
-import { Controller, HttpCode, Inject, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   createIdentityOwnerRequestSchema,
   grantConsentRequestSchema,
+  studioConsentsResponseSchema,
+  studioListConsentsQuerySchema,
   type CreateIdentityOwnerRequest,
   type GrantConsentRequest,
+  type StudioListConsentsQuery,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
-import { ContractBody } from '../../../common/pipes/contract';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
 import { ConsentService } from '../application/consent.service';
@@ -26,6 +29,32 @@ import { mapGovernanceError } from './error-mapping';
 @Controller(`${API_BASE_PATH}/studio`)
 export class StudioGovernanceController {
   constructor(@Inject(ConsentService) private readonly consents: ConsentService) {}
+
+  /**
+   * `GET /studio/consents?tenantId=` — ADR-0037 (P22.09 AC-2). Every consent
+   * recorded for the tenant, each carrying the same `active`/derivation
+   * `P5.01 AC-3`'s own `GET /consents/{id}` already computes — never a
+   * fabricated status.
+   */
+  @Get('consents')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'], { note: 'ADR-0037 — tenant-wide consent read.' }))
+  async listForTenant(@ContractQuery(studioListConsentsQuerySchema) query: StudioListConsentsQuery) {
+    const rows = await this.consents.listForTenant(query.tenantId);
+    return studioConsentsResponseSchema.parse({
+      data: rows.map(({ consent, active }) => ({
+        id: consent.id,
+        identityOwnerId: consent.identityOwnerId,
+        consentVersion: consent.consentVersion,
+        scope: consent.scope,
+        prohibitedUses: consent.prohibitedUses,
+        validFrom: consent.validFrom.toISOString(),
+        validUntil: consent.validUntil?.toISOString() ?? null,
+        active,
+        revokedAt: consent.revokedAt?.toISOString() ?? null,
+        propagationState: consent.propagationState,
+      })),
+    });
+  }
 
   @Post('identity-owners')
   @HttpCode(201)

@@ -16,10 +16,15 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { translate, BREAKPOINTS, type Surface } from '@vyra/ui';
 
 vi.mock('server-only', () => ({}));
-vi.mock('next/navigation', () => ({ usePathname: () => '/studio/overview' }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/studio/overview',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('../src/app/actions/session-actions', () => ({
   signOutAction: vi.fn(),
   setThemeAction: vi.fn(),
+  setStudioClientScopeAction: vi.fn(),
 }));
 
 import { SurfaceShell } from '../src/components/surface-shell';
@@ -103,5 +108,17 @@ describe('P15.21 AC-1 — SurfaceShell reaches the responsive gate at the declar
     renderShell('control');
     expect(screen.getByTestId('screen-content')).toBeInTheDocument();
     expect(screen.queryByText(translate('responsive.refusalTitle'))).not.toBeInTheDocument();
+  });
+
+  it('P24.01 AC-3 — the degraded mode is stated to the user with a banner at md', () => {
+    setInnerWidth(BREAKPOINTS.md);
+    renderShell('control');
+    expect(screen.getByText(translate('shell.degradedMode'))).toBeInTheDocument();
+  });
+
+  it('P24.01 AC-3 — the degraded-mode banner is absent once a surface reaches its full breakpoint (lg)', () => {
+    setInnerWidth(BREAKPOINTS.lg);
+    renderShell('studio');
+    expect(screen.queryByText(translate('shell.degradedMode'))).not.toBeInTheDocument();
   });
 });

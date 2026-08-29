@@ -26,8 +26,11 @@ export type ContentItemState = (typeof CONTENT_ITEM_STATES)[number];
  */
 export const CONTENT_ITEM_STATE = {
   requested: 'REQUESTED',
+  scripting: 'SCRIPTING',
   scriptReview: 'SCRIPT_REVIEW',
+  revisionRequested: 'REVISION_REQUESTED',
   qa: 'QA',
+  failed: 'FAILED',
 } as const satisfies Record<string, ContentItemState>;
 
 /**
@@ -175,6 +178,30 @@ export const PUBLICATION_STATES = ['scheduled', 'publishing', 'published', 'fail
 export const PROVIDER_STATES = ['healthy', 'degraded', 'unavailable', 'balance_low', 'balance_depleted'] as const;
 export const SUBSCRIPTION_STATES = ['active', 'past_due', 'suspended', 'cancelled'] as const;
 
+/**
+ * P23 — Control-only vocabularies. `§21.4` fixes twin/knowledge/publication/
+ * provider/subscription; these five are Control's own domain concepts
+ * (`tenant`, internal `user`, ledger `entryType`, integration `connection`,
+ * provider circuit `breaker`) with no prior table entry — added here rather
+ * than left as inline literals so C-13 (status vocabulary drawn from one
+ * table, never paraphrased) holds for Control the same way it holds for
+ * Portal/Studio.
+ */
+export const TENANT_STATES = ['active', 'suspended', 'closed'] as const;
+export const INTERNAL_USER_STATES = ['invited', 'active', 'suspended', 'locked', 'disabled', 'closed'] as const;
+export const LEDGER_ENTRY_TYPES = ['reserve', 'commit', 'release', 'adjustment'] as const;
+/**
+ * `packages/contracts/src/social/connections.ts`'s real
+ * `SOCIAL_CONNECTION_STATUSES` — mirrored, not re-declared as a fork:
+ * `connect` is the OAuth flow's own in-progress state, and its terminal
+ * failure name is simply `invalid` — not a longer, connection-prefixed
+ * variant, which would collide with an unrelated stable HTTP `ErrorCode`
+ * of that longer name (`packages/contracts/test/error-codes.test.ts` is
+ * what would catch that).
+ */
+export const CONNECTION_STATES = ['connect', 'active', 'expiring', 'refreshed', 'revoked', 'invalid'] as const;
+export const BREAKER_STATES = ['closed', 'half_open', 'open'] as const;
+
 const table = (rows: Array<[string, StatusTone, IndicatorClass, string]>) =>
   Object.fromEntries(rows.map(([s, t, i, l]) => [s, entry(s, t, i, l)])) as Record<string, StatusEntry>;
 
@@ -225,6 +252,48 @@ export const SUBSCRIPTION_STATUS = table([
   ['cancelled', 'neutral', 'terminal', 'Cancelada'],
 ]);
 
+/** P23.03 — tenant lifecycle (`api-contracts.md` §5's `controlTenantViewSchema.status`). */
+export const TENANT_STATUS = table([
+  ['active', 'success', 'terminal', 'Ativo'],
+  ['suspended', 'danger', 'blocked', 'Suspenso'],
+  ['closed', 'neutral', 'terminal', 'Encerrado'],
+]);
+
+/** P23.04 — internal staff account state (`controlUserViewSchema.status`, plus `invited`/`disabled` for §33.3's AC-5). */
+export const INTERNAL_USER_STATUS = table([
+  ['invited', 'info', 'waiting_human', 'Convidado'],
+  ['active', 'success', 'terminal', 'Ativo'],
+  ['suspended', 'warning', 'blocked', 'Suspenso'],
+  ['locked', 'danger', 'blocked', 'Bloqueado'],
+  ['disabled', 'neutral', 'terminal', 'Desativado'],
+  ['closed', 'neutral', 'terminal', 'Encerrado'],
+]);
+
+/** P23.06 — `usage_ledger_entry.entry_type` (`usage-ledger.md` §3); a reservation is never presented as a charge (AC-3). */
+export const LEDGER_ENTRY_TYPE_STATUS = table([
+  ['reserve', 'neutral', 'in_flight', 'Reserva'],
+  ['commit', 'success', 'terminal', 'Consumo confirmado'],
+  ['release', 'neutral', 'terminal', 'Liberação'],
+  ['adjustment', 'info', 'terminal', 'Ajuste'],
+]);
+
+/** P23.08 — the real tenant social-connection state (`social_connection`/`SOCIAL_CONNECTION_STATUSES`, §33.8). */
+export const CONNECTION_STATUS = table([
+  ['connect', 'neutral', 'in_flight', 'Conectando'],
+  ['active', 'success', 'terminal', 'Ativo'],
+  ['expiring', 'warning', 'blocked', 'Expirando'],
+  ['refreshed', 'success', 'terminal', 'Renovado'],
+  ['revoked', 'danger', 'terminal', 'Revogado'],
+  ['invalid', 'danger', 'failed', 'Inválido'],
+]);
+
+/** P23.08 — `P4.03` circuit-breaker state. */
+export const BREAKER_STATUS = table([
+  ['closed', 'success', 'terminal', 'Fechado'],
+  ['half_open', 'warning', 'blocked', 'Meio-aberto'],
+  ['open', 'danger', 'blocked', 'Aberto'],
+]);
+
 /** Every vocabulary, for the completeness and string-source tests. */
 export const STATUS_VOCABULARIES = {
   contentItem: CONTENT_ITEM_STATUS as Record<string, StatusEntry>,
@@ -233,4 +302,9 @@ export const STATUS_VOCABULARIES = {
   publication: PUBLICATION_STATUS,
   provider: PROVIDER_STATUS,
   subscription: SUBSCRIPTION_STATUS,
+  tenant: TENANT_STATUS,
+  internalUser: INTERNAL_USER_STATUS,
+  ledgerEntryType: LEDGER_ENTRY_TYPE_STATUS,
+  connection: CONNECTION_STATUS,
+  breaker: BREAKER_STATUS,
 } as const;

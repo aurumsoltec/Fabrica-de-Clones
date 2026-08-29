@@ -20,3 +20,16 @@ export const downloadUrlResponseSchema = z.object({
   expiresAt: z.string().datetime({ offset: true }),
 });
 export type DownloadUrlResponse = z.infer<typeof downloadUrlResponseSchema>;
+
+/**
+ * `GET /studio/content-items/{id}/media/signed-url?tenantId=` — ADR-0037
+ * (P22.06 AC-1). `GET /content-items/{id}/media/signed-url`'s guard already
+ * names `QA_REVIEWER`, but derives tenant from `actor.tenantId`, which is
+ * always `null` for an internal actor — this is the Studio-side dispatcher
+ * with an explicit target, the same class of gap `ADR-0036`'s script read
+ * and `ADR-0037`'s schedule dispatcher already closed.
+ */
+export const studioContentItemMediaQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+});
+export type StudioContentItemMediaQuery = z.infer<typeof studioContentItemMediaQuerySchema>;

@@ -4,6 +4,7 @@ export {
   findActiveSourceByHash,
   findSourceById,
   listSourcesByTenant,
+  listStatusHistory,
   recordContentHash,
   registerAndEnqueueSource,
   registerSource,
@@ -18,6 +19,7 @@ export {
   type RegisterSourceInput,
   type ReprocessSourceInput,
   type UpdateSourceStatusInput,
+  type SourceStatusHistoryEntry,
 } from './knowledge-source';
 
 export {
@@ -25,6 +27,7 @@ export {
   countChunksForSource,
   findChunksByIds,
   insertChunks,
+  listChunksForSource,
   reassignChunks,
   type ChunkRecord,
   type ChunkToInsert,

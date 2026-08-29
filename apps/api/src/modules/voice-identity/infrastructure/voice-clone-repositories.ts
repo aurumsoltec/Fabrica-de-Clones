@@ -14,6 +14,7 @@ interface VoiceCloneRow {
   revocation_propagation_state: 'pending' | 'succeeded' | 'failed' | null;
   revocation_attempts: number;
   revocation_last_error: string | null;
+  created_at: Date;
 }
 
 function toRecord(row: VoiceCloneRow): VoiceCloneRecord {
@@ -28,12 +29,13 @@ function toRecord(row: VoiceCloneRow): VoiceCloneRecord {
     revocationPropagationState: row.revocation_propagation_state,
     revocationAttempts: row.revocation_attempts,
     revocationLastError: row.revocation_last_error,
+    createdAt: row.created_at,
   };
 }
 
 const CLONE_COLUMNS =
   'id, tenant_id, provider_ref, kind, status, consent_id, verification_state, ' +
-  'revocation_propagation_state, revocation_attempts, revocation_last_error';
+  'revocation_propagation_state, revocation_attempts, revocation_last_error, created_at';
 
 export class PgVoiceCloneRepository implements VoiceCloneRepository {
   constructor(private readonly client: PoolClient) {}

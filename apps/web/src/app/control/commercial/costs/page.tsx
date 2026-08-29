@@ -1,23 +1,12 @@
 import { cookies } from 'next/headers';
-import { Card, Banner, TextInput, translate } from '@vyra/ui';
+import { Banner, Card, TextInput, translate, type ProviderCostEntry } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { RevenueForm } from '../usage/revenue-form';
+import { CostGrid } from './cost-grid';
 
 /** P15.22/FF-17 — mirrors `CONTROL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['ADMIN', 'SUPER_ADMIN'] };
-
-interface ProviderCostEntry {
-  id: string;
-  tenantId: string | null;
-  provider: string;
-  costType: string;
-  amountMicros: string | null;
-  currency: string;
-  source: string;
-  costUnavailableReason: string | null;
-  recordedAt: string;
-}
 
 type ContributionView =
   | {
@@ -33,15 +22,11 @@ type ContributionView =
   | { available: false; cycleId: string; reason: 'no_revenue' | 'no_cost_data' | 'currency_mismatch' };
 
 /**
- * P15.17 — AC-5 (raw provider cost, `GET /control/provider-costs`) and AC-4
- * (contribution) are both real now (ADR-0036's `contracted_revenue_*`
- * decision). GATE-COST01 — an unavailable cost renders its
- * `costUnavailableReason`, never a fabricated zero; `source` is always shown
- * alongside the amount so an estimated figure is never presented as
- * measured (RISK-14). Contribution is computed only when both an explicit
- * revenue figure and a complete, currency-matching provider-cost total exist
- * for the cycle (`GET /control/usage`'s `contribution` field) — otherwise
- * the screen shows the explicit reason, never a silent zero.
+ * P23.07 — `control-costs` (§29.4, §33.6). `GET /control/provider-costs`
+ * and `GET /control/usage`'s `contribution` field are both real
+ * (ADR-0036); AC-2/AC-3/AC-4 are enforced by `CostGrid`/`aggregateCosts`/
+ * `EstimatedValueChip` (`packages/ui`), never by this page inventing its
+ * own arithmetic.
  */
 export default async function ControlCostsPage({
   searchParams,
@@ -133,23 +118,8 @@ export default async function ControlCostsPage({
             <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
             <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
           </div>
-        ) : entries.length === 0 ? (
-          <p className="vyra-type-body-md">{translate('controlCosts.empty')}</p>
         ) : (
-          <ul className="vyra-cost-list">
-            {entries.map((entry) => (
-              <li key={entry.id} className="vyra-cost-row">
-                <span className="vyra-type-body-md">{entry.provider}</span>
-                <span className="vyra-type-body-sm">{entry.costType}</span>
-                <span className="vyra-type-body-sm">
-                  {entry.amountMicros !== null
-                    ? `${(Number(entry.amountMicros) / 1_000_000).toFixed(2)} ${entry.currency}`
-                    : translate('controlCosts.unavailable', undefined, { reason: entry.costUnavailableReason ?? '' })}
-                </span>
-                <span className="vyra-type-body-sm">{entry.source}</span>
-              </li>
-            ))}
-          </ul>
+          <CostGrid entries={entries} />
         )}
       </Card>
       <Card variant="action" title={translate('controlCosts.revenueTitle')}>

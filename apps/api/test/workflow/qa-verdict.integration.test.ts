@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { bootTestApp, stopHarness, type TestApp } from '../identity/support/test-app';
@@ -119,5 +120,50 @@ describe('POST /studio/content-items/:id/qa', () => {
       [fixture.tenantId, item.id],
     );
     expect(audit.rows).toHaveLength(1);
+  });
+});
+
+describe('P22.06 AC-3 — the checklist gate is server-enforced, not merely a disabled button', () => {
+  it('a configured, unconfirmed checklist item refuses the verdict; confirming it lets the verdict through', async () => {
+    const t = await app();
+    const { engine, catalog, fixture, admin } = await harness(t);
+    const { item } = await walkHappyPath({ admin, engine, catalog, fixture }, 'T11a');
+    const { cookieHeader, csrf } = await loginAs(t, 'QA_REVIEWER');
+
+    const checklistItemId = randomUUID();
+    await admin.query(
+      `INSERT INTO qa_checklist_item (id, tenant_id, label, sort_order, active) VALUES ($1, $2, $3, 0, true)`,
+      [checklistItemId, fixture.tenantId, 'Audio matches script'],
+    );
+
+    const checklistRes = await request(t.server)
+      .get('/api/v1/studio/qa-checklist')
+      .query({ tenantId: fixture.tenantId })
+      .set('Cookie', cookieHeader);
+    expect(checklistRes.status).toBe(200);
+    expect(checklistRes.body.data).toEqual([{ id: checklistItemId, label: 'Audio matches script' }]);
+
+    const unconfirmed = await request(t.server)
+      .post(`/api/v1/studio/content-items/${item.id}/qa`)
+      .set('Cookie', cookieHeader)
+      .set('X-CSRF-Token', csrf)
+      .send({ tenantId: fixture.tenantId, verdict: 'pass' });
+    expect(unconfirmed.status).toBe(422);
+    expect(unconfirmed.body.code).toBe('validation_failed');
+
+    const stillUnchanged = await admin.query('SELECT state FROM content_item WHERE id = $1', [item.id]);
+    expect(stillUnchanged.rows[0].state).toBe('QA');
+
+    const confirmed = await request(t.server)
+      .post(`/api/v1/studio/content-items/${item.id}/qa`)
+      .set('Cookie', cookieHeader)
+      .set('X-CSRF-Token', csrf)
+      .send({
+        tenantId: fixture.tenantId,
+        verdict: 'pass',
+        findings: { checklistAnswers: [{ itemId: checklistItemId, confirmed: true }] },
+      });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.state).toBe('VIDEO_REVIEW');
   });
 });

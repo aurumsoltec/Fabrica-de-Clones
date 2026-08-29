@@ -25,8 +25,25 @@ import { ROUTE_GUARD_KEY } from '../../../common/guards/route-guard.decorator';
  */
 export const RESOLVED_SESSION_REQUEST_KEY = 'vyraResolvedSession';
 
-/** Routes reachable while a session is pending MFA verification (P3.03). */
-const MFA_BOOTSTRAP_ACTIONS = new Set(['mfa-enroll', 'mfa-confirm', 'mfa-challenge', 'logout']);
+/**
+ * Routes reachable while a session is pending MFA verification (P3.03).
+ *
+ * `session` (P24, real-browser finding) — `GET /auth/session` returning a
+ * blanket `unauthenticated` for a pending-MFA session, the same response as
+ * no session at all, left `apps/web`'s `middleware.ts` with no way to ever
+ * observe `mfaVerified: false` and route to `/mfa/challenge`: every request
+ * to that screen re-resolved the session, got the same 401, and bounced
+ * straight back to `/login` — an infinite loop that made the whole
+ * MFA-mandatory login flow (every SUPER_ADMIN/ADMIN) unreachable through the
+ * real web app, invisible to both the API's own guard tests (call the
+ * bootstrap-only routes directly) and `apps/web`'s middleware tests (mock
+ * `resolveSession`'s return value rather than exercising the real API), and
+ * caught only by a real browser attempting the real end-to-end flow.
+ * `GET /session` is read-only and returns only the caller's own
+ * already-partially-authenticated session metadata — no more than a
+ * bootstrap action already discloses by succeeding at all.
+ */
+const MFA_BOOTSTRAP_ACTIONS = new Set(['mfa-enroll', 'mfa-confirm', 'mfa-challenge', 'logout', 'session']);
 
 export interface GuardedRequest extends Request {
   [RESOLVED_SESSION_REQUEST_KEY]?: ResolvedSession;

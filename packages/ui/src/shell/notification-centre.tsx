@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { Overlay } from '../overlays/overlay';
 import { EmptyState, ErrorState, Skeleton } from '../states/states';
+import { BellGlyph } from '../icons/semantic';
 import { translate, type StringKey } from '../i18n/strings';
 
 /**
@@ -78,6 +79,7 @@ export function NotificationBell({ unreadCount, onOpen }: NotificationBellProps)
       onClick={onOpen}
       aria-label={unreadCount > 0 ? translate('notif.unreadCount', undefined, { count: unreadCount }) : translate('notif.bell')}
     >
+      <BellGlyph />
       {badge === 'dot' ? null : <span className="vyra-notification-badge" data-badge={badge}>{badge}</span>}
       {unreadCount > 0 && badge === 'dot' && <span className="vyra-notification-dot" aria-hidden="true" />}
     </button>

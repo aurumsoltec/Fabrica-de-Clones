@@ -1,0 +1,396 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — audit explorer grid (P23.09) 1`] = `
+[
+  {
+    "name": "Ação",
+    "role": "textbox",
+  },
+  {
+    "name": "Tenant",
+    "role": "textbox",
+  },
+  {
+    "name": "ID de correlação",
+    "role": "textbox",
+  },
+  {
+    "name": "De",
+    "role": "textbox",
+  },
+  {
+    "name": "Até",
+    "role": "textbox",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — consent revocation (P23.09) 1`] = `
+[
+  {
+    "name": "A revogação de consentimento é irreversível (ADR-0024).",
+    "role": "status",
+  },
+  {
+    "name": "warning",
+    "role": "img",
+  },
+  {
+    "name": "ID do consentimento*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do tenant*",
+    "role": "textbox",
+  },
+  {
+    "name": "Motivo da revogação*",
+    "role": "textbox",
+  },
+  {
+    "name": "Digite o ID do consentimento para confirmar",
+    "role": "textbox",
+  },
+  {
+    "name": "Revogar consentimento",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — create subscription (P23.05) 1`] = `
+[
+  {
+    "name": "ID do tenant*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do plano",
+    "role": "combobox",
+    "value": "p-1",
+  },
+  {
+    "name": "Minutos customizados por ciclo (opcional)",
+    "role": "textbox",
+  },
+  {
+    "name": "para confirmar",
+    "role": "textbox",
+  },
+  {
+    "name": "Criar assinatura",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — create tenant (P23.03) 1`] = `
+[
+  {
+    "name": "Nome*",
+    "role": "textbox",
+  },
+  {
+    "name": "Slug*",
+    "role": "textbox",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — payment status (P15.17) 1`] = `
+[
+  {
+    "name": "ID da assinatura*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do tenant*",
+    "role": "textbox",
+  },
+  {
+    "name": "Status de pagamento*",
+    "role": "combobox",
+    "value": "pending",
+  },
+  {
+    "name": "Atualizar pagamento",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — provider cost grid (P23.07) 1`] = `
+[
+  {
+    "name": "Exportar CSV",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — tenant status (P23.03) 1`] = `
+[
+  {
+    "name": "00000000-0000-0000-0000-000000000000 para confirmar",
+    "role": "textbox",
+  },
+  {
+    "name": "Suspender",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — usage adjustment (P23.06) 1`] = `
+[
+  {
+    "name": "Segundos*",
+    "role": "textbox",
+  },
+  {
+    "name": "Crédito",
+    "role": "radio",
+    "value": "credit",
+  },
+  {
+    "name": "Débito",
+    "role": "radio",
+    "value": "debit",
+  },
+  {
+    "name": "Código do motivo*",
+    "role": "textbox",
+  },
+  {
+    "name": "Registrar ajuste",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control — user drawer: role change + session revoke (P23.04) 1`] = `
+[
+  {
+    "name": "Detalhes do usuário",
+    "role": "dialog",
+  },
+  {
+    "name": "Ativo",
+    "role": "img",
+  },
+  {
+    "name": "Papel interno",
+    "role": "combobox",
+    "value": "OPERATIONS_MANAGER",
+  },
+  {
+    "name": "Revogar sessões",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Login (Portal/Studio/Control shared) 1`] = `
+[
+  {
+    "name": "E-mail*",
+    "role": "textbox",
+  },
+  {
+    "name": "Entrar",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > MFA challenge (Portal/Studio/Control shared) 1`] = `
+[
+  {
+    "name": "Código do aplicativo autenticador*",
+    "role": "textbox",
+  },
+  {
+    "name": "Confirmar",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Portal — content request submission (P15.05) 1`] = `
+[
+  {
+    "name": "Objetivo*",
+    "role": "textbox",
+  },
+  {
+    "name": "Canal*",
+    "role": "combobox",
+    "value": "instagram",
+  },
+  {
+    "name": "Conectar Facebook",
+    "role": "button",
+  },
+  {
+    "name": "Conectar TikTok",
+    "role": "button",
+  },
+  {
+    "name": "Assunto",
+    "role": "textbox",
+  },
+  {
+    "name": "ID da campanha",
+    "role": "textbox",
+  },
+  {
+    "name": "Referências",
+    "role": "textbox",
+  },
+  {
+    "name": "Orientações",
+    "role": "textbox",
+  },
+  {
+    "name": "Formato",
+    "role": "textbox",
+  },
+  {
+    "name": "Prioridade",
+    "role": "textbox",
+  },
+  {
+    "name": "Data desejada",
+    "role": "textbox",
+  },
+  {
+    "name": "Enviar solicitação",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Portal — revoke own consent (P15.11) 1`] = `
+[
+  {
+    "name": "Motivo da revogação*",
+    "role": "textbox",
+  },
+  {
+    "name": "00000000-0000-0000-0000-000000000000 para confirmar",
+    "role": "textbox",
+  },
+  {
+    "name": "Revogar consentimento",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Studio — QA verdict (P15.14) 1`] = `
+[
+  {
+    "name": "ID do item de conteúdo*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do tenant*",
+    "role": "textbox",
+  },
+  {
+    "name": "Aprovado",
+    "role": "radio",
+    "value": "pass",
+  },
+  {
+    "name": "Reprovado",
+    "role": "radio",
+    "value": "fail",
+  },
+  {
+    "name": "Enviar veredito",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Studio — provision Digital Twin (P15.13) 1`] = `
+[
+  {
+    "name": "ID do Digital Twin*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do tenant*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do consentimento*",
+    "role": "textbox",
+  },
+  {
+    "name": "Nome de exibição*",
+    "role": "textbox",
+  },
+  {
+    "name": "Provisionar",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Studio — retry ingestion (P15.15) 1`] = `
+[
+  {
+    "name": "ID do item de conteúdo*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do tenant*",
+    "role": "textbox",
+  },
+  {
+    "name": "Repetir ingestão",
+    "role": "button",
+  },
+]
+`;
+
+exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Studio — voice clone verify-start (P15.13) 1`] = `
+[
+  {
+    "name": "ID do clone de voz*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do tenant*",
+    "role": "textbox",
+  },
+  {
+    "name": "ID do consentimento*",
+    "role": "textbox",
+  },
+  {
+    "name": "Instantâneo",
+    "role": "radio",
+    "value": "INSTANT",
+  },
+  {
+    "name": "Profissional",
+    "role": "radio",
+    "value": "PROFESSIONAL",
+  },
+  {
+    "name": "Nome de exibição*",
+    "role": "textbox",
+  },
+  {
+    "name": "Referências de amostra (separadas por vírgula)*",
+    "role": "textbox",
+  },
+  {
+    "name": "Iniciar verificação",
+    "role": "button",
+  },
+]
+`;

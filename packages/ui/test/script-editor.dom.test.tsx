@@ -1,11 +1,11 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ScriptEditor, validateScriptDocument, countSpokenWords, serializeForSynthesis,
   scriptSchema, HOOK_MAX_CHARS, SCRIPT_NODE_NAMES, SCRIPT_MARK_NAMES,
-} from '../src/index';
+} from '../src/editor/index';
 
 /** P19.07 — script editor primitive over Tiptap with the VYRA document schema. */
 
@@ -231,5 +231,16 @@ describe('AC-7 — keyboard operation: slash menu, node announcements, Escape to
     editorEl.focus();
     await user.keyboard('{Escape}');
     expect(document.activeElement).toBe(screen.getByRole('toolbar', { name: 'Menu de inserção' }));
+  });
+
+  it('P24.02 AC-3/AC-1 real-browser finding — opening the menu moves focus into it; forward Tab alone never reached it before this fix', async () => {
+    const user = userEvent.setup();
+    render(<ScriptEditor initialDocument={validDoc} onSave={async () => {}} />);
+    const editorEl = document.querySelector('[role="textbox"]') as HTMLElement;
+    editorEl.focus();
+    await user.keyboard('/');
+    const menu = screen.getByRole('menu', { name: 'Menu de inserção' });
+    const firstButton = within(menu).getAllByRole('menuitem')[0]!.querySelector('button')!;
+    expect(document.activeElement).toBe(firstButton);
   });
 });

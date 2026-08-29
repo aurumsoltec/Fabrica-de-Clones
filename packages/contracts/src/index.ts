@@ -172,6 +172,8 @@ export {
   createIdentityOwnerRequestSchema,
   grantConsentRequestSchema,
   revokeConsentRequestSchema,
+  studioListConsentsQuerySchema,
+  studioConsentsResponseSchema,
   type ConsentPropagationState,
   type ConsentProhibitedUses,
   type ConsentScope,
@@ -179,6 +181,8 @@ export {
   type CreateIdentityOwnerRequest,
   type GrantConsentRequest,
   type RevokeConsentRequest,
+  type StudioListConsentsQuery,
+  type StudioConsentsResponse,
 } from './governance/consent';
 
 export {
@@ -257,19 +261,53 @@ export {
   scriptRevisionSummarySchema,
   scriptDetailSchema,
   studioScriptQuerySchema,
+  studioUpdateScriptRequestSchema,
+  scriptLockRequestSchema,
+  scriptLockStateSchema,
   type ScriptProvenance,
   type ScriptRevisionSummary,
   type ScriptDetailView,
   type StudioScriptQuery,
+  type StudioUpdateScriptRequest,
+  type ScriptLockRequest,
+  type ScriptLockState,
 } from './content/script';
 
 export {
+  studioGenerationAttemptSummarySchema,
+  studioGenerationAttemptsQuerySchema,
+  studioGenerationAttemptsResponseSchema,
+  type StudioGenerationAttemptSummary,
+  type StudioGenerationAttemptsQuery,
+  type StudioGenerationAttemptsResponse,
+} from './content/generation-attempt';
+
+export {
+  studioQaChecklistItemSchema,
+  studioQaChecklistQuerySchema,
+  studioQaChecklistResponseSchema,
+  type StudioQaChecklistItem,
+  type StudioQaChecklistQuery,
+  type StudioQaChecklistResponse,
+} from './content/qa-checklist';
+
+export {
   qaVerdictRequestSchema,
+  qaClaimRequestSchema,
+  qaClaimStateSchema,
   rejectRequestSchema,
   scheduleContentItemRequestSchema,
+  studioScheduleContentItemRequestSchema,
+  studioCancelScheduleQuerySchema,
+  studioRescheduleRequestSchema,
   type QaVerdictRequest,
+  type QaClaimRequest,
+  type QaClaimState,
   type RejectRequest,
   type ScheduleContentItemRequest,
+  type StudioScheduleContentItemRequest,
+  type StudioCancelScheduleQuery,
+  type StudioRescheduleRequest,
 } from './content/workflow-actions';
 
 export {
@@ -277,10 +315,14 @@ export {
   calendarQuerySchema,
   calendarResponseSchema,
   studioCalendarQuerySchema,
+  studioCalendarEntrySchema,
+  studioCalendarResponseSchema,
   type CalendarEntry,
   type CalendarQuery,
   type CalendarResponse,
   type StudioCalendarQuery,
+  type StudioCalendarEntry,
+  type StudioCalendarResponse,
 } from './content/calendar';
 
 // Social publishing — social-publishing.md, api-contracts.md §3.7 (P13)
@@ -293,12 +335,14 @@ export {
   socialConnectionViewSchema,
   socialPlatformSchema,
   startOAuthResponseSchema,
+  studioSocialConnectionsQuerySchema,
   type OAuthCallbackQuery,
   type SocialConnectionListResponse,
   type SocialConnectionStatus,
   type SocialConnectionView,
   type SocialPlatform,
   type StartOAuthResponse,
+  type StudioSocialConnectionsQuery,
 } from './social/connections';
 
 // Performance — performance.md, api-contracts.md §3.5 (P14)
@@ -307,10 +351,14 @@ export {
   performanceQuerySchema,
   performanceResponseSchema,
   studioPerformanceQuerySchema,
+  studioPerformanceEntrySchema,
+  studioPerformanceResponseSchema,
   type PerformanceEntry,
   type PerformanceQuery,
   type PerformanceResponse,
   type StudioPerformanceQuery,
+  type StudioPerformanceEntry,
+  type StudioPerformanceResponse,
 } from './content/performance';
 
 // Domain events — architecture.md §6
@@ -362,12 +410,24 @@ export {
   knowledgeSourceViewSchema,
   listKnowledgeSourcesQuerySchema,
   studioListKnowledgeSourcesQuerySchema,
+  studioUploadUrlRequestSchema,
+  studioRegisterKnowledgeSourceRequestSchema,
+  studioSourceChunksQuerySchema,
+  studioSourceChunkViewSchema,
+  studioSourceChunksResponseSchema,
+  studioSourceHistoryEntrySchema,
   type UploadUrlRequest,
   type UploadUrlResponse,
   type RegisterKnowledgeSourceRequest,
   type KnowledgeSourceView,
   type ListKnowledgeSourcesQuery,
   type StudioListKnowledgeSourcesQuery,
+  type StudioUploadUrlRequest,
+  type StudioRegisterKnowledgeSourceRequest,
+  type StudioSourceChunksQuery,
+  type StudioSourceChunkView,
+  type StudioSourceChunksResponse,
+  type StudioSourceHistoryEntry,
 } from './knowledge/requests';
 
 // ADR-0036 — GET /studio/retrieval-traces/{id} (P15.12 dependency closure)
@@ -384,8 +444,10 @@ export {
 export {
   mediaAssetViewSchema,
   downloadUrlResponseSchema,
+  studioContentItemMediaQuerySchema,
   type MediaAssetView,
   type DownloadUrlResponse,
+  type StudioContentItemMediaQuery,
 } from './content/media';
 
 // P15 — commercial: plans, subscriptions, usage, provider costs (api-contracts.md §3.5/§5)
@@ -444,6 +506,39 @@ export {
   studioReconcileGenerationAttemptRequestSchema,
   studioReconcileOutcomeSchema,
   studioReconcileResponseSchema,
+  STUDIO_GENERATION_JOB_STATES,
+  studioGenerationJobLegalActionSchema,
+  studioGenerationJobSchema,
+  studioGenerationJobsResponseSchema,
+  studioListContentRequestsQuerySchema,
+  studioTenantScopeQuerySchema,
+  STUDIO_QUEUE_NAMES,
+  studioQueueNameSchema,
+  studioDlqMessageSchema,
+  studioDlqMessagesResponseSchema,
+  studioCapabilitySchema,
+  studioDigitalTwinViewSchema,
+  studioDigitalTwinsResponseSchema,
+  studioVoiceCloneViewSchema,
+  studioVoiceClonesResponseSchema,
+  studioUnscheduledItemSchema,
+  studioUnscheduledItemsResponseSchema,
+  studioIdentityVersionSchema,
+  studioIdentityVersionsResponseSchema,
+  type StudioUnscheduledItem,
+  type StudioUnscheduledItemsResponse,
+  type StudioIdentityVersion,
+  type StudioIdentityVersionsResponse,
+  type StudioListContentRequestsQuery,
+  type StudioTenantScopeQuery,
+  type StudioDlqMessage,
+  type StudioDlqMessagesResponse,
+  type StudioQueueName,
+  type StudioCapability,
+  type StudioDigitalTwinView,
+  type StudioDigitalTwinsResponse,
+  type StudioVoiceCloneView,
+  type StudioVoiceClonesResponse,
   type StudioTenantView,
   type StudioListContentItemsQuery,
   type StudioQueueDepth,
@@ -455,6 +550,10 @@ export {
   type StudioReconcileGenerationAttemptRequest,
   type StudioReconcileOutcome,
   type StudioReconcileResponse,
+  type StudioGenerationJobState,
+  type StudioGenerationJobLegalAction,
+  type StudioGenerationJob,
+  type StudioGenerationJobsResponse,
 } from './studio/requests';
 
 // P15 — Control administration: tenants, audit (api-contracts.md §5)
@@ -465,6 +564,8 @@ export {
   auditRecordViewSchema,
   controlAuditQuerySchema,
   controlAuditResponseSchema,
+  studioAuditQuerySchema,
+  studioAuditResponseSchema,
   controlIntegrationsQuerySchema,
   controlIntegrationsResponseSchema,
   controlUserViewSchema,
@@ -475,6 +576,8 @@ export {
   type AuditRecordView,
   type ControlAuditQuery,
   type ControlAuditResponse,
+  type StudioAuditQuery,
+  type StudioAuditResponse,
   type ControlIntegrationsQuery,
   type ControlIntegrationsResponse,
   type ControlUserView,

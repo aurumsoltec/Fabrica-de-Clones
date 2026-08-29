@@ -18,10 +18,24 @@ const workspaceAliases = [
   replacement: join(ROOT, 'packages', name, 'src', 'index.ts'),
 }));
 
+// ADR-0035/P24.06 — @vyra/ui's five heavy-family subpaths, resolved to their
+// own src entry points. Must precede the bare `@vyra/ui` alias above in the
+// final array (Vite's string aliases prefix-match, so the general one would
+// otherwise swallow these first and mis-resolve `@vyra/ui/editor` as
+// `.../src/index.ts/editor`).
+const heavyFamilyAliases = ['charts', 'grid', 'editor', 'drag', 'calendar'].map((name) => ({
+  find: `@vyra/ui/${name}`,
+  replacement: join(
+    ROOT, 'packages/ui/src',
+    name === 'drag' ? 'interaction/index.ts' : name === 'calendar' ? 'calendar/calendar.tsx' : `${name}/index.ts`,
+  ),
+}));
+heavyFamilyAliases.push({ find: '@vyra/ui/player', replacement: join(ROOT, 'packages/ui/src/media/player.ts') });
+
 // Root test entry point. `pnpm test` runs every workspace's tests from here so
 // there is exactly one recursive command (P1.01 AC-3).
 export default defineConfig({
-  resolve: { alias: workspaceAliases },
+  resolve: { alias: [...heavyFamilyAliases, ...workspaceAliases] },
   test: {
     // P1.01's verification gate is explicitly "green on an empty workspace set".
     // Later stories add real suites; this keeps the gate meaningful rather than

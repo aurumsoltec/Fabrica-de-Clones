@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
+import { OverlayProvider, ToastProvider } from '@vyra/ui';
 import { fontVariables } from './fonts';
 import { THEME_COOKIE_NAME } from '../lib/session';
 import './globals.css';
@@ -34,7 +35,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     // §6.4 / OQ-PX-01 — pt-BR is authored; the string layer supports a second
     // locale from day one, so `lang` comes from the resolved locale later.
     <html lang="pt-BR" className={fontVariables} data-theme={themeAttr}>
-      <body>{children}</body>
+      <body>
+        {/*
+          P21.04/P21.09 — the first screens in this app to use a real
+          `Overlay`/toast: mounted once here (P18.11/P18.09's intended shape)
+          rather than per-screen, so "no stacking" (§16.2) and the toast
+          stack limit (§17.1) hold app-wide, not just within one route.
+          `ToastProvider` already renders its own `ToastViewport`/
+          `LiveRegionAnnouncer` internally — not duplicated here.
+        */}
+        <OverlayProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </OverlayProvider>
+      </body>
     </html>
   );
 }

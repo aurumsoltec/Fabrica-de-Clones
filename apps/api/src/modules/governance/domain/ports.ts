@@ -40,6 +40,8 @@ export interface ConsentRepository {
   findById(tenantId: string, id: string): Promise<ConsentRecord | null>;
   /** The highest-numbered version recorded for this owner, active or not. */
   findCurrentVersion(tenantId: string, identityOwnerId: string): Promise<ConsentRecord | null>;
+  /** ADR-0037 (P22.09 AC-2) — every consent recorded for the tenant, newest first (one row per identity-owner version history). */
+  listByTenant(tenantId: string): Promise<ConsentRecord[]>;
   insert(record: {
     id: string;
     tenantId: string;
