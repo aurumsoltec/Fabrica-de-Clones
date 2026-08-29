@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers';
 import { Card, Banner, EmptyState, translate } from '@vyra/ui';
-import { Meter } from '@vyra/ui/charts';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { ConsumptionMinutesMeter } from '../../../../components/consumption-minutes-meter';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
@@ -81,13 +81,7 @@ export default async function PlanPage() {
       <Card variant="metric" title={translate('plan.title')}>
         {hasCycle ? (
           <>
-            <Meter
-              label={translate('dashboard.consumptionMeterLabel')}
-              value={used}
-              target={entitlement}
-              max={entitlement}
-              valueFormatter={(s) => translate('dashboard.consumptionMinutes', undefined, { minutes: Math.floor(s / 60) })}
-            />
+            <ConsumptionMinutesMeter value={used} target={entitlement} max={entitlement} />
             <p className="vyra-type-body-sm" data-threshold={threshold}>
               {threshold === 'exhausted' && translate('dashboard.consumptionExhausted')}
               {threshold === 'approaching' && translate('dashboard.consumptionApproaching')}

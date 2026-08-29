@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers';
 import { Card, EmptyState, Skeleton, translate } from '@vyra/ui';
-import { Meter } from '@vyra/ui/charts';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { ConsumptionMinutesMeter } from '../../../../components/consumption-minutes-meter';
 
 /**
  * §31.3 row 3, 4-col — the consumption meter. AC-4 asks for reserved and
@@ -71,13 +71,7 @@ export async function ConsumptionMeter() {
 
   return (
     <Card variant="metric" title={translate('dashboard.consumptionTitle')}>
-      <Meter
-        label={translate('dashboard.consumptionMeterLabel')}
-        value={used}
-        target={cycle.entitlementSeconds}
-        max={cycle.entitlementSeconds}
-        valueFormatter={(seconds) => translate('dashboard.consumptionMinutes', undefined, { minutes: Math.floor(seconds / 60) })}
-      />
+      <ConsumptionMinutesMeter value={used} target={cycle.entitlementSeconds} max={cycle.entitlementSeconds} />
       <p className="vyra-type-body-sm" data-threshold={threshold}>
         {threshold === 'exhausted' && translate('dashboard.consumptionExhausted')}
         {threshold === 'approaching' && translate('dashboard.consumptionApproaching')}
