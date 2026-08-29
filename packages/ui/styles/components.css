@@ -180,6 +180,24 @@ body {
 /* §7.4 density — comfortable default at :root (tokens.css); overridden here per surface root. */
 .vyra-density { display: contents; }
 
+/* §31.1 — the three pre-auth screens (login, mfa/challenge, mfa/enroll) sit
+   outside AppShell/SurfaceShell (no session yet to render a shell for), so
+   they carry their own minimal layout rather than one of the seven
+   AppShell-composed `L-*` layouts: a single centered column, matching
+   §31.1's own "L-focus single 400px column on bg-base" (the blueprint's
+   left-panel carbon/editorial treatment is a separate, larger visual
+   addition — out of scope for a token-only fix — this is the column width
+   and centering the class was already named for but never received). */
+.vyra-auth-screen {
+  max-width: 400px;
+  margin-inline: auto;
+  padding-block-start: var(--vyra-space-10);
+  padding-inline: var(--vyra-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vyra-space-6);
+}
+
 /* ════════════════════════════════════════════════════════════════════════
    §13 Forms and controls (primitives/controls.tsx, forms/*)
    ════════════════════════════════════════════════════════════════════════ */

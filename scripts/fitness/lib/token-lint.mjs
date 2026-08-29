@@ -51,10 +51,12 @@ export function spacingScalePx(root) {
  * Lengths that are structural rather than spacing, so always permitted.
  * `6px` is §5.2's status indicator size; `360px` is §16.1's popover max-width;
  * `44px` is §22.4/WCAG 2.2 SC 2.5.8's fixed coarse-pointer minimum
- * (`TOUCH_TARGET_COARSE_MIN_PX`, tokens/scales.ts) — all three are named
- * dimensions the spec fixes outside the §7.1 spacing scale (P15.01).
+ * (`TOUCH_TARGET_COARSE_MIN_PX`, tokens/scales.ts); `400px` is §31.1's own
+ * fixed "L-focus single 400px column" width for the three pre-auth screens
+ * — all four are named dimensions the spec fixes outside the §7.1 spacing
+ * scale (P15.01).
  */
-const ALLOWED_LENGTHS = new Set(['0', '0px', '1px', '100%', '50%', '9999px', 'auto', '6px', '360px', '44px']);
+const ALLOWED_LENGTHS = new Set(['0', '0px', '1px', '100%', '50%', '9999px', 'auto', '6px', '360px', '44px', '400px']);
 
 const RAW_COLOUR_PATTERNS = [
   { id: 'hex', re: /#[0-9a-fA-F]{3,8}\b/g },

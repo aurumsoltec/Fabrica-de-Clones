@@ -58,10 +58,23 @@ export const TYPE_ROLES = {
 
 export type TypeRoleName = keyof typeof TYPE_ROLES;
 
-/** §6.1 — the two self-hosted families. No external font request is ever made. */
+/**
+ * §6.1 — the two self-hosted families. No external font request is ever
+ * made. These are `var()` references, not literal family names: `apps/web/
+ * src/app/fonts.ts` self-hosts via `next/font/local` (the `geist` package),
+ * which names its own generated custom properties `--font-geist-sans`/
+ * `--font-geist-mono` — a fixed convention of that package, applied to
+ * `<html>` via `fontVariables`, not something this token layer invents.
+ * `--vyra-font-sans`/`--vyra-font-mono` (below, rendered by `tokens/css.ts`)
+ * bridge to those; every component references only the `--vyra-*` name,
+ * never the underlying Next-specific one (P24 found and fixed: this bridge
+ * was previously never rendered into CSS at all, so `font-family: var(
+ * --vyra-font-sans)` resolved to nothing and every screen silently fell
+ * back to the browser default serif/sans stack).
+ */
 export const FONT_FAMILIES = {
-  'font-sans': 'Geist Sans',
-  'font-mono': 'Geist Mono',
+  'font-sans': 'var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif)',
+  'font-mono': 'var(--font-geist-mono, ui-monospace, SFMono-Regular, monospace)',
 } as const;
 
 // ── §7.1 Spacing ───────────────────────────────────────────────────────────
