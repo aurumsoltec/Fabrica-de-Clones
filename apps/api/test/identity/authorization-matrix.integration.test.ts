@@ -706,6 +706,9 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/studio/unscheduled-items':
       return request(t.server).get('/api/v1/studio/unscheduled-items').set(cookie);
 
+    case 'GET /api/v1/studio/identity-versions':
+      return request(t.server).get('/api/v1/studio/identity-versions').query({ tenantId: randomUUID() }).set(cookie);
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -853,6 +856,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'PATCH /api/v1/studio/scheduled-publications/:id': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
   'GET /api/v1/studio/queues/:queue/dlq': onlyFor(['OPERATIONS_MANAGER']),
   'GET /api/v1/studio/unscheduled-items': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/identity-versions': onlyFor(['OPERATIONS_MANAGER']),
 };
 
 interface ManifestRoute {

@@ -29,15 +29,18 @@ export class DigitalTwinController {
   @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — identity-asset list, explicit tenantId.' }))
   async list(@ContractQuery(studioTenantScopeQuerySchema) query: StudioTenantScopeQuery) {
     const twins = await this.twins.list(query.tenantId);
-    return studioDigitalTwinsResponseSchema.parse({
-      data: twins.map((t) => ({
+    const data = await Promise.all(
+      twins.map(async (t) => ({
         id: t.id,
         status: t.status,
         engine: t.engine ?? 'unresolved',
         consentId: t.consentId,
         createdAt: t.createdAt.toISOString(),
+        capabilities: await this.twins.getCapabilities(query.tenantId, t.capabilitySnapshotId),
+        revocationPropagationState: t.revocationPropagationState,
       })),
-    });
+    );
+    return studioDigitalTwinsResponseSchema.parse({ data });
   }
 
   @Post(':id/provision')

@@ -49,6 +49,21 @@ export class DigitalTwinService {
     return twin ? [twin] : [];
   }
 
+  /**
+   * P22.09 AC-4's "capability list" — reads the *stored* snapshot taken at
+   * activation (`applyActivation`), the exact same read `assertSupportsCapability`
+   * uses for T10's own precondition; this is a read for display, never a
+   * live provider re-resolution.
+   */
+  async getCapabilities(
+    tenantId: string,
+    capabilitySnapshotId: string | null,
+  ): Promise<Array<{ name: string; supported: boolean }> | null> {
+    if (!capabilitySnapshotId) return null;
+    const snapshot = await this.uow.run(tenantId, (repos) => repos.snapshots.findById(capabilitySnapshotId));
+    return (snapshot?.capabilities as Array<{ name: string; supported: boolean }> | undefined) ?? null;
+  }
+
   /** `POST /studio/digital-twins/{id}/provision` — OPERATIONS_MANAGER. */
   async provision(
     tenantId: string,

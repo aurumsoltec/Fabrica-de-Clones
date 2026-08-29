@@ -3,6 +3,7 @@ import { contentItemStateSchema } from '../content/content-item';
 import { cursorPaginationQuerySchema } from '../http/pagination';
 import { digitalTwinStatusSchema } from '../governance/digital-twin';
 import { voiceCloneKindSchema, voiceCloneStatusSchema, voiceVerificationStateSchema } from '../governance/voice-clone';
+import { identityElementSchema } from '../governance/digital-identity';
 
 /**
  * `api-contracts.md` §4 — internal (Studio) resources. Every route here
@@ -180,6 +181,13 @@ export const studioTenantScopeQuerySchema = z.object({
 });
 export type StudioTenantScopeQuery = z.infer<typeof studioTenantScopeQuerySchema>;
 
+/** ADR-0037 (P22.09 AC-4) — the twin/voice screens' shared capability-list shape, read from the stored `provider_capability_snapshot` (never re-resolved live). */
+export const studioCapabilitySchema = z.object({
+  name: z.string(),
+  supported: z.boolean(),
+});
+export type StudioCapability = z.infer<typeof studioCapabilitySchema>;
+
 /** `GET /studio/digital-twins?tenantId=` — ADR-0037 (P22.09). Thin projection over `digital_twin`. */
 export const studioDigitalTwinViewSchema = z.object({
   id: z.string().uuid(),
@@ -187,6 +195,9 @@ export const studioDigitalTwinViewSchema = z.object({
   engine: z.string(),
   consentId: z.string().uuid(),
   createdAt: z.string().datetime({ offset: true }),
+  /** AC-4's "capability list" — `null` before activation (no snapshot yet). */
+  capabilities: z.array(studioCapabilitySchema).nullable(),
+  revocationPropagationState: z.enum(['pending', 'succeeded', 'failed']).nullable(),
 });
 export type StudioDigitalTwinView = z.infer<typeof studioDigitalTwinViewSchema>;
 
@@ -256,5 +267,27 @@ export const studioUnscheduledItemsResponseSchema = z.object({
   data: z.array(studioUnscheduledItemSchema),
 });
 export type StudioUnscheduledItemsResponse = z.infer<typeof studioUnscheduledItemsResponseSchema>;
+
+/**
+ * `GET /studio/identity-versions?tenantId=` — ADR-0037 (P22.09 AC-4). The
+ * twin/voice screens' shared identity version timeline — full history
+ * (active and superseded) across all five `IDENTITY_ELEMENTS`. `payload` is
+ * deliberately not carried here: it is "opaque to the module that stores
+ * it" (`digital-identity.ts`'s own note) and this is a structural timeline,
+ * not a payload inspector.
+ */
+export const studioIdentityVersionSchema = z.object({
+  id: z.string().uuid(),
+  element: identityElementSchema,
+  versionNumber: z.number().int().positive(),
+  activeFrom: z.string().datetime({ offset: true }),
+  activeTo: z.string().datetime({ offset: true }).nullable(),
+});
+export type StudioIdentityVersion = z.infer<typeof studioIdentityVersionSchema>;
+
+export const studioIdentityVersionsResponseSchema = z.object({
+  data: z.array(studioIdentityVersionSchema),
+});
+export type StudioIdentityVersionsResponse = z.infer<typeof studioIdentityVersionsResponseSchema>;
 
 /** `GET /studio/tenants` already carries `id/name/slug/status` — the shared `Set as scope` action target (`P22.01`, `P22.09` AC-1) reuses `studioTenantViewSchema` above rather than a second client shape. */
