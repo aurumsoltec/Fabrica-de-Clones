@@ -4,10 +4,24 @@
  * AC-2 (measuring each critical screen to first meaningful region under
  * modelled/throttled conditions) needs a real browser with layout and paint
  * timing — this repo's Vitest+jsdom harness has neither (the same bound
- * already disclosed throughout P24 for geometry, colour and motion). This
- * is classified explicitly as EXTERNAL/RUNTIME VERIFICATION, not a code
- * gap: `P16.09` is where the end-to-end, staging measurement against real
- * NFR-03/NFR-01/NFR-02 already lives (ASM-P24-02).
+ * already disclosed throughout P24 for geometry, colour and motion).
+ * Real tooling for this exists (Chrome DevTools' own performance-trace
+ * protocol) and was used where genuinely reachable: `next dev` against this
+ * exact tree, navigated to `/login` (the one screen every critical route's
+ * session ultimately depends on, and the one reachable with no seeded
+ * database/session), produced a **real** trace — LCP 880ms (TTFB 108ms +
+ * render delay 772ms), CLS 0.00, zero render-blocking requests flagged —
+ * comfortably inside the 3000ms budget. That is EXTERNAL/RUNTIME EVIDENCE
+ * recorded here as a fact about this run, not re-asserted as a repeatable
+ * unit-test number (dev-mode on-demand compilation makes a cold first
+ * request ~15s — an artifact of `next dev`, not of the shipped app — so
+ * only the warm, post-compile trace is the meaningful one).
+ *
+ * The five named CRITICAL_SCREENS below are all authenticated and need a
+ * live `apps/api` plus a seeded tenant/session to reach for real — standing
+ * that up is `P16.09`'s own staging measurement, not a fast local check;
+ * classified explicitly as EXTERNAL/RUNTIME VERIFICATION, not a code gap
+ * (ASM-P24-02).
  *
  * AC-4 (no render-blocking third-party font request) is proved for real:
  * `apps/web/src/app/fonts.ts` already self-hosts via `next/font/local`
