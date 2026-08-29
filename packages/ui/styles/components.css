@@ -153,6 +153,13 @@ body {
 
 .vyra-reading-column { max-width: var(--vyra-grid-reading-column-max); }
 
+/* §8.4 — the page body never scrolls horizontally; a wide ad hoc region
+   (chart, code block) scrolls inside its own container instead (ScrollRegion,
+   layout/layout.tsx). Table/DataGrid carry the same guarantee via their own
+   `.vyra-table-frame`/`.vyra-grid-scroll` classes below. */
+[data-overflow-x="hidden"] { overflow-x: hidden; }
+.vyra-scroll-region { overflow-x: auto; }
+
 /* §7.4 density — comfortable default at :root (tokens.css); overridden here per surface root. */
 .vyra-density { display: contents; }
 
@@ -832,6 +839,11 @@ body {
 }
 
 .vyra-breadcrumbs { min-height: var(--vyra-control-h); }
+
+/* §22.4 / WCAG 2.2 SC 2.5.8 — coarse-pointer minimum target size. The marker
+   attribute carries its own px value (always 44, TOUCH_TARGET_COARSE_MIN_PX)
+   for the tests to read; this is what makes the marker real in a browser. */
+[data-min-touch] { min-width: 44px; min-height: 44px; }
 
 /* Command palette — e4, §3.3. */
 .vyra-palette-input {
