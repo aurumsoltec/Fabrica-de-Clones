@@ -55,7 +55,19 @@ export function ScriptEditor({
   const [announcement, setAnnouncement] = useState('');
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const firstMenuItemRef = useRef<HTMLButtonElement>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // P24.02 AC-3/AC-1 real-composed-screen finding — the menu rendered in DOM
+  // order *before* the canvas (so it can sit visually near the toolbar), but
+  // nothing ever moved focus into it: a keyboard user who typed "/" while
+  // focused in the canvas had no forward-Tab path to it at all (Tab moves
+  // past it, having already passed it in DOM order) and no arrow-key path
+  // either. Moving focus to the first item the moment the menu opens is the
+  // same pattern `toolbarRef.current?.focus()` already uses for Escape.
+  useEffect(() => {
+    if (slashMenuOpen) firstMenuItemRef.current?.focus();
+  }, [slashMenuOpen]);
 
   const editor = useEditor({
     extensions: SCRIPT_SCHEMA_EXTENSIONS,
@@ -152,9 +164,13 @@ export function ScriptEditor({
 
       {!readOnly && slashMenuOpen && (
         <ul className="vyra-script-editor-slash-menu" role="menu" aria-label={translate('editor.slashMenu')}>
-          {INSERTABLE_NODES.map((node) => (
+          {INSERTABLE_NODES.map((node, index) => (
             <li key={node} role="menuitem">
-              <button type="button" onClick={() => insertNode(node)}>
+              <button
+                type="button"
+                ref={index === 0 ? firstMenuItemRef : undefined}
+                onClick={() => insertNode(node)}
+              >
                 {translate('editor.insertNode', locale, { node: translate(NODE_LABEL_KEY[node]!) })}
               </button>
             </li>
