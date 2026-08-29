@@ -389,7 +389,7 @@ export class StudioOpsController {
           state_entered_at: Date;
         }>(
           `SELECT id, state, blocked_reason_code, state_entered_at FROM content_item
-            WHERE state = ANY($1::text[])`,
+            WHERE state = ANY($1::content_item_state[])`,
           [STUDIO_GENERATION_JOB_STATES],
         );
         for (const row of result.rows) {
