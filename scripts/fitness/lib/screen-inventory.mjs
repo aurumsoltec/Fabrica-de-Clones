@@ -10,7 +10,7 @@
  * `redirect(...)` to the surface's real first screen — and are the only
  * exempt real routes.
  */
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { PORTAL_BLUEPRINTS } from './portal-blueprint-coverage.mjs';
 import { STUDIO_BLUEPRINTS } from './studio-blueprint-coverage.mjs';
