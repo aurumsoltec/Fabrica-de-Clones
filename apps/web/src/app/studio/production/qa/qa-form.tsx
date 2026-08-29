@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button, TextInput, RadioGroup, TextArea, Banner, translate, type MediaAnnotation } from '@vyra/ui';
 import { submitQaVerdictAction, type FormActionState } from '../../../actions/studio-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
@@ -20,11 +20,25 @@ const INITIAL_STATE: FormActionState = { error: null };
  * because the button itself stays disabled until an explicit choice exists.
  */
 export function QaForm(
-  { contentItemId, tenantId, marks = [] }: { contentItemId?: string; tenantId?: string; marks?: readonly MediaAnnotation[] } = {},
+  {
+    contentItemId, tenantId, marks = [], onSubmitted,
+  }: { contentItemId?: string; tenantId?: string; marks?: readonly MediaAnnotation[]; onSubmitted?: () => void } = {},
 ) {
   const [state, formAction, pending] = useActionState(submitQaVerdictAction, INITIAL_STATE);
   const [verdict, setVerdict] = useState<'pass' | 'fail' | null>(null);
   const error = errorPresentation(state.error);
+  const lastHandledState = useRef(state);
+  const onSubmittedRef = useRef(onSubmitted);
+  onSubmittedRef.current = onSubmitted;
+
+  // Fires once per genuinely new action-state object (a real submission),
+  // never on the initial render and never twice for the same result — a
+  // verdict cannot be resubmitted once the item has already left `QA`.
+  useEffect(() => {
+    if (state === lastHandledState.current) return;
+    lastHandledState.current = state;
+    if (state.error === null) onSubmittedRef.current?.();
+  }, [state]);
 
   return (
     <form action={formAction}>
