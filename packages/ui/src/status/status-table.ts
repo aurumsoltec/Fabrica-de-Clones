@@ -30,6 +30,7 @@ export const CONTENT_ITEM_STATE = {
   scriptReview: 'SCRIPT_REVIEW',
   revisionRequested: 'REVISION_REQUESTED',
   qa: 'QA',
+  failed: 'FAILED',
 } as const satisfies Record<string, ContentItemState>;
 
 /**

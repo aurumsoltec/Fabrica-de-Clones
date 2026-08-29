@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { DataGrid, Overlay, Banner, StatusChip, translate, type GridColumn } from '@vyra/ui';
+import { DataGrid, Overlay, Banner, StatusChip, translate, CONTENT_ITEM_STATE, type GridColumn } from '@vyra/ui';
 
 export interface RequestRow {
   id: string;
@@ -20,11 +20,11 @@ export interface RequestRow {
 
 /**
  * P22.09 AC-3 — the request grid and briefing drawer (§32.4), over the
- * `P19.03` `DataGrid` instead of the previous flat list. `state ===
- * 'FAILED'` is the "briefing failed" case AC-3 names — T02/T03's own
+ * `P19.03` `DataGrid` instead of the previous flat list. The
+ * `CONTENT_ITEM_STATE.failed` row is the "briefing failed" case AC-3 names — T02/T03's own
  * exhausted-retry terminus, which the state-machine catalog gives no legal
  * manual recovery transition at all (`POST .../requeue` only ever dispatches
- * T11c, `from: ['BLOCKED']`, and refuses a bare `FAILED` item). The drawer
+ * T11c, from the BLOCKED state only, and refuses a bare-failed item). The drawer
  * states that plainly rather than fabricating a retry control G-5 forbids.
  */
 export function RequestsGrid({ rows }: { rows: readonly RequestRow[] }) {
@@ -51,7 +51,7 @@ export function RequestsGrid({ rows }: { rows: readonly RequestRow[] }) {
       />
       {openRow && (
         <Overlay kind="drawer" open onClose={() => setOpenRow(null)} title={translate('studioRequests.briefingDrawerTitle')} size="md">
-          {openRow.state === 'FAILED' && (
+          {openRow.state === CONTENT_ITEM_STATE.failed && (
             <Banner scope="region" tone="error" message={translate('studioRequests.briefingFailedNoRetry')} />
           )}
           <p className="vyra-type-body-sm">{translate('studioRequests.columnObjective')}: {openRow.objective}</p>
