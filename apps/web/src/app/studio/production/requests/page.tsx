@@ -3,6 +3,8 @@ import { Card, Select, StatusChip, translate, CONTENT_ITEM_STATES, CONTENT_ITEM_
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
+import { resolveStudioTenantId } from '../../../../lib/studio-scope';
+import { readStudioClientScope } from '../../../../lib/session';
 import { RetryIngestionForm } from './retry-ingestion-form';
 
 /** P15.22/FF-17 — `GET /studio/content-items` and T11c are `OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-requests` entry). */
@@ -15,13 +17,21 @@ interface StudioContentItemView {
   updatedAt: string;
 }
 
+interface StudioContentRequestView {
+  id: string;
+  objective: string;
+  channel: string;
+  priority: string | null;
+  desiredDate: string | null;
+  createdAt: string;
+}
+
 /**
- * P15.15 — request/intake oversight. `content_request` and its
- * `content_item` are created together by T01 (`workflows-state-machines.md`)
- * — this screen is the content-item view of that pipeline stage
- * (`REQUESTED`/`BRIEFING`), binding `GET /studio/content-items?tenantId=&
- * state=` (`api-contracts.md` §4); no separate Studio content-request
- * listing route is contracted.
+ * P22.09 AC-3 — request/briefing oversight (§32.4). The content-item view
+ * of `T01`'s pipeline stage stays real (`GET /studio/content-items?
+ * tenantId=&state=`); the briefing panel below is new (ADR-0037's `GET
+ * /studio/content-requests?tenantId=`), the same objective/channel/
+ * priority fields the Portal's own intake already shows.
  */
 export default async function StudioRequestsPage({
   searchParams,
@@ -34,18 +44,22 @@ export default async function StudioRequestsPage({
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
+  const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
 
   const tenantOptions = await TenantOptions(cookieHdr);
 
   let items: StudioContentItemView[] = [];
+  let requests: StudioContentRequestView[] = [];
   let loadError: string | null = null;
-  if (params.tenantId) {
-    const query = new URLSearchParams({ tenantId: params.tenantId, state: params.state ?? CONTENT_ITEM_STATE.requested });
+  if (tenantId) {
+    const query = new URLSearchParams({ tenantId, state: params.state ?? CONTENT_ITEM_STATE.requested });
     try {
-      const result = await apiCall<{ data: StudioContentItemView[] }>('GET', `/studio/content-items?${query.toString()}`, {
-        cookieHeader: cookieHdr,
-      });
-      items = result.body.data;
+      const [itemsResult, requestsResult] = await Promise.all([
+        apiCall<{ data: StudioContentItemView[] }>('GET', `/studio/content-items?${query.toString()}`, { cookieHeader: cookieHdr }),
+        apiCall<{ data: StudioContentRequestView[] }>('GET', `/studio/content-requests?tenantId=${tenantId}&limit=20`, { cookieHeader: cookieHdr }),
+      ]);
+      items = itemsResult.body.data;
+      requests = requestsResult.body.data;
     } catch (err) {
       loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
     }
@@ -55,7 +69,7 @@ export default async function StudioRequestsPage({
     <div>
       <Card variant="object" title={translate('studioRequests.title')}>
         <form method="get" className="vyra-content-filter-form">
-          <TenantSelect options={tenantOptions} defaultValue={params.tenantId} />
+          <TenantSelect options={tenantOptions} defaultValue={tenantId} />
           <Select
             name="state"
             label={translate('contentTracking.filterState')}
@@ -74,7 +88,7 @@ export default async function StudioRequestsPage({
           </div>
         )}
 
-        {!params.tenantId ? (
+        {!tenantId ? (
           <p className="vyra-type-body-md">{translate('studioRequests.selectTenant')}</p>
         ) : items.length === 0 ? (
           <p className="vyra-type-body-md">{translate('studioRequests.empty')}</p>
@@ -89,6 +103,26 @@ export default async function StudioRequestsPage({
           </ul>
         )}
       </Card>
+
+      {tenantId && (
+        <Card variant="panel" title={translate('studioRequests.briefingsTitle')}>
+          {requests.length === 0 ? (
+            <p className="vyra-type-body-md">{translate('studioRequests.noBriefings')}</p>
+          ) : (
+            <ul className="vyra-content-list">
+              {requests.map((req) => (
+                <li key={req.id} className="vyra-content-row">
+                  <span className="vyra-type-body-md">{req.objective}</span>
+                  <span className="vyra-type-body-sm">{req.channel}</span>
+                  <span className="vyra-type-body-sm">{req.priority}</span>
+                  <span className="vyra-type-body-sm">{new Date(req.createdAt).toLocaleDateString('pt-BR')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
       <Card variant="action" title={translate('studioRequests.retryIngestionTitle')}>
         <RetryIngestionForm />
       </Card>

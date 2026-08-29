@@ -54,6 +54,12 @@ and Performance to.
 
 ### Explicitly not closed
 
+- **Tenant-wide consent state** (`P22.09` AC-2): only `GET /consents/{id}`
+  exists (identity-owner-scoped, needs a known consent id); no
+  `GET /studio/consents?tenantId=` list exists. The client header does not
+  show a consent state, and generation actions are not disabled on it —
+  stating this absence rather than guessing a status this screen cannot
+  actually read.
 - **Twin/voice revocation** (`P22.09` AC-6): no application-service method
   exists yet to propagate a revocation (`ConsentService` has no `revoke`).
   Building that propagation correctly is domain work this ADR's "thin
@@ -76,6 +82,18 @@ and Performance to.
 - **Per-source chunk previews/coverage/history** (`P22.04` AC-4): no read
   exists over `knowledge_chunk` scoped to one source (the only chunk read
   is per-query, via the retrieval trace). Disclosed rather than fabricated.
+- **Calendar drag-to-schedule/reschedule interaction** (`P22.08` AC-4,
+  AC-5): the Studio-side `POST .../schedule` dispatcher this ADR adds
+  covers scheduling a `READY` item once; there is no modelled "move an
+  already-`SCHEDULED` item to a new date" transition (T17 fires once from
+  `READY`, and no schedule-update route or transition exists) — the
+  calendar renders real, cross-tenant, gate-aware data but does not wire
+  `P19.08`'s drag primitive or a bulk-scheduling flow in this pass.
+- **The `md` degraded mode** (`P22.11` AC-5): `ResponsiveShellGate` (P20.06)
+  currently renders Studio's full content unchanged at `md`, not the
+  read-plus-single-object-action degraded list §22.1 describes; only the
+  binary refuse-below-`md` / full-render-at-`md`-and-above behavior is
+  wired. Disclosed rather than silently claimed done.
 - **DLQ message-level contents** (`P22.05` AC-5): `queue.
   getAllQueueDepthMetrics` already exposes DLQ *depth*; per-message content
   would require a new `ReceiveMessage`-based read path. The console renders

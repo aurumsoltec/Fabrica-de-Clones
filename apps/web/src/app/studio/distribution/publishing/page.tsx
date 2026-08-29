@@ -1,7 +1,12 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, TextInput, translate } from '@vyra/ui';
+import { Card, StatusChip, translate, type StringKey } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
+import { resolveStudioTenantId } from '../../../../lib/studio-scope';
+import { readStudioClientScope } from '../../../../lib/session';
+import { isSelfOnlyRestricted } from '../../../../lib/publishing-gates';
+import { PublicationRowActions } from './publication-row-actions';
 
 /** P15.22/FF-17 — mirrors `STUDIO_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = {
@@ -12,27 +17,50 @@ export const routeGuard = {
 interface CalendarEntry {
   id: string;
   contentItemId: string;
+  channelId: string;
   platform: string;
   campaignId: string | null;
   scheduledFor: string;
-  status: string;
+  status: 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled';
   mode: string;
   externalPostId: string | null;
+  lastErrorClass: string | null;
+  tenantId?: string;
+}
+
+interface SocialConnectionView {
+  id: string;
+  platform: string;
+  status: string;
+  tokenExpiresAt: string | null;
 }
 
 function defaultRange(): { from: string; to: string } {
   const now = new Date();
-  const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const to = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   return { from: from.toISOString(), to: to.toISOString() };
 }
 
+const LANES = ['scheduled', 'publishing', 'published', 'failed'] as const;
+
+const LANE_LABEL_KEY: Record<(typeof LANES)[number], StringKey> = {
+  scheduled: 'publishingBoard.laneScheduled',
+  publishing: 'publishingBoard.lanePublishing',
+  published: 'publishingBoard.lanePublished',
+  failed: 'publishingBoard.laneFailed',
+};
+
 /**
- * P15.16 — a publishing-status framing of the same real data as
- * `/studio/distribution/calendar` (`GET /studio/calendar`, ADR-0036): never
- * a second copy of the read logic, just a different sort — failed and
- * in-flight publications first, since that's what an operator opens this
- * screen to act on.
+ * P22.07 — the publishing board (§32.13). Reuses `GET /studio/calendar`
+ * (ADR-0036/0037) — the four lanes are exactly `scheduled_publication.
+ * status`; no separate `/studio/publications` route exists (see ADR-0037).
+ * Cross-tenant by default (`tenantId` omitted), scoping down through the
+ * shared client-scope selector — never per-screen tenant lookup.
+ *
+ * FF-10 — no token value ever renders below: `SocialConnectionView` (the
+ * same shape `GET /social-connections` returns) carries only status and
+ * expiry, never a token.
  */
 export default async function StudioPublishingPage({
   searchParams,
@@ -46,73 +74,113 @@ export default async function StudioPublishingPage({
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
-
-  const lookupForm = (
-    <form method="get" className="vyra-content-filter-form">
-      <TextInput name="tenantId" label={translate('studioPublishing.tenantIdLabel')} defaultValue={params.tenantId ?? ''} required />
-      <input type="hidden" name="from" value={from} />
-      <input type="hidden" name="to" value={to} />
-      <button type="submit" className="vyra-button vyra-button-secondary">
-        {translate('studioPublishing.lookupSubmit')}
-      </button>
-    </form>
-  );
-
-  if (!params.tenantId) {
-    return (
-      <Card variant="panel" title={translate('studioPublishing.title')}>
-        {lookupForm}
-        <p className="vyra-type-body-md">{translate('studioPublishing.empty')}</p>
-      </Card>
-    );
-  }
+  const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
+  const tenantOptions = await TenantOptions(cookieHdr);
 
   let entries: CalendarEntry[] = [];
+  let connections: SocialConnectionView[] = [];
   let loadError: string | null = null;
   try {
-    const query = new URLSearchParams({ tenantId: params.tenantId, from, to });
-    const result = await apiCall<{ data: CalendarEntry[] }>('GET', `/studio/calendar?${query.toString()}`, {
-      cookieHeader: cookieHdr,
-    });
+    const query = new URLSearchParams({ from, to });
+    if (tenantId) query.set('tenantId', tenantId);
+    const result = await apiCall<{ data: CalendarEntry[] }>('GET', `/studio/calendar?${query.toString()}`, { cookieHeader: cookieHdr });
     entries = result.body.data;
+    if (tenantId) {
+      const connResult = await apiCall<{ data: SocialConnectionView[] }>(
+        'GET', `/studio/social-connections?tenantId=${tenantId}`, { cookieHeader: cookieHdr },
+      );
+      connections = connResult.body.data;
+    }
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
 
-  if (loadError) {
-    const presentation = errorPresentation(loadError);
-    return (
-      <Card variant="panel" title={translate('calendar.loadErrorTitle')}>
-        {lookupForm}
-        <p className="vyra-type-body-md">{presentation?.message}</p>
-        <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
-      </Card>
-    );
-  }
-
-  const STATUS_PRIORITY: Record<string, number> = { failed: 0, publishing: 1, scheduled: 2, published: 3, cancelled: 4 };
-  const sorted = [...entries].sort((a, b) => {
-    const p = (STATUS_PRIORITY[a.status] ?? 9) - (STATUS_PRIORITY[b.status] ?? 9);
-    return p !== 0 ? p : a.scheduledFor.localeCompare(b.scheduledFor);
-  });
-
   return (
-    <Card variant="object" title={translate('studioPublishing.title')}>
-      {lookupForm}
-      {sorted.length === 0 ? (
-        <p className="vyra-type-body-md">{translate('studioPublishing.empty')}</p>
-      ) : (
-        <ul className="vyra-calendar-list">
-          {sorted.map((entry) => (
-            <li key={entry.id} className="vyra-calendar-row">
-              <StatusChip vocabulary="publication" state={entry.status} />
-              <span className="vyra-type-body-md">{entry.platform}</span>
-              <span className="vyra-type-body-sm">{new Date(entry.scheduledFor).toLocaleString('pt-BR')}</span>
-              {entry.externalPostId && <span className="vyra-type-body-sm">{entry.externalPostId}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+    <div>
+      <Card variant="object" title={translate('studioPublishing.title')}>
+        <form method="get" className="vyra-content-filter-form">
+          <TenantSelect options={tenantOptions} defaultValue={tenantId} />
+          <input type="hidden" name="from" value={from} />
+          <input type="hidden" name="to" value={to} />
+          <button type="submit" className="vyra-button vyra-button-secondary">
+            {translate('contentTracking.applyFilter')}
+          </button>
+        </form>
+
+        {loadError && (
+          <div>
+            <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
+            <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
+          </div>
+        )}
+
+        {/* Connection health strip (AC-1, AC-6, AC-7) — only meaningful once a client is scoped. */}
+        {tenantId && (
+          <section aria-label={translate('publishingBoard.connectionHealthLabel')}>
+            <h3 className="vyra-type-heading-sm">{translate('publishingBoard.connectionHealthLabel')}</h3>
+            {connections.length === 0 ? (
+              <p className="vyra-type-body-sm">{translate('publishingBoard.noConnections')}</p>
+            ) : (
+              <ul className="vyra-connection-health-list">
+                {connections.map((c) => (
+                  <li key={c.id} className="vyra-connection-health-row">
+                    <span className="vyra-type-body-md">{c.platform}</span>
+                    <span className="vyra-type-mono-sm">{c.status}</span>
+                    {c.tokenExpiresAt && (
+                      <span className="vyra-type-body-sm">
+                        {translate('publishingBoard.expiresLabel', undefined, { date: new Date(c.tokenExpiresAt).toLocaleDateString('pt-BR') })}
+                      </span>
+                    )}
+                    {(c.status === 'invalid' || c.status === 'expiring' || c.status === 'revoked') && (
+                      <span className="vyra-type-body-sm">{translate('publishingBoard.reconnectHint')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {!tenantId && <p className="vyra-type-body-sm">{translate('publishingBoard.crossTenantNote')}</p>}
+
+        {entries.length === 0 ? (
+          <p className="vyra-type-body-md">{translate('studioPublishing.empty')}</p>
+        ) : (
+          LANES.map((lane) => {
+            const laneEntries = entries.filter((e) => e.status === lane);
+            if (laneEntries.length === 0) return null;
+            return (
+              <section key={lane} aria-label={translate(LANE_LABEL_KEY[lane])}>
+                <h3 className="vyra-type-heading-sm">{translate(LANE_LABEL_KEY[lane])}</h3>
+                <ul className="vyra-publishing-lane-list">
+                  {laneEntries.map((entry) => (
+                    <li key={entry.id} className="vyra-publishing-row">
+                      <StatusChip vocabulary="publication" state={entry.status} />
+                      <span className="vyra-type-body-md">{entry.platform}</span>
+                      {entry.tenantId && <span className="vyra-type-body-sm">{entry.tenantId}</span>}
+                      <span className="vyra-type-body-sm">{new Date(entry.scheduledFor).toLocaleString('pt-BR')}</span>
+                      {isSelfOnlyRestricted(entry.platform) && (
+                        <span className="vyra-type-body-sm vyra-tone-warning">{translate('publishingBoard.gateTt01Restriction')}</span>
+                      )}
+                      {entry.status === 'failed' && entry.lastErrorClass && (
+                        <span className="vyra-type-body-sm">{translate('publishingBoard.errorClassLabel', undefined, { errorClass: entry.lastErrorClass })}</span>
+                      )}
+                      {entry.status === 'published' && entry.externalPostId && (
+                        <a className="vyra-type-body-sm" href={`https://www.${entry.platform}.com`} target="_blank" rel="noreferrer">
+                          {translate('publishingBoard.viewPost')}
+                        </a>
+                      )}
+                      {tenantId && (
+                        <PublicationRowActions tenantId={tenantId} publicationId={entry.id} status={entry.status} platform={entry.platform} />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })
+        )}
+      </Card>
+    </div>
   );
 }

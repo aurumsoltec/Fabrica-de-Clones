@@ -152,6 +152,19 @@ export async function updateStudioScriptAction(
   }
 }
 
+/** `DELETE /studio/scheduled-publications/{id}?tenantId=` — ADR-0037 (P22.07/P22.08). */
+export async function cancelStudioScheduleAction(tenantId: string, publicationId: string): Promise<FormActionState> {
+  try {
+    await apiCall('DELETE', `/studio/scheduled-publications/${publicationId}?tenantId=${tenantId}`, {
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
 /** T13/T14 — `findings.reason` is T14's mandatory-reason precondition when `verdict` is `fail`. */
 export async function submitQaVerdictAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const contentItemId = String(formData.get('contentItemId') ?? '');

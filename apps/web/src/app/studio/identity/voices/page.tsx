@@ -1,19 +1,98 @@
+import { cookies } from 'next/headers';
 import { Card, translate } from '@vyra/ui';
+import { apiCall, ApiError } from '../../../../lib/api';
+import { errorPresentation } from '../../../../lib/error-presentation';
+import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
+import { resolveStudioTenantId } from '../../../../lib/studio-scope';
+import { readStudioClientScope } from '../../../../lib/session';
 import { VerifyStartVoiceCloneForm } from './voice-form';
 
-/** P15.22/FF-17 — `POST /studio/voice-clones/{id}/verify-start` is `OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-voices` entry). */
+/** P15.22/FF-17 — mirrors `studio-voices`'s narrower role set (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'] };
 
+interface StudioVoiceCloneView {
+  id: string;
+  kind: string;
+  status: string;
+  verificationState: string | null;
+  consentId: string;
+  createdAt: string;
+}
+
 /**
- * P15.13 — voice clone verification start, binding `POST /studio/voice-
- * clones/{id}/verify-start` (`api-contracts.md` §4). No list endpoint
- * exists for voice clones — same "no list to select from" shape
- * `studio-twins` uses.
+ * P22.09 AC-4/AC-5 — voice clone identity state (§32.9). `GET /studio/
+ * voice-clones?tenantId=` (ADR-0037) closes P15.13's "no list endpoint"
+ * gap. AC-5's "no voice-verification override exists" is structural here:
+ * this file renders `verificationState` as read-only text and offers
+ * exactly one action anywhere on the page — `verify-start`, which asks the
+ * provider to check, never asserts a result itself (FF-12).
  */
-export default function StudioVoicesPage() {
+export default async function StudioVoicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tenantId?: string }>;
+}) {
+  const params = await searchParams;
+  const jar = await cookies();
+  const cookieHdr = jar
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+  const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
+  const tenantOptions = await TenantOptions(cookieHdr);
+
+  let voices: StudioVoiceCloneView[] = [];
+  let loadError: string | null = null;
+  if (tenantId) {
+    try {
+      const result = await apiCall<{ data: StudioVoiceCloneView[] }>('GET', `/studio/voice-clones?tenantId=${tenantId}`, {
+        cookieHeader: cookieHdr,
+      });
+      voices = result.body.data;
+    } catch (err) {
+      loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
+    }
+  }
+
   return (
-    <Card variant="action" title={translate('studioVoices.title')}>
-      <VerifyStartVoiceCloneForm />
-    </Card>
+    <div>
+      <Card variant="object" title={translate('studioVoices.title')}>
+        <form method="get" className="vyra-content-filter-form">
+          <TenantSelect options={tenantOptions} defaultValue={tenantId} />
+          <button type="submit" className="vyra-button vyra-button-secondary">
+            {translate('contentTracking.applyFilter')}
+          </button>
+        </form>
+
+        {loadError && (
+          <div>
+            <p className="vyra-type-body-md">{errorPresentation(loadError)?.message}</p>
+            <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
+          </div>
+        )}
+
+        {!tenantId ? (
+          <p className="vyra-type-body-md">{translate('studioRequests.selectTenant')}</p>
+        ) : voices.length === 0 ? (
+          <p className="vyra-type-body-md">{translate('studioVoices.empty')}</p>
+        ) : (
+          <ul className="vyra-identity-list">
+            {voices.map((voice) => (
+              <li key={voice.id} className="vyra-identity-row">
+                <span className="vyra-type-body-sm">{voice.kind}</span>
+                <span className="vyra-type-mono-sm">{voice.status}</span>
+                {voice.verificationState && <span className="vyra-type-mono-sm">{voice.verificationState}</span>}
+                <span className="vyra-type-body-sm">{new Date(voice.createdAt).toLocaleDateString('pt-BR')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="vyra-type-body-sm">{translate('studioVoices.noOverrideNote')}</p>
+      </Card>
+
+      <Card variant="action" title={translate('studioVoices.verifyStartTitle')}>
+        <VerifyStartVoiceCloneForm />
+      </Card>
+    </div>
   );
 }
