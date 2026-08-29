@@ -54,7 +54,11 @@ body {
   border-radius: var(--vyra-radius-sm);
 }
 
-/* §23.4 — reduced motion: every duration collapses to 1ms except opacity fades. */
+/* §10.4/§23.4 — reduced motion: every duration collapses to 1ms except
+   opacity cross-fades, which stay at dur-fast (P24.05 AC-1). The opacity
+   exception is a second, more specific rule after the blanket one — the
+   blanket rule alone (an earlier version of this file) forced opacity
+   fades to 1ms too, silently erasing the one motion §10.4 explicitly keeps. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -66,6 +70,10 @@ body {
   .vyra-skeleton {
     animation: none !important;
     background: var(--vyra-surface-2) !important;
+  }
+  /* The one sanctioned opacity cross-fade (§16's scrim enter/exit). */
+  .vyra-scrim {
+    transition-duration: var(--vyra-dur-fast) !important;
   }
 }
 
