@@ -6,6 +6,7 @@ import {
   type PerformanceQuery,
   type PerformanceResponse,
   type StudioPerformanceQuery,
+  type StudioPerformanceResponse,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
 import { ContractQuery } from '../../../common/pipes/contract';
@@ -44,13 +45,13 @@ export class PerformanceController {
   @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0036/0037 — thin Studio read over P14 performance, optionally cross-tenant.' }))
   async studioList(
     @ContractQuery(studioPerformanceQuerySchema) query: StudioPerformanceQuery,
-  ): Promise<PerformanceResponse> {
-    const { tenantId, ...filter } = query;
+  ): Promise<StudioPerformanceResponse> {
+    const { tenantId, cursor, limit, ...filter } = query;
     if (tenantId) {
       const data = await this.performance.list(tenantId, filter);
-      return { data };
+      return { data: data.map((e) => ({ ...e, tenantId })), pageTenantIds: null, nextCursor: null };
     }
-    const data = await this.performance.listAcrossTenants(filter);
-    return { data };
+    const { entries, pageTenantIds, nextCursor } = await this.performance.listAcrossTenants(filter, { cursor, limit });
+    return { data: entries, pageTenantIds, nextCursor };
   }
 }

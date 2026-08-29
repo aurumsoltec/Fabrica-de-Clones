@@ -32,7 +32,7 @@ interface PerformanceEntry {
 export default async function StudioPerformancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenantId?: string }>;
+  searchParams: Promise<{ tenantId?: string; cursor?: string }>;
 }) {
   const params = await searchParams;
   const jar = await cookies();
@@ -53,14 +53,19 @@ export default async function StudioPerformancePage({
   );
 
   let entries: PerformanceEntry[] = [];
+  let pageTenantIds: string[] | null = null;
+  let nextCursor: string | null = null;
   let loadError: string | null = null;
   try {
     const query = new URLSearchParams();
     if (tenantId) query.set('tenantId', tenantId);
-    const result = await apiCall<{ data: PerformanceEntry[] }>('GET', `/studio/performance?${query.toString()}`, {
-      cookieHeader: cookieHdr,
-    });
+    else if (params.cursor) query.set('cursor', params.cursor);
+    const result = await apiCall<{ data: PerformanceEntry[]; pageTenantIds: string[] | null; nextCursor: string | null }>(
+      'GET', `/studio/performance?${query.toString()}`, { cookieHeader: cookieHdr },
+    );
     entries = result.body.data;
+    pageTenantIds = result.body.pageTenantIds;
+    nextCursor = result.body.nextCursor;
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
@@ -76,8 +81,10 @@ export default async function StudioPerformancePage({
     );
   }
 
-  // Cross-tenant: a table with one row per known tenant, explicit zeros for
-  // any tenant absent from `entries` (AC-4) — never silently omitted.
+  // Cross-tenant: a table with one row per tenant *on this page* (AC-5's
+  // cursor pagination — `pageTenantIds`, not the full `tenantOptions` list),
+  // explicit zeros for any page tenant absent from `entries` (AC-4) — never
+  // silently omitted.
   if (!tenantId) {
     const byTenant = new Map<string, PerformanceEntry[]>();
     for (const entry of entries) {
@@ -85,11 +92,12 @@ export default async function StudioPerformancePage({
       if (!byTenant.has(t)) byTenant.set(t, []);
       byTenant.get(t)!.push(entry);
     }
-    const rows: CrossTenantRow[] = tenantOptions.map((option) => {
-      const tenantEntries = byTenant.get(option.value) ?? [];
+    const tenantLabel = (id: string) => tenantOptions.find((t) => t.value === id)?.label ?? id;
+    const rows: CrossTenantRow[] = (pageTenantIds ?? []).map((id) => {
+      const tenantEntries = byTenant.get(id) ?? [];
       return {
-        tenantId: option.value,
-        tenantLabel: option.label,
+        tenantId: id,
+        tenantLabel: tenantLabel(id),
         totalViews: tenantEntries.reduce((sum, e) => sum + (e.views ?? 0), 0),
         platformCount: new Set(tenantEntries.map((e) => e.platform)).size,
         lastCapturedAt: tenantEntries.length > 0
@@ -103,6 +111,11 @@ export default async function StudioPerformancePage({
         {filterForm}
         <p className="vyra-type-body-sm">{translate('chart.indicativeExplanation')}</p>
         <CrossTenantPerformanceTable rows={rows} />
+        {nextCursor && (
+          <a href={`/studio/performance?${new URLSearchParams({ cursor: nextCursor }).toString()}`}>
+            {translate('table.loadMore')}
+          </a>
+        )}
       </Card>
     );
   }
