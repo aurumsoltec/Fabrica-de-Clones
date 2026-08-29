@@ -1,6 +1,7 @@
-import { translate, type StringKey } from '@vyra/ui';
-import { ConnectChannelButton } from './connect-channel-button';
-import { SOCIAL_PLATFORMS, type OnboardingSocialConnection } from '../../../../lib/onboarding';
+import { translate } from '@vyra/ui';
+import { ConnectChannelButton } from '../../../../components/connect-channel-button';
+import { SOCIAL_PLATFORMS, PLATFORM_LABEL_KEY } from '../../../../lib/social-platforms';
+import type { OnboardingSocialConnection } from '../../../../lib/onboarding';
 
 /**
  * §31.2 `ChannelConnector` — step 6. Out of scope per this story's own note
@@ -8,12 +9,6 @@ import { SOCIAL_PLATFORMS, type OnboardingSocialConnection } from '../../../../l
  * `P15.11`'s job); this is the one-shot start action `P21.04` AC-3's channel
  * selector also needs, reused rather than duplicated.
  */
-const PLATFORM_LABEL_KEY: Readonly<Record<(typeof SOCIAL_PLATFORMS)[number], StringKey>> = {
-  instagram: 'channel.platformInstagram',
-  facebook: 'channel.platformFacebook',
-  tiktok: 'channel.platformTiktok',
-};
-
 export function ChannelConnector({ connections }: { connections: readonly OnboardingSocialConnection[] }) {
   const connectedPlatforms = new Set(connections.filter((c) => c.status !== 'revoked').map((c) => c.platform));
 

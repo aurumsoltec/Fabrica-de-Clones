@@ -4,6 +4,7 @@ import { Select, TextInput, translate, CONTENT_ITEM_STATES } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 import { ContentItemsGrid, type ContentItemRow } from './content-items-grid';
+import { RequestedItemToast } from './requested-item-toast';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
@@ -24,7 +25,7 @@ interface ListResponse {
 export default async function ContentTrackingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; campaignId?: string; channel?: string; cursor?: string }>;
+  searchParams: Promise<{ state?: string; campaignId?: string; channel?: string; cursor?: string; requested?: string }>;
 }) {
   const params = await searchParams;
   const jar = await cookies();
@@ -62,6 +63,7 @@ export default async function ContentTrackingPage({
 
   return (
     <div>
+      {params.requested && <RequestedItemToast itemId={params.requested} />}
       <Link href="/portal/content/new" className="vyra-button vyra-button-primary">
         {translate('contentRequest.newCta')}
       </Link>

@@ -30,7 +30,7 @@ const SCRIPT: Parameters<typeof ScriptApprovalSection>[0]['script'] = {
 
 describe('EX-P21-06 — a revoked Digital Twin exposes no generation action anywhere in the Portal', () => {
   it('disables Submit request on the composer', () => {
-    render(<ContentRequestForm blockedReason="twin_revoked" />);
+    render(<ContentRequestForm blockedReason="twin_revoked" connectedChannels={['instagram']} />);
     const submit = screen.getByRole('button', { name: /solicita|submit/i });
     expect(submit).toHaveAttribute('aria-disabled', 'true');
   });
@@ -52,7 +52,7 @@ describe('P21.04/P21.09 AC-4 — every guard reason disables with a discoverable
   it.each(['twin_revoked', 'entitlement_exhausted', 'subscription_suspended'] as const)(
     'composer: %s disables submit and renders its message',
     (reason) => {
-      render(<ContentRequestForm blockedReason={reason} />);
+      render(<ContentRequestForm blockedReason={reason} connectedChannels={['instagram']} />);
       const submit = screen.getByRole('button', { name: /solicita|submit/i });
       expect(submit).toHaveAttribute('aria-disabled', 'true');
       expect(submit).toHaveAttribute('aria-describedby');
@@ -60,7 +60,7 @@ describe('P21.04/P21.09 AC-4 — every guard reason disables with a discoverable
   );
 
   it('no guard reason leaves the composer fully enabled', () => {
-    render(<ContentRequestForm blockedReason={null} />);
+    render(<ContentRequestForm blockedReason={null} connectedChannels={['instagram']} />);
     const submit = screen.getByRole('button', { name: /solicita|submit/i });
     expect(submit).not.toHaveAttribute('aria-disabled');
   });

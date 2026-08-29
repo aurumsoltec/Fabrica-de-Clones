@@ -57,8 +57,6 @@ export interface OnboardingSocialConnection {
   readonly status: string;
 }
 
-export const SOCIAL_PLATFORMS = ['instagram', 'facebook', 'tiktok'] as const;
-
 export interface OnboardingSnapshot {
   readonly steps: readonly OnboardingStep[];
   /**
