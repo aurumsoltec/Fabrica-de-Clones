@@ -5,7 +5,7 @@ import { Overlay } from '../overlays/overlay';
 import { translate } from '../i18n/strings';
 import { BREAKPOINTS, TOUCH_TARGET_COARSE_MIN_PX } from '../tokens/scales';
 import { NavRail, type NavRailProps } from './nav-rail';
-import type { RouteManifestEntry, Surface } from './route-manifest';
+import { SURFACES, type RouteManifestEntry, type Surface } from './route-manifest';
 
 /**
  * The responsive shell — §22.1, §22.2, §22.4 (P20.06).
@@ -34,6 +34,35 @@ export function classifyBreakpoint(widthPx: number): ShellBreakpoint {
  * rather than in each caller; classifying a given width is
  * `classifyBreakpoint`, kept separate and pure for testing.
  */
+/** §22.1 — one of the three per-surface commitment levels, at a given breakpoint. */
+export type CommitmentLevel = 'full' | 'degraded' | 'refused';
+
+/**
+ * §22.1's per-surface commitment matrix, declared as data (P24.01 AC-1) so
+ * the conformance suite asserts against the same source `ResponsiveShellGate`
+ * (refusal) and `SurfaceShell` (the `md` degraded banner) already encode as
+ * separate booleans, rather than a second, driftable copy of the table.
+ *
+ * Portal is `full` end to end (§22.1's "complete, including approval on a
+ * phone"). Studio and Control are identical: `refused` below `md`, `degraded`
+ * at `md` (read + single-object actions), `full` from `lg`.
+ */
+export const RESPONSIVE_COMMITMENT: Readonly<Record<Surface, Readonly<Record<ShellBreakpoint, CommitmentLevel>>>> = {
+  portal: { xs: 'full', sm: 'full', md: 'full', lg: 'full', xl: 'full' },
+  studio: { xs: 'refused', sm: 'refused', md: 'degraded', lg: 'full', xl: 'full' },
+  control: { xs: 'refused', sm: 'refused', md: 'degraded', lg: 'full', xl: 'full' },
+};
+
+export function commitmentAt(surface: Surface, breakpoint: ShellBreakpoint): CommitmentLevel {
+  return RESPONSIVE_COMMITMENT[surface][breakpoint];
+}
+
+/** P24.01 AC-2 — the six canonical viewports every screen is proved against, one per `ShellBreakpoint` tier (`lg`..`xl` share 1440/1760, there being no separate tier above `xl`). */
+export const CONFORMANCE_VIEWPORTS_PX = [320, 640, 768, 1024, 1440, 1760] as const;
+
+/** Every declared surface, so a test can assert the matrix is total (P24.01 AC-1) without hand-listing them a second time. */
+export { SURFACES };
+
 export function useShellBreakpoint(): ShellBreakpoint {
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? BREAKPOINTS.xl : window.innerWidth));
 
@@ -167,7 +196,6 @@ export interface ResponsiveShellGateProps {
  * being an ordinary, independently tested primitive).
  */
 export function ResponsiveShellGate({ surface, breakpoint, portalHref, children }: ResponsiveShellGateProps) {
-  const refuses = surface !== 'portal' && (breakpoint === 'xs' || breakpoint === 'sm');
-  if (refuses) return <DesignedRefusal portalHref={portalHref} />;
+  if (commitmentAt(surface, breakpoint) === 'refused') return <DesignedRefusal portalHref={portalHref} />;
   return <>{children}</>;
 }

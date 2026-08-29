@@ -17,6 +17,7 @@ import {
   useRailCollapsed,
   usePaletteShortcut,
   useShellBreakpoint,
+  commitmentAt,
   translate,
   type RouteManifestEntry,
   type Surface,
@@ -230,13 +231,15 @@ export function SurfaceShell({
       ? studioClientScope?.options.find((o) => o.value === tenantId)?.label
       : undefined;
 
-  // P22.11 AC-5, PX §22.1's three-tier matrix: below `md` is
-  // `ResponsiveShellGate`'s own designed refusal; `lg` and up is the full
-  // experience; `md` itself is the missing middle tier — read plus
-  // single-object actions, boards/grids rendered as lists — applied only to
-  // Studio/Control (Portal's `md` layout is already its full experience,
-  // §22.2). Stated via the banner below, never silent.
-  const degraded = surface !== 'portal' && breakpoint === 'md';
+  // P22.11 AC-5, PX §22.1's three-tier matrix (P24.01 AC-1 — read from the
+  // declared `RESPONSIVE_COMMITMENT` matrix, not a second hand-written
+  // copy of it): below `md` is `ResponsiveShellGate`'s own designed
+  // refusal; `lg` and up is the full experience; `md` itself is the
+  // missing middle tier — read plus single-object actions, boards/grids
+  // rendered as lists — applied only to Studio/Control (Portal's `md`
+  // layout is already its full experience, §22.2). Stated via the banner
+  // below, never silent.
+  const degraded = commitmentAt(surface, breakpoint) === 'degraded';
 
   return (
     <div className="vyra-density" data-density={SURFACE_DENSITY[surface]}>
