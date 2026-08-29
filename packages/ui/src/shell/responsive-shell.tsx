@@ -5,7 +5,7 @@ import { Overlay } from '../overlays/overlay';
 import { translate } from '../i18n/strings';
 import { BREAKPOINTS, TOUCH_TARGET_COARSE_MIN_PX } from '../tokens/scales';
 import { NavRail, type NavRailProps } from './nav-rail';
-import { SURFACES, type RouteManifestEntry, type Surface } from './route-manifest';
+import type { RouteManifestEntry, Surface } from './route-manifest';
 
 /**
  * The responsive shell — §22.1, §22.2, §22.4 (P20.06).
@@ -59,9 +59,6 @@ export function commitmentAt(surface: Surface, breakpoint: ShellBreakpoint): Com
 
 /** P24.01 AC-2 — the six canonical viewports every screen is proved against, one per `ShellBreakpoint` tier (`lg`..`xl` share 1440/1760, there being no separate tier above `xl`). */
 export const CONFORMANCE_VIEWPORTS_PX = [320, 640, 768, 1024, 1440, 1760] as const;
-
-/** Every declared surface, so a test can assert the matrix is total (P24.01 AC-1) without hand-listing them a second time. */
-export { SURFACES };
 
 export function useShellBreakpoint(): ShellBreakpoint {
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? BREAKPOINTS.xl : window.innerWidth));
