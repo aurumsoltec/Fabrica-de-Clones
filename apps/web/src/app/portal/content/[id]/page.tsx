@@ -20,6 +20,7 @@ export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'ide
 interface ContentItemDetail {
   id: string;
   state: string;
+  requestId: string;
   campaignId: string | null;
   currentScriptId: string | null;
   mediaAssetId: string | null;
@@ -88,10 +89,24 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
 
   // P21.09 AC-4/EX-P21-06 — only fetched for the two states that could
   // submit an approval; every other state has no generation control to guard.
-  const guard =
-    item.state === SCRIPT_REVIEW || item.state === VIDEO_REVIEW
-      ? await getGenerationGuardState(cookieHdr)
-      : { blockedReason: null };
+  const inReview = item.state === SCRIPT_REVIEW || item.state === VIDEO_REVIEW;
+  const guard = inReview ? await getGenerationGuardState(cookieHdr) : { blockedReason: null };
+
+  // §28.2 context rail — objective/channel/format come from the content
+  // request, not the item itself (`ContentItem` carries neither).
+  let requestContext: { objective: string; channel: string; format: string | null } | null = null;
+  if (inReview) {
+    try {
+      const result = await apiCall<{ objective: string; channel: string; format: string | null }>(
+        'GET',
+        `/content-requests/${item.requestId}`,
+        { cookieHeader: cookieHdr },
+      );
+      requestContext = result.body;
+    } catch {
+      requestContext = null;
+    }
+  }
 
   let scriptTabContent: ReactNode;
   if (item.state === SCRIPT_REVIEW) {
@@ -100,16 +115,21 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
     // `ReadOnlyScript`, which renders no decision bar.
     let scriptForApproval = null;
     try {
-      const result = await apiCall<{ versionNumber: number; body: string; wordCount: number; estimatedDurationSeconds: number; tenantScriptApprovalMode: 'MANUAL' | 'AUTO' }>(
-        'GET',
-        `/content-items/${item.id}/script`,
-        { cookieHeader: cookieHdr },
-      );
+      const result = await apiCall<{
+        versionNumber: number;
+        body: string;
+        wordCount: number;
+        estimatedDurationSeconds: number;
+        tenantScriptApprovalMode: 'MANUAL' | 'AUTO';
+        revisions?: { id: string; versionNumber: number; status: string; wordCount: number; estimatedDurationSeconds: number; createdAt: string }[];
+      }>('GET', `/content-items/${item.id}/script`, { cookieHeader: cookieHdr });
       scriptForApproval = result.body;
     } catch {
       scriptForApproval = null;
     }
-    scriptTabContent = <ScriptApprovalSection itemId={item.id} script={scriptForApproval} blockedReason={guard.blockedReason} />;
+    scriptTabContent = (
+      <ScriptApprovalSection itemId={item.id} script={scriptForApproval} blockedReason={guard.blockedReason} request={requestContext} />
+    );
   } else if (item.currentScriptId !== null) {
     scriptTabContent = <ReadOnlyScript itemId={item.id} cookieHeader={cookieHdr} />;
   } else {
@@ -121,10 +141,15 @@ export default async function ContentItemDetailPage({ params }: { params: Promis
   let videoTabContent: ReactNode;
   if (item.state === VIDEO_REVIEW) {
     videoTabContent = (
-      <VideoApprovalSection itemId={item.id} tenantVideoApprovalMode={item.tenantVideoApprovalMode} blockedReason={guard.blockedReason} />
+      <VideoApprovalSection
+        itemId={item.id}
+        tenantVideoApprovalMode={item.tenantVideoApprovalMode}
+        blockedReason={guard.blockedReason}
+        request={requestContext}
+      />
     );
   } else if (item.mediaAssetId !== null) {
-    videoTabContent = <ReadOnlyVideo itemId={item.id} />;
+    videoTabContent = <ReadOnlyVideo itemId={item.id} tenantVideoApprovalMode={item.tenantVideoApprovalMode} />;
   } else {
     videoTabContent = (
       <EmptyState kind="absent-by-design" title={translate('contentDetail.videoAbsentTitle')} body={translate('contentDetail.videoAbsentBody')} />

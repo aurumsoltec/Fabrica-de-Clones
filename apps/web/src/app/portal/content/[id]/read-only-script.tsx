@@ -1,4 +1,4 @@
-import { Card, translate } from '@vyra/ui';
+import { Card, Banner, translate } from '@vyra/ui';
 import { apiCall } from '../../../../lib/api';
 
 interface ScriptDetail {
@@ -6,9 +6,17 @@ interface ScriptDetail {
   body: string;
   wordCount: number;
   estimatedDurationSeconds: number;
+  tenantScriptApprovalMode: 'MANUAL' | 'AUTO';
 }
 
-/** §31.6 Script tab — read-only once the item is past `SCRIPT_REVIEW` (the approval screen owns that state's own read). */
+/**
+ * §31.6 Script tab — read-only once the item is past `SCRIPT_REVIEW` (the
+ * approval screen owns that state's own read). AC-8 — an item approved
+ * under an `AUTO` policy states which policy approved it and that VYRA QA
+ * was still performed (`FF-33`); brand-compliance evidence has no
+ * Portal-facing read route, so this states the guarantee itself rather
+ * than fabricated findings.
+ */
 export async function ReadOnlyScript({ itemId, cookieHeader }: { itemId: string; cookieHeader: string }) {
   let script: ScriptDetail | null = null;
   try {
@@ -30,6 +38,9 @@ export async function ReadOnlyScript({ itemId, cookieHeader }: { itemId: string;
         })}
       </p>
       <p className="vyra-type-body-md vyra-script-body">{script.body}</p>
+      {script.tenantScriptApprovalMode === 'AUTO' && (
+        <Banner scope="region" tone="neutral" message={translate('scriptApproval.autoPolicyNote')} />
+      )}
     </Card>
   );
 }
