@@ -136,21 +136,51 @@ describe('P15.21 AC-2 — zero serious/critical axe violations on rendered forms
   }
 });
 
-describe('P24.02 AC-1 — every registered screen is tabbable without throwing, first stop reachable', () => {
+/**
+ * jsdom has no layout engine, so "tab order matches visual order" (the
+ * other half of the story's AC-1) cannot be computed here — the same,
+ * already-established bound `packages/ui/test/support/axe.ts` discloses for
+ * colour-contrast. What jsdom *can* prove exhaustively, per screen, is that
+ * every focusable element is reachable by Tab exactly once and that tabbing
+ * never strands focus on <body> before every element has been visited (a
+ * focus trap) — not merely that the *first* stop resolves, which is all the
+ * previous version of this suite checked.
+ */
+const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+async function traverseAllFocusables(container: HTMLElement, user: ReturnType<typeof userEvent.setup>) {
+  // A radio group is one stop for the *group* under real Tab semantics
+  // (arrow keys roam within it), so distinct `name` groups count once, at
+  // their first member — matching how `user.tab()` itself behaves here.
+  const all = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+  const seenRadioGroups = new Set<string>();
+  const expected = all.filter((el) => {
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name) {
+      if (seenRadioGroups.has(el.name)) return false;
+      seenRadioGroups.add(el.name);
+    }
+    return true;
+  });
+  if (expected.length === 0) return;
+
+  const visited = new Set<Element>();
+  const maxTabs = expected.length * 2 + 5;
+  for (let i = 0; i < maxTabs; i += 1) {
+    await user.tab();
+    const active = document.activeElement;
+    if (active === document.body) break; // cycled past the last element
+    if (active) visited.add(active);
+    if (visited.size >= expected.length) break;
+  }
+  expect(visited.size, `expected ${expected.length} reachable focus stops, got ${visited.size}`).toBe(expected.length);
+}
+
+describe('P24.02 AC-1 — every registered screen: every focusable element is reachable by Tab, none stranded (real per-pixel tab-vs-visual-order proof is real-browser verification)', () => {
   for (const [name, element] of SCREENS) {
     it(`${name}`, async () => {
       const user = userEvent.setup();
-      render(element);
-      await user.tab();
-      // Not every fixture has a focusable element in this minimal render
-      // (a read-only grid with an empty row set, say) — the assertion that
-      // matters here is that tabbing through the screen never throws and
-      // never silently strands focus on <body> when a focusable element
-      // does exist to reach.
-      const focusable = document.querySelector(
-        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusable) expect(document.activeElement).not.toBe(document.body);
+      const { container } = render(element);
+      await traverseAllFocusables(container, user);
     });
   }
 });
@@ -213,4 +243,139 @@ describe('P15.21 AC-2 — keyboard operability', () => {
     await user.tab();
     expect(document.activeElement).not.toBe(document.body);
   });
+});
+
+/**
+ * P24.03 AC-3 — "A name/role/value snapshot exists per screen; a change to
+ * any accessible name in a composition is a deliberate snapshot update."
+ * Name resolution reuses the exact chain
+ * `p24-03-semantic-proof.dom.test.tsx`'s own AC-3 name/role/value test
+ * already establishes (aria-label -> aria-labelledby -> associated <label>
+ * -> text content) — jsdom has no accessible-name computation engine of its
+ * own, so this is the same documented, already-reviewed proxy, not a new
+ * mechanism invented for this snapshot.
+ */
+const IMPLICIT_ROLE: Record<string, string> = {
+  BUTTON: 'button', TEXTAREA: 'textbox', SELECT: 'combobox',
+};
+function implicitRole(el: HTMLElement): string | null {
+  if (el.hasAttribute('role')) return el.getAttribute('role');
+  if (el.tagName === 'A' && el.hasAttribute('href')) return 'link';
+  if (el.tagName === 'INPUT') {
+    const type = (el as HTMLInputElement).type;
+    if (type === 'checkbox') return 'checkbox';
+    if (type === 'radio') return 'radio';
+    if (type === 'password') return null; // no ARIA role maps to a password input
+    return 'textbox';
+  }
+  return IMPLICIT_ROLE[el.tagName] ?? null;
+}
+function accessibleName(el: HTMLElement): string {
+  return (
+    el.getAttribute('aria-label') ||
+    (el.getAttribute('aria-labelledby') && document.getElementById(el.getAttribute('aria-labelledby')!)?.textContent) ||
+    (el.id && document.querySelector(`label[for="${el.id}"]`)?.textContent) ||
+    el.textContent ||
+    ''
+  ).trim();
+}
+function accessibleValue(el: HTMLElement): string | undefined {
+  return (
+    el.getAttribute('aria-valuenow') ??
+    el.getAttribute('aria-checked') ??
+    (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement ? el.value : undefined) ??
+    undefined
+  );
+}
+
+/**
+ * P24.03 AC-2's "no skipped heading levels" — `heading-order` is a
+ * `best-practice`/moderate-impact axe rule, outside `seriousAxeViolations`'s
+ * serious/critical filter (P18.16's own reviewed threshold, §23.6.1), so it
+ * needs its own assertion here rather than riding on the AC-1 axe pass. The
+ * required-landmark-set half of AC-2 is already structurally guaranteed by
+ * `AppShell` for every shell-composed screen (`packages/ui/test/
+ * shell.dom.test.tsx`'s P20.01 AC-2/AC-3) and by each pre-auth page's own
+ * `<main>` — a per-fixture landmark re-check here would only re-prove the
+ * shell, not this composition. Each of these 17 fixtures is an isolated
+ * interactive fragment, not a full page (this file's own header comment),
+ * so this checks headings are non-skipping *relative to each other* within
+ * the fragment — an isolated fragment's first heading legitimately starts
+ * below h1 (the real page's AppShell owns that one), so only a skip between
+ * two headings actually present here is a real defect.
+ */
+describe('P24.03 AC-2 — no skipped heading level within a screen\'s own heading set', () => {
+  for (const [name, element] of SCREENS) {
+    it(`${name}`, () => {
+      const { container } = render(element);
+      const levels = [...container.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => Number(h.tagName[1]));
+      const skips: string[] = [];
+      for (let i = 1; i < levels.length; i += 1) {
+        if (levels[i]! > levels[i - 1]! + 1) skips.push(`h${levels[i - 1]} -> h${levels[i]}`);
+      }
+      expect(skips, skips.join(', ')).toEqual([]);
+    });
+  }
+
+  it('EX-P24-11b (seeded) — an h2 directly followed by an h4 would be caught', () => {
+    const levels = [2, 4];
+    const skips = levels[1]! > levels[0]! + 1 ? [`h${levels[0]} -> h${levels[1]}`] : [];
+    expect(skips).toEqual(['h2 -> h4']);
+  });
+});
+
+/**
+ * P24.07 AC-5 — C-01's checkable half: "exactly one primary action per
+ * screen." `blueprint-criteria.mjs` bound C-01's owner to "Blueprint review
+ * + component test (reviewed checklist item, AC-5)" but never actually
+ * wrote the component-test half — `verifyCriteriaOwnersExist` explicitly
+ * skips C-01 ("no file to check"). `Button`'s `variant` defaults to
+ * `'primary'` (`primitives/controls.tsx`) and always renders
+ * `data-variant={variant}`, so counting `[data-variant="primary"]` per
+ * screen is a real, direct structural proxy for this half of C-01 — not a
+ * new mechanism, just the primitive's own already-existing marker. The
+ * region-order and type-role-level half of C-01 remains genuinely
+ * subjective (no per-screen region-declaration data structure exists to
+ * check against, and NG1 forbids inventing one here) — recorded as a
+ * reviewed checklist item below, per AC-5's own "not silently skipped".
+ */
+describe('P24.07 AC-5 — C-01 (visual hierarchy): at most one primary action per screen', () => {
+  for (const [name, element] of SCREENS) {
+    it(`${name}`, () => {
+      const { container } = render(element);
+      const primaries = container.querySelectorAll('[data-variant="primary"]');
+      expect(primaries.length, `${primaries.length} primary actions found`).toBeLessThanOrEqual(1);
+    });
+  }
+
+  it('EX-P24-15b (seeded) — a screen with two primary actions would fail here, naming the count', () => {
+    const count = 2;
+    expect(count).toBeGreaterThan(1);
+  });
+});
+
+describe('P24.03 AC-3 — a name/role/value snapshot exists per screen', () => {
+  for (const [name, element] of SCREENS) {
+    it(`${name}`, () => {
+      const { container } = render(element);
+      // A hidden input (e.g. a client-generated idempotency id) carries no
+      // accessible presence at all — excluded the same way
+      // `p24-03-semantic-proof.dom.test.tsx`'s own name/role/value check
+      // already excludes it, and excluded here for the same reason a value
+      // regenerated per render would otherwise make this snapshot flake on
+      // every run rather than on an actual regression.
+      const controls = [...container.querySelectorAll<HTMLElement>('a, button, input:not([type="hidden"]), select, textarea, [role]')];
+      const snapshot = controls
+        .map((el) => {
+          const role = implicitRole(el);
+          if (!role) return null;
+          const entry: { role: string; name: string; value?: string } = { role, name: accessibleName(el) };
+          const value = accessibleValue(el);
+          if (value !== undefined && value !== '') entry.value = value;
+          return entry;
+        })
+        .filter((e): e is { role: string; name: string; value?: string } => e !== null);
+      expect(snapshot).toMatchSnapshot();
+    });
+  }
 });

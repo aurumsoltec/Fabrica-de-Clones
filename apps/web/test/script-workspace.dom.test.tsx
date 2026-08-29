@@ -6,7 +6,8 @@
  * submit transition is contracted — see ADR-0037's script-edit entry).
  */
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { translate } from '@vyra/ui';
 
@@ -97,5 +98,30 @@ describe('P22.02 AC-6 — single-writer script lock', () => {
     renderWorkspace({ readOnly: false, lockedBy: null });
     expect(screen.getByText(translate('scriptWorkspace.releaseLock'))).toBeInTheDocument();
     expect(screen.queryByText(translate('scriptWorkspace.takeOver'))).not.toBeInTheDocument();
+  });
+});
+
+describe('P24.02 AC-3 — editor node insertion is keyboard-operable on the real composed screen, not only the isolated primitive', () => {
+  it('typing "/" in the workspace canvas opens the slash menu, and a menu item is reachable and activatable by keyboard alone', async () => {
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    const editorEl = document.querySelector('[role="textbox"]') as HTMLElement;
+    editorEl.focus();
+    await user.keyboard('/');
+
+    const menu = screen.getByRole('menu', { name: translate('editor.slashMenu') });
+    const firstItem = within(menu).getAllByRole('menuitem')[0]!;
+    const button = within(firstItem).getByRole('button');
+
+    // Focus moves into the menu the moment it opens (P24.02 AC-3 fix) —
+    // no separate Tab is needed, and none was reachable before the fix.
+    expect(document.activeElement).toBe(button);
+    await user.keyboard('{Enter}');
+
+    // The menu closes once a node is inserted — the same `insertNode`
+    // callback path the isolated-primitive test (P18/P19 scope) exercises,
+    // now proven reachable from this real Studio screen's own canvas.
+    expect(screen.queryByRole('menu', { name: translate('editor.slashMenu') })).not.toBeInTheDocument();
   });
 });

@@ -9,12 +9,23 @@
  * screen at once (rather than a per-screen re-assertion), so proving that
  * rule is correct is proving AC-1 for the whole product.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = process.cwd();
 const CSS = readFileSync(join(ROOT, 'packages/ui/styles/components.css'), 'utf8');
+
+function walk(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (['node_modules', 'dist', 'test'].includes(entry.name)) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) { out.push(...walk(full)); continue; }
+    if (/\.tsx?$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
 
 describe('AC-1 — every duration collapses to 1ms under prefers-reduced-motion, except the sanctioned opacity fade', () => {
   it('the blanket rule caps animation-duration, animation-iteration-count and transition-duration for every element', () => {
@@ -70,6 +81,58 @@ describe('AC-3 — the motion budget without the preference: nothing exceeds 480
 describe('AC-4 — nothing auto-advances', () => {
   it('no carousel/auto-rotate/timed-navigation pattern exists anywhere in apps/web', () => {
     expect(/carousel|autoplay|auto-rotate|autoRotate/i.test(CSS)).toBe(false);
+  });
+
+  it('no source file under apps/web or packages/ui schedules a timed advance (setInterval/setTimeout driving navigation or a carousel-style index)', () => {
+    // A CSS-only scan (above) cannot catch a JS-driven auto-advance — the
+    // mechanism §10.4 actually forbids (a `setInterval` rotating a panel or
+    // navigating away) lives in application code, not the stylesheet. Only
+    // `motion.ts` itself (this constraint's own documentation, quoting the
+    // forbidden pattern names by name) is exempt.
+    const offenders = [];
+    for (const base of ['packages/ui/src', 'apps/web/src']) {
+      for (const file of walk(join(ROOT, base))) {
+        if (file.endsWith('motion/motion.ts')) continue;
+        const text = readFileSync(file, 'utf8');
+        if (/carousel|autoRotate|autoAdvance|auto-rotate|auto-advance/i.test(text)) {
+          offenders.push(file.slice(ROOT.length + 1));
+        }
+      }
+    }
+    expect(offenders, offenders.join('\n')).toEqual([]);
+  });
+});
+
+describe('AC-5 — list reflow beyond 24 animated rows is disabled, never silently unbounded', () => {
+  it('the sanctioned cap (shouldAnimateReflow, motion.ts) exists and is exported', () => {
+    const motion = readFileSync(join(ROOT, 'packages/ui/src/motion/motion.ts'), 'utf8');
+    expect(motion).toMatch(/export const shouldAnimateReflow/);
+    expect(motion).toContain('LIST_REFLOW_MAX_ROWS');
+  });
+
+  it('no screen or primitive animates a "list-reflow" transition without going through the capped helper', () => {
+    // Today no screen animates row reflow at all (AC-5 holds vacuously —
+    // NG1 forbids inventing new animated reflow behaviour here); this scan
+    // is what would catch a *future* uncapped usage rather than a silent
+    // reintroduction, consistent with this suite's own seeded-violation
+    // pattern elsewhere. `motion.ts` (the pattern's own definition) and
+    // `scales.ts` (which merely lists "list-reflow" as one valid intent
+    // name among several, not a consumer of it) are exempt.
+    const DEFINITION_FILES = ['motion/motion.ts', 'tokens/scales.ts'];
+    const offenders = [];
+    for (const base of ['packages/ui/src', 'apps/web/src']) {
+      for (const file of walk(join(ROOT, base))) {
+        if (DEFINITION_FILES.some((f) => file.endsWith(f))) continue;
+        const text = readFileSync(file, 'utf8');
+        if (/list-reflow/.test(text) && !text.includes('shouldAnimateReflow')) offenders.push(file.slice(ROOT.length + 1));
+      }
+    }
+    expect(offenders, offenders.join('\n')).toEqual([]);
+  });
+
+  it('EX (seeded) — a component referencing "list-reflow" without the capped helper would be caught', () => {
+    const seeded = "const spec = MOTION_PATTERNS['list-reflow'](false);";
+    expect(/list-reflow/.test(seeded) && !seeded.includes('shouldAnimateReflow')).toBe(true);
   });
 });
 

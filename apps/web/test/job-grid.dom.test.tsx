@@ -22,6 +22,7 @@ vi.mock('../src/app/actions/studio-actions', () => ({
 }));
 
 import { JobGrid, type StudioGenerationJob } from '../src/app/studio/production/queue/job-grid';
+import { StudioDegradedProvider } from '../src/lib/studio-degraded-context';
 
 const INGESTION_FAILED_JOB: StudioGenerationJob = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -75,5 +76,30 @@ describe('P22.05 AC-4 — no re-render control for an ingestion failure', () => 
       await user.click(bulkButton);
       expect(screen.getByText(translate('jobGrid.bulkConfirmMessage', undefined, { count: 2, action: translate('jobGrid.actionRetryIngestion') }))).toBeInTheDocument();
     }
+  });
+});
+
+describe('P24.01 AC-3 — Studio/Control md degraded mode is present and stated, not silent', () => {
+  it('renders the degraded-mode note and drops multi-select/bulk actions, but keeps single-row opening', async () => {
+    const user = userEvent.setup();
+    render(
+      <StudioDegradedProvider degraded={true}>
+        <JobGrid jobs={[INGESTION_FAILED_JOB]} />
+      </StudioDegradedProvider>,
+    );
+
+    expect(screen.getByText(translate('jobGrid.degradedNote'))).toBeInTheDocument();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+
+    // A single-object action (opening a row's own drawer) still works — only
+    // the multi-object interactions (selection, bulk actions) are dropped.
+    await user.click(screen.getByText(INGESTION_FAILED_JOB.id));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('without the degraded provider, no degraded-mode note renders and selection is available', () => {
+    render(<JobGrid jobs={[INGESTION_FAILED_JOB]} />);
+    expect(screen.queryByText(translate('jobGrid.degradedNote'))).not.toBeInTheDocument();
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
   });
 });

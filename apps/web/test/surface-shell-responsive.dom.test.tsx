@@ -109,4 +109,16 @@ describe('P15.21 AC-1 — SurfaceShell reaches the responsive gate at the declar
     expect(screen.getByTestId('screen-content')).toBeInTheDocument();
     expect(screen.queryByText(translate('responsive.refusalTitle'))).not.toBeInTheDocument();
   });
+
+  it('P24.01 AC-3 — the degraded mode is stated to the user with a banner at md', () => {
+    setInnerWidth(BREAKPOINTS.md);
+    renderShell('control');
+    expect(screen.getByText(translate('shell.degradedMode'))).toBeInTheDocument();
+  });
+
+  it('P24.01 AC-3 — the degraded-mode banner is absent once a surface reaches its full breakpoint (lg)', () => {
+    setInnerWidth(BREAKPOINTS.lg);
+    renderShell('studio');
+    expect(screen.queryByText(translate('shell.degradedMode'))).not.toBeInTheDocument();
+  });
 });
