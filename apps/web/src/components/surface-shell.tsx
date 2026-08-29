@@ -54,6 +54,13 @@ export interface SurfaceShellProps {
   profileHref: string;
   /** The theme cookie's value as `layout.tsx` read it server-side; `undefined` means "no explicit choice yet" (`system`). */
   initialTheme: 'dark' | 'light' | undefined;
+  /**
+   * §31.0's `Request content` / Twin chip / notification bell — Portal-only
+   * chrome (P21.01 AC-1). `portal/layout.tsx` is the only caller that passes
+   * this; Studio and Control render the topbar without it rather than this
+   * component branching on `surface` to decide what belongs here (NG5).
+   */
+  portalExtras?: ReactNode;
   children: ReactNode;
 }
 
@@ -90,6 +97,7 @@ export function SurfaceShell({
   userName,
   profileHref,
   initialTheme,
+  portalExtras,
   children,
 }: SurfaceShellProps) {
   const pathname = usePathname();
@@ -123,6 +131,7 @@ export function SurfaceShell({
             <button type="button" className="vyra-type-label-md" onClick={() => setCollapsed(!collapsed)}>
               {wordmark}
             </button>
+            {portalExtras}
             <button type="button" className="vyra-type-body-sm" onClick={() => setMenuOpen(true)}>
               {userName}
             </button>

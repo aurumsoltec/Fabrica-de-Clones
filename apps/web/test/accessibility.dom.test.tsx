@@ -27,6 +27,7 @@ import { seriousAxeViolations } from '../../../packages/ui/test/support/axe';
 // See apps/web/test/middleware-authorization-matrix.test.ts's comment:
 // 'server-only' always throws outside Next's own bundler resolution.
 vi.mock('server-only', () => ({}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 import LoginPage from '../src/app/login/page';
 import MfaChallengePage from '../src/app/mfa/challenge/page';
@@ -46,7 +47,7 @@ import { RevokeOwnConsentForm } from '../src/app/portal/account/consent/revoke-c
 const SCREENS: Array<[string, ReactElement]> = [
   ['Login (Portal/Studio/Control shared)', <LoginPage key="login" />],
   ['MFA challenge (Portal/Studio/Control shared)', <MfaChallengePage key="mfa" />],
-  ['Portal — content request submission (P15.05)', <ContentRequestForm key="cr" />],
+  ['Portal — content request submission (P15.05)', <ContentRequestForm key="cr" blockedReason={null} connectedChannels={['instagram']} />],
   ['Studio — QA verdict (P15.14)', <QaForm key="qa" />],
   ['Control — role assignment (P15.19)', <RoleForm key="role" />],
   ['Control — session revocation (P15.19)', <RevokeForm key="revoke" />],
@@ -59,7 +60,7 @@ const SCREENS: Array<[string, ReactElement]> = [
   ['Studio — retry ingestion (P15.15)', <RetryIngestionForm key="retry-ingestion" />],
   ['Studio — provision Digital Twin (P15.13)', <ProvisionTwinForm key="twin" />],
   ['Studio — voice clone verify-start (P15.13)', <VerifyStartVoiceCloneForm key="voice" />],
-  ['Portal — revoke own consent (P15.11)', <RevokeOwnConsentForm key="revoke-consent" />],
+  ['Portal — revoke own consent (P15.11)', <RevokeOwnConsentForm key="revoke-consent" consentId="00000000-0000-0000-0000-000000000000" />],
 ];
 
 describe('P15.21 AC-2 — zero serious/critical axe violations on rendered forms', () => {

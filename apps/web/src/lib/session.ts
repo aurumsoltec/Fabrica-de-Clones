@@ -31,6 +31,16 @@ export const CSRF_COOKIE_NAME = 'vyra_csrf';
  */
 export const THEME_COOKIE_NAME = 'vyra_theme';
 
+/**
+ * P21.02 AC-5/AC-6 — the onboarding completion hero (§30.4) "appears once,
+ * is not repeatable, and is never re-shown". There is no server-side field
+ * for this (NG1: no new API resource) and no user-profile flag exists to
+ * read one from, so — same reasoning as `THEME_COOKIE_NAME` above — a plain
+ * cookie is the mechanism: genuinely durable across visits, adds no backend
+ * surface. Not a secret, not `HttpOnly`.
+ */
+export const ONBOARDING_COMPLETION_SEEN_COOKIE_NAME = 'vyra_onboarding_seen';
+
 /** The `Role` union (`packages/contracts/src/auth/roles.ts`), duplicated as literals for the same reason. */
 export const INTERNAL_ROLES = [
   'SUPER_ADMIN',
