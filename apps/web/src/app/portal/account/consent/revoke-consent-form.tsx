@@ -1,45 +1,50 @@
 'use client';
 
-import { useActionState, useState } from 'react';
-import { Button, TextInput, TextArea, Banner, translate } from '@vyra/ui';
-import { revokeOwnConsentAction, type FormActionState } from '../../../actions/content-actions';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { DestructiveConfirm, TextArea, Banner, translate } from '@vyra/ui';
+import { revokeOwnConsentAction } from '../../../actions/content-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
-const INITIAL_STATE: FormActionState = { error: null };
-
 /**
- * P15.11 AC-5 — `POST /consents/{id}/revoke`, identity-owner-only (checked
- * server-side, not by this form). ADR-0024 — irreversible; a typed
- * confirmation (the consent id itself) gates the submit button, same
- * pattern as `control/governance/security/revoke-consent-form.tsx`'s
- * SUPER_ADMIN, cross-tenant counterpart.
+ * P15.11 AC-5 / P21.10 AC-7 — `POST /consents/{id}/revoke`, identity-owner-
+ * only (checked server-side). ADR-0024 — irreversible: typed confirmation
+ * of the consent id (`DestructiveConfirm`, §13.5/P18.09), an explicit
+ * statement that generation stops immediately and in-flight items move to
+ * `BLOCKED` (T22, G-1), and no undo affordance because there is none.
  */
-export function RevokeOwnConsentForm() {
-  const [state, formAction, pending] = useActionState(revokeOwnConsentAction, INITIAL_STATE);
-  const [consentId, setConsentId] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const error = errorPresentation(state.error);
+export function RevokeOwnConsentForm({ consentId }: { consentId: string }) {
+  const router = useRouter();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const presentation = errorPresentation(error);
+
+  const confirm = () => {
+    if (!reason.trim()) {
+      setError('validation_failed');
+      return;
+    }
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.set('consentId', consentId);
+      formData.set('reason', reason);
+      const result = await revokeOwnConsentAction({ error: null }, formData);
+      if (result.error) setError(result.error);
+      else router.refresh();
+    });
+  };
 
   return (
-    <form action={formAction}>
-      {error && <Banner scope="page" tone="error" message={`${error.message} ${error.nextAction}`} />}
-      <Banner scope="region" tone="warning" message={translate('consent.irreversibleWarning')} />
-      <TextInput
-        name="consentId"
-        label={translate('consent.consentIdLabel')}
-        value={consentId}
-        onChange={(e) => setConsentId(e.target.value)}
-        required
+    <div>
+      {presentation && <Banner scope="region" tone="error" message={`${presentation.message} ${presentation.nextAction}`} />}
+      <TextArea label={translate('consent.reasonLabel')} value={reason} onChange={(e) => setReason(e.target.value)} required />
+      <DestructiveConfirm
+        objectName={consentId}
+        consequence={translate('consent.revocationConsequence')}
+        confirmLabel={pending ? translate('common.loading') : translate('consent.revoke')}
+        onConfirm={confirm}
       />
-      <TextArea name="reason" label={translate('consent.reasonLabel')} required />
-      <TextInput
-        label={translate('consent.typeToConfirmLabel')}
-        value={confirmation}
-        onChange={(e) => setConfirmation(e.target.value)}
-      />
-      <Button type="submit" variant="destructive" loading={pending} disabled={confirmation !== consentId || !consentId}>
-        {translate('consent.revoke')}
-      </Button>
-    </form>
+    </div>
   );
 }

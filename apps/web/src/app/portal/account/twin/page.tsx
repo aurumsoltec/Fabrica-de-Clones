@@ -1,24 +1,34 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, translate } from '@vyra/ui';
+import { Card, StatusChip, Banner, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { TwinElapsedTimer } from './twin-elapsed-timer';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
 
-
 /**
- * P15.11 AC-4 — Digital Twin status, real binding to `GET /digital-twin/status`.
- * `provisioning|active|suspended|revoked` states render through the P18
- * `twin` vocabulary; `absent` covers "no twin yet", not named in FR-P11 but
- * the real initial state the endpoint returns. This screen offers no
- * generation action at all (that lives in Studio, never Portal), so a
- * revoked twin exposing "no generation action" is structural, not a
- * conditional this screen has to get right.
+ * §30.2/§31.14 `portal-twin`. `StatusChip vocabulary="twin"` already carries
+ * the five-state tone/indicator mapping (`status-table.ts`'s own `TWIN_
+ * STATUS`) — this screen adds the copy and actions §30.2's table specifies
+ * per state, and the elapsed-time chip while `provisioning` (client-side,
+ * same honest "first observed by this browser" proxy `P21.02`'s onboarding
+ * checklist uses — no `provisioningStartedAt` timestamp exists in the real
+ * `GET /digital-twin/status` response).
+ *
+ * AC-4 — `revoked` exposes no generation action anywhere on this screen (or
+ * any other Portal screen — structural: no Portal screen ever offers a
+ * generation control at all, that authority lives entirely server-side).
+ * No "restore"/"reactivate" affordance exists for any state.
+ *
+ * AC-5 — voice preview (`WaveformPlayer`, P19.06) needs a signed audio URL
+ * and precomputed peaks; no Portal-facing route returns either for a voice
+ * clone (`GET /digital-twin/status` returns only `{status, kind,
+ * verificationState}`) — stated as absent rather than fabricated.
  */
 interface TwinStatus {
   twin: { status: string } | null;
-  voice: { status: string } | null;
+  voice: { status: string; verificationState?: string } | null;
 }
 
 export default async function TwinStatusPage() {
@@ -47,22 +57,31 @@ export default async function TwinStatusPage() {
     );
   }
 
+  const twinState = status?.twin?.status ?? 'absent';
+  const voiceState = status?.voice?.status ?? 'absent';
+
   return (
     <div>
       <Card variant="metric" title={translate('twinStatus.twinTitle')}>
-        <StatusChip vocabulary="twin" state={status?.twin?.status ?? 'absent'} />
+        <StatusChip vocabulary="twin" state={twinState} />
+        <p className="vyra-type-body-sm">{translate(`twinStatus.copy.${twinState}` as Parameters<typeof translate>[0])}</p>
+        {(twinState === 'provisioning' || twinState === 'draft') && (
+          <TwinElapsedTimer stepId="twin-account" label={translate('twinStatus.provisioningLabel')} />
+        )}
+        {twinState === 'revoked' && <Banner scope="region" tone="error" message={translate('twinStatus.revokedNotice')} />}
       </Card>
-      {/*
-        Voice clone status has its own 7-value lifecycle (draft |
-        awaiting_verification | training | ready | suspended | revoked |
-        failed — VOICE_CLONE_STATUSES, packages/contracts) that only
-        partially overlaps TWIN_STATES. P18's STATUS_VOCABULARIES has no
-        `voice` table, so StatusChip would throw UnknownStatusError on
-        'draft'/'training'/etc. — rendered as plain text until P18 adds one,
-        rather than mis-binding it to the wrong vocabulary.
-      */}
+
       <Card variant="metric" title={translate('twinStatus.voiceTitle')}>
-        <p className="vyra-type-body-md">{status?.voice?.status ?? 'absent'}</p>
+        {/*
+          Voice clone has its own 7-value lifecycle (draft |
+          awaiting_verification | training | ready | suspended | revoked |
+          failed) that only partially overlaps TWIN_STATES; P18's
+          STATUS_VOCABULARIES has no `voice` table, so StatusChip would throw
+          UnknownStatusError — rendered as plain text, same choice this
+          screen already made before P21.
+        */}
+        <p className="vyra-type-body-md">{voiceState}</p>
+        <p className="vyra-type-body-sm">{translate('twinStatus.voicePreviewAbsent')}</p>
       </Card>
     </div>
   );
