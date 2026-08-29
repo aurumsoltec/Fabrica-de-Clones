@@ -47,6 +47,7 @@ import type { T11cInput } from '../application/t08-t12';
 import type { T13Input, T14Input, T15Input, T16Input } from '../application/t13-t16';
 import type { T17Input, T21Input } from '../application/t17-t23';
 import { PgPublicationRepository } from './publication-repository';
+import { PgWorkflowAuditWriter } from './workflow-audit-writer';
 import type { TransitionActor } from '../domain/actor';
 import type { ContentItemRow } from '../domain/content-item';
 import { AppError } from '../../../common/errors/app-error';
@@ -293,6 +294,7 @@ export class WorkflowController {
   @HttpCode(200)
   @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — reschedule, explicit tenantId.' }))
   async studioReschedule(
+    @CurrentActor() actor: CurrentActorType,
     @Param('id') id: string,
     @ContractBody(studioRescheduleRequestSchema) body: StudioRescheduleRequest,
   ) {
@@ -304,6 +306,17 @@ export class WorkflowController {
       if (!updated) {
         throw new AppError(STATE_TRANSITION_NOT_ALLOWED, { detail: `publication is ${existing.status}, not reschedulable` });
       }
+      // P22.01/P22.09 AC-7 — this route is Studio-only (explicit tenantId, no
+      // portal counterpart), always acting on the tenant's behalf.
+      await new PgWorkflowAuditWriter(tx.client).write({
+        tenantId: body.tenantId,
+        actorUserId: actor.userId,
+        actorType: 'internal',
+        action: 'content_item.publication_rescheduled_on_behalf',
+        subjectId: updated.contentItemId,
+        correlationId: currentCorrelationId() ?? null,
+        metadata: { publicationId: updated.id, scheduledFor: updated.scheduledFor.toISOString() },
+      });
       return { id: updated.id, scheduledFor: updated.scheduledFor.toISOString(), status: updated.status };
     });
   }
@@ -561,6 +574,16 @@ export class WorkflowController {
         [body.tenantId, id, actor.userId],
       );
       const claimed = result.rows[0]!;
+      // P22.06 AC-6 — "claim and release are audited."
+      await new PgWorkflowAuditWriter(tx.client).write({
+        tenantId: body.tenantId,
+        actorUserId: actor.userId,
+        actorType: 'internal',
+        action: 'qa.claimed',
+        subjectId: id,
+        correlationId: currentCorrelationId() ?? null,
+        metadata: {},
+      });
       return qaClaimStateSchema.parse({
         claimedBy: claimed.qa_claimed_by,
         claimedAt: claimed.qa_claimed_at.toISOString(),
@@ -595,6 +618,15 @@ export class WorkflowController {
         `UPDATE content_item SET qa_claimed_by = NULL, qa_claimed_at = NULL WHERE tenant_id = $1 AND id = $2`,
         [body.tenantId, id],
       );
+      await new PgWorkflowAuditWriter(tx.client).write({
+        tenantId: body.tenantId,
+        actorUserId: actor.userId,
+        actorType: 'internal',
+        action: 'qa.released',
+        subjectId: id,
+        correlationId: currentCorrelationId() ?? null,
+        metadata: {},
+      });
       return qaClaimStateSchema.parse({ claimedBy: null, claimedAt: null });
     });
   }

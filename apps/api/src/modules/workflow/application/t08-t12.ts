@@ -437,6 +437,20 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
         state: 'INGESTING',
         blockedReasonCode: null,
       });
+      // P22.01/P22.09 AC-7 — T11c is reached only via the Studio dispatcher
+      // (OPERATIONS_MANAGER, explicit tenantId) — always an internal actor
+      // acting on the tenant's behalf, never a portal self-service path.
+      if (ctx.actor.kind === 'user') {
+        await ctx.repos.audit.write({
+          tenantId: ctx.tx.tenantId,
+          actorUserId: ctx.actor.userId,
+          actorType: 'internal',
+          action: 'content_item.ingestion_retry_on_behalf',
+          subjectId: ctx.item!.id,
+          correlationId: ctx.correlationId,
+          metadata: { attemptId: ctx.input.attemptId },
+        });
+      }
       return { item };
     },
     events: () => [],
