@@ -2,7 +2,7 @@
  * ADR-0035 / P24.06 AC-3 — the route-level dynamic-import/bundle boundary.
  * See scripts/fitness/lib/bundle-boundary.mjs for the mechanism and why.
  */
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, it, expect, afterEach } from 'vitest';
