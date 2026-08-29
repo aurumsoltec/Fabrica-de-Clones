@@ -5,6 +5,7 @@ import { apiCall, ApiError } from '../../lib/api';
 import { CSRF_COOKIE_NAME } from '../../lib/session';
 import type {
   SocialConnectionView, UploadUrlResponse, KnowledgeSourceKind, KnowledgeSourceOrigin, StudioSourceChunksResponse,
+  StudioDlqMessagesResponse, StudioQueueName,
 } from '@vyra/contracts';
 
 /**
@@ -243,6 +244,20 @@ export async function studioRegisterKnowledgeSourceAction(
     return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
   }
   return { error: null };
+}
+
+/** `GET /studio/queues/{queue}/dlq` — ADR-0037 (P22.05 AC-5): the queue console's DLQ detail, safe/redacted rows only. */
+export async function studioDlqMessagesAction(
+  queue: StudioQueueName,
+): Promise<{ data: StudioDlqMessagesResponse | null; error: string | null }> {
+  try {
+    const result = await apiCall<StudioDlqMessagesResponse>('GET', `/studio/queues/${queue}/dlq`, {
+      cookieHeader: await cookieHeader(),
+    });
+    return { data: result.body, error: null };
+  } catch (err) {
+    return { data: null, error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
 }
 
 /** `GET /studio/knowledge-sources/{id}/chunks?tenantId=` — ADR-0037 (P22.04 AC-4): the source drawer's chunk preview and coverage count. */

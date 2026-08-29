@@ -1,9 +1,11 @@
 import { cookies } from 'next/headers';
 import { Card, Banner, translate } from '@vyra/ui';
+import { STUDIO_QUEUE_NAMES, type StudioQueueName } from '@vyra/contracts';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { JobGrid, type StudioGenerationJob } from './job-grid';
 import { ReconcileForm } from './reconcile-form';
+import { DlqDetail } from './dlq-detail';
 
 /** P15.22/FF-17 — `GET /studio/queues`/`GET /studio/generation-jobs` are `OPERATIONS_MANAGER`-only server-side. */
 export const routeGuard = { access: 'authenticated', roles: ['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'] };
@@ -22,6 +24,10 @@ type SqsQueueMetrics =
 const NFR07_WARNING_SECONDS = 60;
 
 type Severity = 'neutral' | 'warning' | 'danger';
+
+function isStudioQueueName(value: string): value is StudioQueueName {
+  return (STUDIO_QUEUE_NAMES as readonly string[]).includes(value);
+}
 
 function ageSeverity(oldestEnteredAt: string | null): Severity {
   if (!oldestEnteredAt) return 'neutral';
@@ -122,6 +128,7 @@ export default async function StudioQueuePage() {
                     ) : (
                       <span className="vyra-type-body-sm">{translate('studioQueue.sqsUnavailable', undefined, { reason: q.reason })}</span>
                     )}
+                    {q.available && q.dlqDepth > 0 && isStudioQueueName(q.queue) && <DlqDetail queue={q.queue} />}
                   </li>
                 ))}
               </ul>
