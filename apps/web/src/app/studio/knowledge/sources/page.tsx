@@ -1,11 +1,13 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, Button, translate } from '@vyra/ui';
+import { Card, StatusChip, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
 import { resolveStudioTenantId } from '../../../../lib/studio-scope';
 import { readStudioClientScope } from '../../../../lib/session';
 import { toClosedSetStatus } from '../../../../lib/knowledge-status';
+import { KnowledgeUpload } from './knowledge-upload';
+import { SourceChunksDrawer } from './source-chunks-drawer';
 
 /** P15.22/FF-17 — `GET /studio/knowledge-sources?tenantId=` is `CONTENT_STRATEGIST`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-knowledge` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['CONTENT_STRATEGIST', 'ADMIN', 'SUPER_ADMIN'] };
@@ -28,11 +30,12 @@ interface KnowledgeSourceView {
  * stating which client this is (the picker's own selection), and no
  * cross-tenant row can reach this response by construction.
  *
- * Disclosed gaps (no backing route exists for either, ADR-0037's bar does
- * not cover inventing one): Studio-side upload (no `POST /studio/
- * knowledge-sources/upload-url` is contracted — only the Portal route is);
- * per-source chunk previews/coverage/processing history (no such read
- * exists beyond the per-query retrieval trace, P22.04 AC-4).
+ * Studio-side upload (`KnowledgeUpload`) and the per-source chunk-preview
+ * drawer (`SourceChunksDrawer`) are now wired, over the additive
+ * `POST /studio/knowledge-sources/upload-url`, `POST /studio/knowledge-
+ * sources` and `GET /studio/knowledge-sources/{id}/chunks` routes (ADR-0037
+ * P22.04 AC-3/AC-4) — the same P9 upload+register contract and pipeline,
+ * never a second one.
  */
 export default async function StudioKnowledgeSourcesPage({
   searchParams,
@@ -89,9 +92,7 @@ export default async function StudioKnowledgeSourcesPage({
             {translate('studioKnowledge.owningTenant', undefined, { tenant: tenantName ?? tenantId })}
           </p>
 
-          <Button type="button" variant="secondary" disabled disabledReason={translate('studioKnowledge.uploadDisabledReason')}>
-            {translate('studioKnowledge.uploadAction')}
-          </Button>
+          <KnowledgeUpload tenantId={tenantId} />
 
           {sources.length === 0 ? (
             <p className="vyra-type-body-md">{translate('studioKnowledge.empty')}</p>
@@ -106,6 +107,7 @@ export default async function StudioKnowledgeSourcesPage({
                     <span className="vyra-type-mono-sm">{realStatus}</span>
                     <span className="vyra-type-body-sm">{source.declaredContentType}</span>
                     {source.failureReason && <span className="vyra-type-body-sm">{source.failureReason}</span>}
+                    <SourceChunksDrawer tenantId={tenantId} sourceId={source.id} status={realStatus} />
                   </li>
                 );
               })}
