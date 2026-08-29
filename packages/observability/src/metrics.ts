@@ -102,6 +102,8 @@ export const METRIC_CATALOG: readonly MetricDefinition[] = [
   metric('provider.retry.count', 'providers', 'Count', ['vendor'], 'Retries attempted by the resilience framework.'),
   metric('provider.breaker.state', 'providers', 'Count', ['vendor', 'state'], 'Breaker state transitions (closed/open/half_open).'),
   metric('provider.rate_limit_hit.count', 'providers', 'Count', ['vendor'], 'Provider-reported rate-limit responses.'),
+  metric('provider.balance.amount_micros', 'providers', 'None', ['vendor', 'kind'], 'P16.05 — the last-synced account balance, in micros. web_studio/api kinds never summed (GATE-HG03).'),
+  metric('provider.balance.depleted', 'providers', 'Count', ['vendor', 'kind'], 'P16.05 — 1 when the last sync observed the balance at or below its configured threshold, else 0. The "Provider low balance" alarm (observability.md §4) fires on this.'),
 
   // Usage — reservations held, commits, releases, adjustments.
   metric('usage.reservation.held.count', 'usage', 'Count', ['tenantId'], 'Reservations acquired (T08).'),

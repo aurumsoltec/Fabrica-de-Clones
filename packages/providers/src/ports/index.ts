@@ -11,9 +11,11 @@ import type {
   ModelRequest,
   ModelResponse,
   NotificationRequest,
+  ProviderBalance,
   ProviderJobRef,
   ProviderJobState,
   ProviderRef,
+  ProviderVendor,
   PublishRequest,
   RawMetrics,
   RenderRequest,
@@ -91,6 +93,17 @@ export interface ProviderCapabilityRegistry {
 /** `NotificationProvider` — ADR-0027. Declared here, implemented in P16.06. */
 export interface NotificationProvider {
   send(request: NotificationRequest): Promise<DeliveryRef>;
+}
+
+/**
+ * `ProviderBalanceReader` — P16.05, `provider-cost-ledger.md` §5, resolving
+ * `epic-P4`'s OQ-P4-01 (the port shape belongs here, at the operations
+ * epic, not the breaker). Returns every balance kind the vendor exposes
+ * (GATE-HG03: web/Studio and API credits are read and reported separately,
+ * never summed into one number).
+ */
+export interface ProviderBalanceReader {
+  getBalances(vendor: ProviderVendor): Promise<ProviderBalance[]>;
 }
 
 /**

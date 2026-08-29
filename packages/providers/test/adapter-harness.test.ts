@@ -68,6 +68,7 @@ const PORT_CALLS: Record<MockPortName, (scenario: MockScenario) => Promise<unkno
       maxByteLength: 1024,
       ttlSeconds: 60,
     }),
+  balance: (scenario) => MOCK_PORTS.balance({ scenario }).getBalances('heygen'),
 };
 
 const PORT_NAMES = Object.keys(MOCK_PORTS) as MockPortName[];
@@ -75,7 +76,7 @@ const PORT_NAMES = Object.keys(MOCK_PORTS) as MockPortName[];
 describe('P4.05 AC-1 — every port has a mock covering the success path', () => {
   it('MOCK_PORTS covers every port that has a mock', () => {
     expect(PORT_NAMES.sort()).toEqual(
-      ['avatar', 'intelligence', 'notification', 'publishing', 'storage', 'video', 'voice'].sort(),
+      ['avatar', 'balance', 'intelligence', 'notification', 'publishing', 'storage', 'video', 'voice'].sort(),
     );
   });
 

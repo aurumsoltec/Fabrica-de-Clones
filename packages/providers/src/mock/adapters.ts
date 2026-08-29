@@ -12,9 +12,11 @@ import type {
   ModelRequest,
   ModelResponse,
   NotificationRequest,
+  ProviderBalance,
   ProviderJobRef,
   ProviderJobState,
   ProviderRef,
+  ProviderVendor,
   PublishRequest,
   RawMetrics,
   RenderRequest,
@@ -31,6 +33,7 @@ import type {
   AvatarProvider,
   IntelligenceProvider,
   NotificationProvider,
+  ProviderBalanceReader,
   PublishingProvider,
   StorageProvider,
   VideoProvider,
@@ -250,6 +253,35 @@ export class MockNotificationProvider implements NotificationProvider {
   }
 }
 
+export interface MockProviderBalanceReaderOptions extends MockOptions {
+  /**
+   * Injected balances, overriding the deterministic default — this is how a
+   * test drives the depleted-balance path (P16.05 EX-P16-04) without a new
+   * `MockScenario` value: GATE-HG03 marks the exact HeyGen shape provisional,
+   * so the fixture is a plain override, not a guessed vendor response.
+   */
+  balances?: ProviderBalance[];
+}
+
+/**
+ * `ProviderBalanceReader` mock (P16.05). Only `heygen` has a balance in this
+ * epic (`provider-cost-ledger.md` §5); every other vendor returns no rows,
+ * which is a legitimate "not applicable" answer, never a fabricated zero.
+ */
+export class MockProviderBalanceReader implements ProviderBalanceReader {
+  constructor(private readonly options: MockProviderBalanceReaderOptions = {}) {}
+
+  async getBalances(vendor: ProviderVendor): Promise<ProviderBalance[]> {
+    applyScenario(this.options.scenario ?? 'success');
+    if (this.options.balances) return this.options.balances;
+    if (vendor !== 'heygen') return [];
+    return [
+      { kind: 'web_studio', amountMicros: '50000000', currency: 'USD' },
+      { kind: 'api', amountMicros: '75000000', currency: 'USD' },
+    ];
+  }
+}
+
 export class MockStorageProvider implements StorageProvider {
   constructor(private readonly options: MockOptions = {}) {}
   private get scenario(): MockScenario {
@@ -292,6 +324,7 @@ export const MOCK_PORTS = {
   publishing: (o?: MockOptions) => new MockPublishingProvider(o),
   notification: (o?: MockOptions) => new MockNotificationProvider(o),
   storage: (o?: MockOptions) => new MockStorageProvider(o),
+  balance: (o?: MockProviderBalanceReaderOptions) => new MockProviderBalanceReader(o),
 } as const;
 
 export type MockPortName = keyof typeof MOCK_PORTS;

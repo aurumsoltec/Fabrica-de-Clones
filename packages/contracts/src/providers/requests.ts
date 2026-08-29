@@ -162,6 +162,24 @@ export const deliveryRefSchema = providerRefSchema;
 export type DeliveryRef = z.infer<typeof deliveryRefSchema>;
 
 /**
+ * Provider balance — `ProviderBalanceReader` (P16.05, `provider-cost-ledger.md`
+ * §5 / GATE-HG03). `kind` is the closed pair GATE-HG03 names: web/Studio
+ * credits and API credits are distinct balances that must never be summed,
+ * so the type itself makes a caller name which one it read rather than
+ * returning a single ambiguous number.
+ */
+export const providerBalanceKindSchema = z.enum(['web_studio', 'api']);
+export type ProviderBalanceKind = z.infer<typeof providerBalanceKindSchema>;
+
+export const providerBalanceSchema = z.object({
+  kind: providerBalanceKindSchema,
+  /** Integer micros of `currency`, never a float (brief §48's money convention). */
+  amountMicros: z.string().regex(/^\d+$/, 'integer micros, never a float'),
+  currency: z.string().length(3),
+});
+export type ProviderBalance = z.infer<typeof providerBalanceSchema>;
+
+/**
  * Storage — ADR-0016.
  *
  * `architecture.md` §3: "External systems are reached **only** through

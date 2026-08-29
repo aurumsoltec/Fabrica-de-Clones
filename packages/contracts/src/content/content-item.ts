@@ -28,6 +28,13 @@ export const CONTENT_ITEM_BLOCKED_REASONS = [
   'subscription_suspended',
   'entitlement_exhausted',
   'script_revision_limit_exceeded',
+  /**
+   * P16.05 / OQ-P16-05 — `provider-cost-ledger.md` §5 states a depleted
+   * balance moves affected items to `BLOCKED` via T22; `workflows-state-
+   * machines.md`'s T22 precondition prose does not yet name it, which the
+   * epic records as a documentation gap to reconcile, not a new behaviour.
+   */
+  'provider_balance_depleted',
 ] as const;
 export const contentItemBlockedReasonSchema = z.enum(CONTENT_ITEM_BLOCKED_REASONS);
 export type ContentItemBlockedReason = z.infer<typeof contentItemBlockedReasonSchema>;

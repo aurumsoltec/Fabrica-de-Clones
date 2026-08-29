@@ -42,3 +42,11 @@ ALTER TABLE provider_operational_snapshot
 ALTER TABLE provider_operational_snapshot
   ADD CONSTRAINT provider_operational_snapshot_threshold_non_negative
   CHECK (low_balance_threshold_micros IS NULL OR low_balance_threshold_micros >= 0);
+
+-- P16.05 / OQ-P16-05 — `provider-cost-ledger.md` §5's depleted-balance ->
+-- BLOCKED (T22) path needs its own reason code, distinct from every
+-- existing T22 cause (migration 0020's `content_item_blocked_reason`).
+-- Purely additive (a new enum label, never a narrowing or a drop) — no
+-- existing row or query can lose data from it.
+-- vyra:expand-contract step=expand
+ALTER TYPE content_item_blocked_reason ADD VALUE 'provider_balance_depleted';

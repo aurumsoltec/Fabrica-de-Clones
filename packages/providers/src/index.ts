@@ -73,12 +73,14 @@ export {
   MockAvatarProvider,
   MockIntelligenceProvider,
   MockNotificationProvider,
+  MockProviderBalanceReader,
   MockPublishingProvider,
   MockStorageProvider,
   MockVideoProvider,
   MockVoiceProvider,
   type MockOptions,
   type MockPortName,
+  type MockProviderBalanceReaderOptions,
 } from './mock/adapters';
 
 export type {
@@ -87,6 +89,7 @@ export type {
   IntelligenceProvider,
   NotificationProvider,
   PaymentProvider,
+  ProviderBalanceReader,
   ProviderCapabilityRegistry,
   PublishingProvider,
   StorageProvider,
