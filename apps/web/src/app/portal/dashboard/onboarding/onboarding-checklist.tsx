@@ -54,7 +54,7 @@ export function OnboardingChecklist({ snapshot }: { snapshot: OnboardingSnapshot
     <LFocus>
       {/* §31.2 — 760px focus column; `LayoutShell` names the layout, this screen owns the measure. */}
       <div style={{ maxWidth: 760, marginInline: 'auto' }}>
-      <h1 className="vyra-type-heading-xl">{translate('onboarding.title')}</h1>
+      <h2 className="vyra-type-heading-xl">{translate('onboarding.title')}</h2>
       <Meter
         label={translate('onboarding.progressLabel', undefined, { done: doneCount, total: steps.length })}
         value={doneCount}

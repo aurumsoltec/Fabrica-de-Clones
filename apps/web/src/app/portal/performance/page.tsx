@@ -34,7 +34,7 @@ export default async function PerformancePage() {
     const presentation = errorPresentation(loadError);
     return (
       <div>
-        <h1 className="vyra-type-heading-lg">{translate('performance.title')}</h1>
+        <h2 className="vyra-type-heading-lg">{translate('performance.title')}</h2>
         <p className="vyra-type-body-md">{presentation?.message}</p>
         <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
       </div>
@@ -81,7 +81,7 @@ export default async function PerformancePage() {
 
   return (
     <div>
-      <h1 className="vyra-type-heading-lg">{translate('performance.title')}</h1>
+      <h2 className="vyra-type-heading-lg">{translate('performance.title')}</h2>
       <PerformanceView allEntries={allEntries} snapshotAt={snapshotAt} />
     </div>
   );

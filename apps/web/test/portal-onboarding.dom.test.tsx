@@ -108,7 +108,9 @@ describe('P21.02 AC-4 — a blocked VYRA-owned step offers a contact action, nev
 describe('P21.02 AC-6 — the completion moment', () => {
   it('renders the display-2xl headline and exactly one action', () => {
     render(<CompletionHero />);
-    const heading = screen.getByRole('heading', { level: 1 });
+    // P24.03/§23.2 — `<h2>`, not `<h1>`: AppShell already owns the page's one
+    // `<h1>`; this component is composed inside it, not a standalone page.
+    const heading = screen.getByRole('heading', { level: 2 });
     expect(heading).toHaveClass('vyra-type-display-2xl');
     expect(screen.getByRole('button', { name: 'Solicitar meu primeiro conteúdo' })).toBeInTheDocument();
   });

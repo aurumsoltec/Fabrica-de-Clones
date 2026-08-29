@@ -56,7 +56,7 @@ export default async function CalendarPage({
     const presentation = errorPresentation(code);
     return (
       <div>
-        <h1 className="vyra-type-heading-lg">{translate('calendar.title')}</h1>
+        <h2 className="vyra-type-heading-lg">{translate('calendar.title')}</h2>
         <p className="vyra-type-body-md">{presentation?.message}</p>
         <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
       </div>

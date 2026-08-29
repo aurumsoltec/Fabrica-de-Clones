@@ -65,7 +65,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <h1 className="vyra-type-heading-lg">{translate('library.title')}</h1>
+      <h2 className="vyra-type-heading-lg">{translate('library.title')}</h2>
       <div className="vyra-media-grid" data-columns="4-3-2-1">
         {tiles.map((tile) => (
           <MediaTile key={tile.id} tile={tile} />

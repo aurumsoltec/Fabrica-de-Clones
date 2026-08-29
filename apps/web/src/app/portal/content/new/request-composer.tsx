@@ -17,14 +17,18 @@ export function RequestComposer({ children }: { children: ReactNode }) {
   const close = () => router.push('/portal/content');
 
   if (breakpoint === 'xs' || breakpoint === 'sm') {
+    // A `<div>`, not a nested `<main>` — AppShell already owns the page's one
+    // `main` landmark; and a level-2 heading, matching the `≥ md` drawer's
+    // own Overlay title (also level 2) for the identical content, never a
+    // second top-level heading alongside AppShell's own (§23.2, P24.03).
     return (
-      <main className="vyra-content-request-page">
+      <div className="vyra-content-request-page">
         <button type="button" className="vyra-button vyra-button-ghost" onClick={close}>
           {translate('common.close')}
         </button>
-        <h1 className="vyra-type-heading-lg">{translate('contentRequest.pageTitle')}</h1>
+        <h2 className="vyra-type-heading-lg">{translate('contentRequest.pageTitle')}</h2>
         {children}
-      </main>
+      </div>
     );
   }
 

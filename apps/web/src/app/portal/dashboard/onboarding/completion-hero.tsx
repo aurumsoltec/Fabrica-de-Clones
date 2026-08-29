@@ -21,7 +21,7 @@ export function CompletionHero() {
 
   return (
     <div className="vyra-onboarding-completion-hero" style={{ paddingBlock: 'var(--vyra-space-14)' }}>
-      <h1 className="vyra-type-display-2xl">{translate('onboarding.completionHeadline')}</h1>
+      <h2 className="vyra-type-display-2xl">{translate('onboarding.completionHeadline')}</h2>
       <p className="vyra-type-body-lg">{translate('onboarding.completionBody')}</p>
       <Button variant="primary" onClick={() => router.push('/portal/content/new')}>
         {translate('onboarding.completionCta')}
