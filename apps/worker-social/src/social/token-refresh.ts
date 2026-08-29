@@ -1,13 +1,16 @@
 import {
+  createNotification,
   findConnectionsNearingExpiry,
   markConnectionExpiring,
   markConnectionInvalid,
   markConnectionRefreshed,
   withTenant,
   type SocialConnectionRow,
+  type TenantTransaction,
   type VyraDatabase,
 } from '@vyra/database';
 import { isProviderError, type PublishingProvider } from '@vyra/providers';
+import { newCorrelationId } from '@vyra/observability';
 import type { SocialConfig } from './config';
 import { resolvePublishingProvider } from './providers';
 
@@ -31,6 +34,30 @@ import { resolvePublishingProvider } from './providers';
 export interface TokenRefreshOutcome {
   connectionId: string;
   result: 'refreshed' | 'expiring' | 'invalid';
+}
+
+/**
+ * MVP has one portal user per tenant (`prd.md` §12.2) — the recipient is
+ * that tenant's `membership` row, domain-authority resolution rather than
+ * an arbitrary/first user.
+ */
+async function notifySocialIntegrationExpiring(
+  tx: TenantTransaction,
+  connectionId: string,
+  platform: SocialConnectionRow['platform'],
+): Promise<void> {
+  const recipient = await tx.client.query<{ user_id: string }>(
+    `SELECT user_id FROM membership WHERE tenant_id = $1 AND role = 'portal_user' LIMIT 1`,
+    [tx.tenantId],
+  );
+  const recipientRef = recipient.rows[0]?.user_id;
+  if (!recipientRef) return;
+  await createNotification(tx, {
+    kind: 'social_integration_expiring',
+    recipientRef,
+    payload: { connectionId, platform },
+    correlationId: newCorrelationId(),
+  });
 }
 
 export async function refreshExpiringConnections(
@@ -69,6 +96,11 @@ export async function refreshExpiringConnections(
           await markConnectionExpiring(tx.client, tenantId, connection.id, reason);
           outcomes.push({ connectionId: connection.id, result: 'expiring' });
         }
+        // FR-NT01 "social integration expiring" (P16.06 AC-1) — fires for
+        // both outcomes here: a still-expiring connection this pass could
+        // not refresh, and one the platform has already revoked. Both need
+        // the same tenant action (reconnect).
+        await notifySocialIntegrationExpiring(tx, connection.id, connection.platform);
       }
     }
   });

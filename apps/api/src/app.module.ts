@@ -20,6 +20,7 @@ import { CommercialModule, type CommercialModuleOptions } from './modules/commer
 import { KnowledgeModule, type KnowledgeModuleOptions } from './modules/knowledge/knowledge.module';
 import { SocialConnectionsModule, type SocialConnectionsModuleOptions } from './modules/social-connections/social-connections.module';
 import { PerformanceModule, type PerformanceModuleOptions } from './modules/performance/performance.module';
+import { NotificationsModule, type NotificationsModuleOptions } from './modules/notifications/notifications.module';
 import { WorkflowModule, type WorkflowModuleOptions } from './modules/workflow/workflow.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 
@@ -89,6 +90,10 @@ export interface AppModuleOptions {
    */
   performance?: PerformanceModuleOptions;
   /**
+   * `notifications` (module 20, P16.06) needs the same live `VyraDatabase`.
+   */
+  notifications?: NotificationsModuleOptions;
+  /**
    * `commercial` (modules 16/17, P15 gap closure) needs the same live
    * `VyraDatabase` — the HTTP surface over subscription/plan/usage/
    * provider-cost, `api-contracts.md` §3.5/§5.
@@ -135,6 +140,7 @@ export class AppModule implements NestModule {
       ? SocialConnectionsModule.register(options.socialConnections)
       : null;
     const performanceModule = options.performance ? PerformanceModule.register(options.performance) : null;
+    const notificationsModule = options.notifications ? NotificationsModule.register(options.notifications) : null;
     const commercialModule = options.commercial ? CommercialModule.register(options.commercial) : null;
     const knowledgeModule = options.knowledge ? KnowledgeModule.register(options.knowledge) : null;
     // `workflow` reuses the *same* `governanceModule` instance passed into
@@ -157,6 +163,7 @@ export class AppModule implements NestModule {
         ...(calendarModule ? [calendarModule] : []),
         ...(socialConnectionsModule ? [socialConnectionsModule] : []),
         ...(performanceModule ? [performanceModule] : []),
+        ...(notificationsModule ? [notificationsModule] : []),
         ...(commercialModule ? [commercialModule] : []),
         ...(knowledgeModule ? [knowledgeModule] : []),
         ...(workflowModule ? [workflowModule] : []),

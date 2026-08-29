@@ -44,6 +44,23 @@ handler body. UI hiding is never an authorization mechanism (brief §8, FF-17).
 Object-scope check: load target → compare `tenant_id` to session context →
 `404` (not `403`) when mismatched, to avoid existence disclosure.
 
+### 2.1 Authentication (session mechanics, not a resource)
+
+```
+POST   /auth/login                  public   sets the session + CSRF cookie
+POST   /auth/logout                 authenticated
+GET    /auth/session                authenticated   current session info
+GET    /auth/sessions               authenticated   this actor's active sessions
+DELETE /auth/sessions/{id}          authenticated   revoke one of the caller's own sessions
+POST   /auth/mfa/enroll             authenticated   ADMIN/SUPER_ADMIN — begins enrolment
+POST   /auth/mfa/confirm            authenticated   confirms enrolment with a valid code
+POST   /auth/mfa/challenge          pending-MFA session   replay-safe (P3.05, EX-P3-03a)
+```
+These predate this table's resource-oriented sections (P3) and were never
+folded in; documented here rather than left implicit. `security-
+architecture.md` §1.1 is the authoritative session/MFA behaviour spec —
+this is the route surface only.
+
 ## 3. Client-facing resources (Portal)
 
 ### 3.1 Content requests
@@ -61,6 +78,7 @@ Only `objective` and `channel` are required (brief §16, FR-CR03).
 GET    /content-items                       list (filter: state, campaignId, channel)
 GET    /content-items/{id}                  read
 GET    /content-items/{id}/script           current script text, version, provenance, approval/revision state (ADR-0036, P15.06)
+GET    /content-items/{id}/media/signed-url portal user   issues the short-lived signed URL for the item's media_asset (ADR-0037, P22.03)
 POST   /content-items/{id}/script/approve   T05   portal user   Idempotency-Key
 POST   /content-items/{id}/script/reject    T06   portal user   body: reason*
 POST   /content-items/{id}/video/approve    T15   portal user   Idempotency-Key
@@ -114,9 +132,24 @@ DELETE /social-connections/{id}             disconnect
 ### 3.8 Identity governance
 ```
 GET    /consents/{id}                       active consent version, scope, allowed/prohibited uses, validity, revocation state (ADR-0036, P15.11)
+POST   /consents/{id}/revoke                 body: reason*   identity-owner self-revoke (P5.02 AC-3, checked in-service, not by a role list)
 ```
 Never exposes evidence or a secret beyond what the identity owner already
-authorized. Revocation stays irreversible (ADR-0024) — this route is read-only.
+authorized. Revocation stays irreversible (ADR-0024) — the same
+`RevocationService.revoke` `POST /control/consents/{id}/revoke` (§5) calls,
+reachable here by the identity owner themself rather than only SUPER_ADMIN.
+
+### 3.9 Notifications
+```
+GET    /notifications?cursor=&limit=        in-app notification list, newest first (P16.06, ADR-0027, OQ-P16-02)
+```
+Additive `v1` route closing OQ-P16-02: `database-schema.md` §3.7's
+`notification` table and the `notification-send` queue already existed;
+this is the read path. `recipientRef` is derived server-side from the
+session (never accepted from the client, per §1's tenant-scoping rule) —
+zero cross-tenant and cross-recipient leakage. Reports delivery `status`
+(`pending`/`sent`/`failed`) only: the table has no read-tracking column, so
+this route does not invent client-facing "read" state.
 
 ## 4. Internal resources (Studio) — internal roles only
 
@@ -163,6 +196,41 @@ GET    /studio/digital-twins?tenantId=                    OPERATIONS_MANAGER
        thin projection over digital_twin (ADR-0037, P22.09)
 GET    /studio/voice-clones?tenantId=                     OPERATIONS_MANAGER
        thin projection over voice_clone (ADR-0037, P22.09)
+GET    /studio/audit?tenantId=                            OPERATIONS_MANAGER, ADMIN, SUPER_ADMIN
+       tenant audit trail read (ADR-0037, P22.09)
+GET    /studio/consents?tenantId=                         OPERATIONS_MANAGER, ADMIN, SUPER_ADMIN
+POST   /studio/consents                                   OPERATIONS_MANAGER, ADMIN, SUPER_ADMIN
+       tenant-wide consent read/grant (ADR-0037, P22.09)
+POST   /studio/identity-owners                            OPERATIONS_MANAGER, ADMIN, SUPER_ADMIN
+       (ADR-0037, P22.09)
+GET    /studio/identity-versions?tenantId=                OPERATIONS_MANAGER
+       identity element version timeline (ADR-0037, P22.09)
+GET    /studio/unscheduled-items?tenantId=                OPERATIONS_MANAGER, PUBLISHER
+       READY items with no live schedule row (ADR-0037, P22.08)
+POST   /studio/content-items/{id}/qa-claim                QA_REVIEWER
+POST   /studio/content-items/{id}/qa-release              QA_REVIEWER
+       single-reviewer claim/release over a QA-state item, distinct from the T13/T14 verdict itself (ADR-0037, P22.06)
+POST   /studio/content-items/{id}/script/lock             OPERATIONS_MANAGER, CONTENT_STRATEGIST
+POST   /studio/content-items/{id}/script/take-over        OPERATIONS_MANAGER
+POST   /studio/content-items/{id}/script/release          OPERATIONS_MANAGER, CONTENT_STRATEGIST
+       single-writer script lock: take, audited take-over, release (ADR-0037, P22.02)
+PATCH  /studio/scheduled-publications/{id}?tenantId=       PUBLISHER, OPERATIONS_MANAGER
+       reschedule a still-`scheduled` row (ADR-0037, P22.08)
+GET    /studio/queues/{queue}/dlq                         OPERATIONS_MANAGER
+       redacted per-message DLQ peek — envelope metadata + correlationId only, never the raw body (ADR-0037, P22.05)
+GET    /studio/qa-checklist?tenantId=                      QA_REVIEWER
+       tenant-configured QA checklist criteria, active-only (ADR-0037, P22.06)
+GET    /studio/knowledge-sources/{id}/chunks               CONTENT_STRATEGIST
+       chunk-level read for one knowledge source (ADR-0037)
+GET    /studio/content-items/{id}/script?tenantId=          OPERATIONS_MANAGER
+       Studio-side mirror of GET /content-items/{id}/script, explicit tenantId (ADR-0036, P15.15)
+GET    /studio/content-items/{id}/generation-attempts?tenantId= OPERATIONS_MANAGER
+       script version -> generation attempt -> media/result provenance chain (ADR-0037, P22.03)
+GET    /studio/content-items/{id}/media/signed-url?tenantId= OPERATIONS_MANAGER
+       Studio-side mirror of GET /content-items/{id}/media/signed-url, explicit tenantId (ADR-0037, P22.03)
+POST   /studio/knowledge-sources/upload-url                CONTENT_STRATEGIST
+POST   /studio/knowledge-sources                            CONTENT_STRATEGIST
+       Studio-side mirror of the Portal upload/register pair, explicit tenantId (ADR-0037)
 ```
 
 Internal routes accept an explicit `tenantId` **and** require an internal role
@@ -193,6 +261,7 @@ GET    /control/audit?subjectType=&actorId=   SUPER_ADMIN
 GET    /control/users?cursor=&limit=          SUPER_ADMIN
        internal staff roster the two routes below act on (ADR-0036, P15.19); never password_hash/mfa_secret_encrypted
 POST   /control/users/{id}/roles              SUPER_ADMIN      audited, MFA required
+POST   /control/users/{id}/sessions/revoke    ADMIN, SUPER_ADMIN   audited (RISK-11 — the same revocation `EX-P3-01`'s "rejected on the next request" proves)
 POST   /control/consents/{id}/revoke          SUPER_ADMIN      audited, MFA required
 ```
 
@@ -206,6 +275,10 @@ POST /webhooks/{provider}      no session; signature-verified; returns 2xx immed
 ```
 Behaviour is specified in `provider-architecture.md` §8. These endpoints perform
 no business logic inline and never mutate content state directly.
+
+`GET /health` (P1.08) is deliberately excluded from every section above: an
+unauthenticated liveness probe, not a domain resource — the same reasoning
+that excludes `/webhooks/{provider}` from the resource-oriented sections.
 
 ## 7. OpenAPI
 

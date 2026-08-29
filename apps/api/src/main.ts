@@ -130,6 +130,7 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
         },
       },
       performance: { database },
+      notifications: { database },
       commercial: { database, providerMode: config.PROVIDER_MODE },
       knowledge: {
         database,

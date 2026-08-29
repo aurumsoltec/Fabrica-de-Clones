@@ -65,9 +65,19 @@ export interface VoiceCloneAuditWriter {
   }): Promise<void>;
 }
 
+/**
+ * FR-NT01 "Voice Clone ready" (P16.06 AC-1). MVP has one portal user per
+ * tenant (`prd.md` §12.2), so the recipient is that tenant's `membership`
+ * row — domain-authority resolution, never an arbitrary/first user.
+ */
+export interface VoiceCloneNotifier {
+  notifyReady(entry: { tenantId: string; cloneId: string; correlationId: string | null }): Promise<void>;
+}
+
 export interface VoiceCloneRepositories {
   clones: VoiceCloneRepository;
   audit: VoiceCloneAuditWriter;
+  notifications: VoiceCloneNotifier;
 }
 
 export const VOICE_CLONE_UNIT_OF_WORK = Symbol('VOICE_CLONE_UNIT_OF_WORK');

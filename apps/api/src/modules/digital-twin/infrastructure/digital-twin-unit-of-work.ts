@@ -4,6 +4,7 @@ import { DATABASE } from '../../../common/database/database.tokens';
 import type { DigitalTwinRepositories, DigitalTwinUnitOfWork } from '../domain/ports';
 import {
   PgDigitalTwinAuditWriter,
+  PgDigitalTwinNotifier,
   PgDigitalTwinRepository,
   PgProviderCapabilitySnapshotRepository,
 } from './digital-twin-repositories';
@@ -18,6 +19,7 @@ export class PgDigitalTwinUnitOfWork implements DigitalTwinUnitOfWork {
         twins: new PgDigitalTwinRepository(tx.client),
         snapshots: new PgProviderCapabilitySnapshotRepository(tx.client),
         audit: new PgDigitalTwinAuditWriter(tx.client),
+        notifications: new PgDigitalTwinNotifier(tx.client),
       };
       return fn(repos);
     });

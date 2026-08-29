@@ -78,10 +78,20 @@ export interface DigitalTwinAuditWriter {
   }): Promise<void>;
 }
 
+/**
+ * FR-NT01 "Digital Twin active" (P16.06 AC-1). MVP has one portal user per
+ * tenant (`prd.md` §12.2), so the recipient is that tenant's `membership`
+ * row — domain-authority resolution, never an arbitrary/first user.
+ */
+export interface DigitalTwinNotifier {
+  notifyActive(entry: { tenantId: string; twinId: string; correlationId: string | null }): Promise<void>;
+}
+
 export interface DigitalTwinRepositories {
   twins: DigitalTwinRepository;
   snapshots: ProviderCapabilitySnapshotRepository;
   audit: DigitalTwinAuditWriter;
+  notifications: DigitalTwinNotifier;
 }
 
 export const DIGITAL_TWIN_UNIT_OF_WORK = Symbol('DIGITAL_TWIN_UNIT_OF_WORK');

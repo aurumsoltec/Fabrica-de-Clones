@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DigitalTwinStatus, ProviderRef } from '@vyra/contracts';
-import type { PoolClient } from '@vyra/database';
+import { createNotification, type PoolClient } from '@vyra/database';
+import { newCorrelationId } from '@vyra/observability';
 import type {
   DigitalTwinAuditWriter,
+  DigitalTwinNotifier,
   DigitalTwinRecord,
   DigitalTwinRepository,
   ProviderCapabilitySnapshotRecord,
@@ -197,6 +199,29 @@ export class PgDigitalTwinAuditWriter implements DigitalTwinAuditWriter {
         entry.correlationId,
         JSON.stringify(entry.metadata),
       ],
+    );
+  }
+}
+
+/** FR-NT01 "Digital Twin active" (P16.06 AC-1). */
+export class PgDigitalTwinNotifier implements DigitalTwinNotifier {
+  constructor(private readonly client: PoolClient) {}
+
+  async notifyActive(entry: { tenantId: string; twinId: string; correlationId: string | null }): Promise<void> {
+    const recipient = await this.client.query<{ user_id: string }>(
+      `SELECT user_id FROM membership WHERE tenant_id = $1 AND role = 'portal_user' LIMIT 1`,
+      [entry.tenantId],
+    );
+    const recipientRef = recipient.rows[0]?.user_id;
+    if (!recipientRef) return; // no portal user on this tenant yet — nothing to notify.
+    await createNotification(
+      { client: this.client, tenantId: entry.tenantId, scope: 'tenant' },
+      {
+        kind: 'digital_twin_active',
+        recipientRef,
+        payload: { twinId: entry.twinId },
+        correlationId: entry.correlationId ?? newCorrelationId(),
+      },
     );
   }
 }

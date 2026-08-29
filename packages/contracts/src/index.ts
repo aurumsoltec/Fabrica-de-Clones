@@ -440,6 +440,20 @@ export {
   type StudioRetrievalTraceQuery,
 } from './knowledge/retrieval-trace';
 
+// P16.06 — in-app notification read route (OQ-P16-02, api-contracts.md §3.9)
+export {
+  NOTIFICATION_KINDS,
+  notificationKindSchema,
+  NOTIFICATION_STATUSES,
+  notificationStatusSchema,
+  notificationViewSchema,
+  notificationListResponseSchema,
+  type NotificationKind,
+  type NotificationStatus,
+  type NotificationView,
+  type NotificationListResponse,
+} from './notifications/notification';
+
 // P15 — media asset metadata + signed URL (api-contracts.md §3.4)
 export {
   mediaAssetViewSchema,

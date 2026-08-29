@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { withTenant, type VyraDatabase } from '@vyra/database';
 import { DATABASE } from '../../../common/database/database.tokens';
 import type { VoiceCloneRepositories, VoiceCloneUnitOfWork } from '../domain/ports';
-import { PgVoiceCloneAuditWriter, PgVoiceCloneRepository } from './voice-clone-repositories';
+import { PgVoiceCloneAuditWriter, PgVoiceCloneNotifier, PgVoiceCloneRepository } from './voice-clone-repositories';
 
 @Injectable()
 export class PgVoiceCloneUnitOfWork implements VoiceCloneUnitOfWork {
@@ -13,6 +13,7 @@ export class PgVoiceCloneUnitOfWork implements VoiceCloneUnitOfWork {
       const repos: VoiceCloneRepositories = {
         clones: new PgVoiceCloneRepository(tx.client),
         audit: new PgVoiceCloneAuditWriter(tx.client),
+        notifications: new PgVoiceCloneNotifier(tx.client),
       };
       return fn(repos);
     });

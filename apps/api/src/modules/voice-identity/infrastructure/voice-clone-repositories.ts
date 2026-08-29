@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { ProviderRef, VoiceCloneKind, VoiceCloneStatus, VoiceVerificationState } from '@vyra/contracts';
-import type { PoolClient } from '@vyra/database';
-import type { VoiceCloneAuditWriter, VoiceCloneRecord, VoiceCloneRepository } from '../domain/ports';
+import { createNotification, type PoolClient } from '@vyra/database';
+import { newCorrelationId } from '@vyra/observability';
+import type { VoiceCloneAuditWriter, VoiceCloneNotifier, VoiceCloneRecord, VoiceCloneRepository } from '../domain/ports';
 
 interface VoiceCloneRow {
   id: string;
@@ -159,6 +160,29 @@ export class PgVoiceCloneAuditWriter implements VoiceCloneAuditWriter {
         entry.correlationId,
         JSON.stringify(entry.metadata),
       ],
+    );
+  }
+}
+
+/** FR-NT01 "Voice Clone ready" (P16.06 AC-1). */
+export class PgVoiceCloneNotifier implements VoiceCloneNotifier {
+  constructor(private readonly client: PoolClient) {}
+
+  async notifyReady(entry: { tenantId: string; cloneId: string; correlationId: string | null }): Promise<void> {
+    const recipient = await this.client.query<{ user_id: string }>(
+      `SELECT user_id FROM membership WHERE tenant_id = $1 AND role = 'portal_user' LIMIT 1`,
+      [entry.tenantId],
+    );
+    const recipientRef = recipient.rows[0]?.user_id;
+    if (!recipientRef) return; // no portal user on this tenant yet — nothing to notify.
+    await createNotification(
+      { client: this.client, tenantId: entry.tenantId, scope: 'tenant' },
+      {
+        kind: 'voice_clone_ready',
+        recipientRef,
+        payload: { cloneId: entry.cloneId },
+        correlationId: entry.correlationId ?? newCorrelationId(),
+      },
     );
   }
 }
