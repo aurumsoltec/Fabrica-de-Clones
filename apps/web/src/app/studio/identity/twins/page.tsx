@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { Card, translate } from '@vyra/ui';
+import type { ConsentStatus } from '@vyra/contracts';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
@@ -21,10 +22,12 @@ interface StudioDigitalTwinView {
 /**
  * P22.09 — Digital Twin identity state (§32.8). `GET /studio/digital-
  * twins?tenantId=` (ADR-0037) closes P15.13's own "no list endpoint
- * exists" gap; provisioning below is the same real `POST .../provision`
- * as before. No revocation action exists (ADR-0037's "explicitly not
- * closed": no propagation service method to call safely yet) — disclosed,
- * never a fabricated button.
+ * exists" gap; provisioning below is the same real `POST .../provision` as
+ * before, now disabled with the reason when the tenant has no active
+ * consent (AC-4, FF-30). Revocation is `POST /control/consents/{id}/revoke`
+ * (SUPER_ADMIN, MFA, Control > Governance > Security) — each row's own
+ * `consentId` is shown here so an operator can find the right target there;
+ * this OPERATIONS_MANAGER-scoped screen does not duplicate that control.
  */
 export default async function StudioTwinsPage({
   searchParams,
@@ -41,17 +44,21 @@ export default async function StudioTwinsPage({
   const tenantOptions = await TenantOptions(cookieHdr);
 
   let twins: StudioDigitalTwinView[] = [];
+  let consents: ConsentStatus[] = [];
   let loadError: string | null = null;
   if (tenantId) {
     try {
-      const result = await apiCall<{ data: StudioDigitalTwinView[] }>('GET', `/studio/digital-twins?tenantId=${tenantId}`, {
-        cookieHeader: cookieHdr,
-      });
-      twins = result.body.data;
+      const [twinsResult, consentsResult] = await Promise.all([
+        apiCall<{ data: StudioDigitalTwinView[] }>('GET', `/studio/digital-twins?tenantId=${tenantId}`, { cookieHeader: cookieHdr }),
+        apiCall<{ data: ConsentStatus[] }>('GET', `/studio/consents?tenantId=${tenantId}`, { cookieHeader: cookieHdr }),
+      ]);
+      twins = twinsResult.body.data;
+      consents = consentsResult.body.data;
     } catch (err) {
       loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
     }
   }
+  const anyActiveConsent = consents.some((c) => c.active);
 
   return (
     <div>
@@ -80,6 +87,7 @@ export default async function StudioTwinsPage({
               <li key={twin.id} className="vyra-identity-row">
                 <span className="vyra-type-mono-sm">{twin.status}</span>
                 <span className="vyra-type-body-sm">{twin.engine}</span>
+                <span className="vyra-type-mono-sm">{translate('studioTwins.consentIdLabel')}: {twin.consentId}</span>
                 <span className="vyra-type-body-sm">{new Date(twin.createdAt).toLocaleDateString('pt-BR')}</span>
               </li>
             ))}
@@ -88,7 +96,10 @@ export default async function StudioTwinsPage({
       </Card>
 
       <Card variant="action" title={translate('studioTwins.provisionTitle')}>
-        <ProvisionTwinForm />
+        <ProvisionTwinForm
+          disabled={tenantId !== undefined && !anyActiveConsent}
+          disabledReason={tenantId !== undefined && !anyActiveConsent ? translate('studioTwins.noActiveConsentReason') : undefined}
+        />
       </Card>
     </div>
   );

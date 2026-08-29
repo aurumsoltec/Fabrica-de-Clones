@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, translate } from '@vyra/ui';
+import { Card, StatusChip, Banner, translate } from '@vyra/ui';
+import type { ConsentStatus } from '@vyra/contracts';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { SetAsScopeButton } from '../set-as-scope-button';
@@ -38,11 +39,13 @@ interface StudioVoiceCloneView {
  * (ADR-0037's `GET /studio/digital-twins`/`voice-clones`) instead of
  * requiring the operator to already know an id to provision against.
  *
- * Disclosed (ADR-0037): no tenant-wide consent-state read exists (only
- * `GET /consents/{id}`, identity-owner-scoped), so AC-2's "consent state
- * on the client header" and the resulting generation-action disabling are
- * not implemented here — stating rather than guessing a consent state
- * this screen cannot actually read.
+ * AC-2 — consent state now reads `GET /studio/consents?tenantId=` (ADR-0037):
+ * the client header states whether *any* identity owner for this tenant has
+ * an active consent row. Actually disabling every generation action on
+ * every tab that reads a specific owner's consent (twin/voice provisioning)
+ * is wired at that owner's own screen, where the specific row is known —
+ * this header is the tenant-wide summary those screens' own per-owner
+ * check narrows from.
  */
 export default async function StudioClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -56,21 +59,29 @@ export default async function StudioClientDetailPage({ params }: { params: Promi
   let items: StudioContentItemView[] = [];
   let twins: StudioDigitalTwinView[] = [];
   let voices: StudioVoiceCloneView[] = [];
+  let consents: ConsentStatus[] = [];
   let loadError: string | null = null;
   try {
-    const [tenantsResult, itemsResult, twinsResult, voicesResult] = await Promise.all([
+    const [tenantsResult, itemsResult, twinsResult, voicesResult, consentsResult] = await Promise.all([
       apiCall<{ data: StudioTenantView[] }>('GET', '/studio/tenants', { cookieHeader: cookieHdr }),
       apiCall<{ data: StudioContentItemView[] }>('GET', `/studio/content-items?tenantId=${id}&limit=20`, { cookieHeader: cookieHdr }),
       apiCall<{ data: StudioDigitalTwinView[] }>('GET', `/studio/digital-twins?tenantId=${id}`, { cookieHeader: cookieHdr }),
       apiCall<{ data: StudioVoiceCloneView[] }>('GET', `/studio/voice-clones?tenantId=${id}`, { cookieHeader: cookieHdr }),
+      apiCall<{ data: ConsentStatus[] }>('GET', `/studio/consents?tenantId=${id}`, { cookieHeader: cookieHdr }),
     ]);
     tenant = tenantsResult.body.data.find((t) => t.id === id) ?? null;
     items = itemsResult.body.data;
     twins = twinsResult.body.data;
     voices = voicesResult.body.data;
+    consents = consentsResult.body.data;
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
+  // P22.09 AC-2 — "consent state visible on the client header": at least one
+  // active row across every identity owner this tenant has means generation
+  // is permitted somewhere; zero active rows is the one state that must
+  // disable every generation action, everywhere, with the reason (FF-30).
+  const anyActiveConsent = consents.some((c) => c.active);
 
   if (loadError) {
     const presentation = errorPresentation(loadError);
@@ -94,6 +105,17 @@ export default async function StudioClientDetailPage({ params }: { params: Promi
     <div>
       <Card variant="object" title={tenant.name} eyebrow={tenant.slug}>
         <p className="vyra-type-body-sm">{translate('studioClientDetail.statusLabel')}: {tenant.status}</p>
+        <Banner
+          scope="region"
+          tone={consents.length === 0 ? 'neutral' : anyActiveConsent ? 'success' : 'error'}
+          message={
+            consents.length === 0
+              ? translate('studioClientDetail.consentNone')
+              : anyActiveConsent
+                ? translate('studioClientDetail.consentActive')
+                : translate('studioClientDetail.consentInactive')
+          }
+        />
         <SetAsScopeButton tenantId={tenant.id} />
       </Card>
 

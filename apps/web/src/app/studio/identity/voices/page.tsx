@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { Card, translate } from '@vyra/ui';
+import type { ConsentStatus } from '@vyra/contracts';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
@@ -42,17 +43,21 @@ export default async function StudioVoicesPage({
   const tenantOptions = await TenantOptions(cookieHdr);
 
   let voices: StudioVoiceCloneView[] = [];
+  let consents: ConsentStatus[] = [];
   let loadError: string | null = null;
   if (tenantId) {
     try {
-      const result = await apiCall<{ data: StudioVoiceCloneView[] }>('GET', `/studio/voice-clones?tenantId=${tenantId}`, {
-        cookieHeader: cookieHdr,
-      });
-      voices = result.body.data;
+      const [voicesResult, consentsResult] = await Promise.all([
+        apiCall<{ data: StudioVoiceCloneView[] }>('GET', `/studio/voice-clones?tenantId=${tenantId}`, { cookieHeader: cookieHdr }),
+        apiCall<{ data: ConsentStatus[] }>('GET', `/studio/consents?tenantId=${tenantId}`, { cookieHeader: cookieHdr }),
+      ]);
+      voices = voicesResult.body.data;
+      consents = consentsResult.body.data;
     } catch (err) {
       loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
     }
   }
+  const anyActiveConsent = consents.some((c) => c.active);
 
   return (
     <div>
@@ -91,7 +96,10 @@ export default async function StudioVoicesPage({
       </Card>
 
       <Card variant="action" title={translate('studioVoices.verifyStartTitle')}>
-        <VerifyStartVoiceCloneForm />
+        <VerifyStartVoiceCloneForm
+          disabled={tenantId !== undefined && !anyActiveConsent}
+          disabledReason={tenantId !== undefined && !anyActiveConsent ? translate('studioTwins.noActiveConsentReason') : undefined}
+        />
       </Card>
     </div>
   );
