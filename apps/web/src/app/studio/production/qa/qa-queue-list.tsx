@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Banner, Button, MediaPlayer, translate, type SignedMediaSource } from '@vyra/ui';
+import { Banner, Button, MediaPlayer, TextInput, translate, type MediaAnnotation, type SignedMediaSource } from '@vyra/ui';
 import { claimQaAction, releaseQaAction, requestStudioSignedMediaUrl } from '../../../actions/studio-actions';
 import { QaForm } from './qa-form';
 
@@ -36,6 +36,7 @@ export function QaQueueList({ items, currentUserId }: { items: readonly QaQueueI
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sources, setSources] = useState<Record<string, SignedMediaSource>>({});
+  const [marksByItem, setMarksByItem] = useState<Record<string, MediaAnnotation[]>>({});
 
   async function claim(item: QaQueueItem) {
     setBusyId(item.id);
@@ -102,11 +103,42 @@ export function QaQueueList({ items, currentUserId }: { items: readonly QaQueueI
                     source={sources[item.id]!}
                     title={translate('studioQa.mediaTitle', undefined, { id: item.id })}
                     onRequestRefresh={() => requestStudioSignedMediaUrl(item.tenantId, item.id)}
+                    annotations={marksByItem[item.id] ?? []}
+                    onAnnotate={(atSeconds) => {
+                      const mark: MediaAnnotation = { id: crypto.randomUUID(), atSeconds, note: '' };
+                      setMarksByItem((prev) => ({ ...prev, [item.id]: [...(prev[item.id] ?? []), mark] }));
+                    }}
                   />
                 ) : (
                   <p className="vyra-type-body-sm">{translate('studioQa.mediaLoading')}</p>
                 )}
-                <QaForm contentItemId={item.id} tenantId={item.tenantId} />
+
+                {/* P22.06 AC-4 — marks listed beside the player; each note is
+                    editable here since `MediaPlayer.onAnnotate` only carries
+                    the timestamp (the flag button has no text input of its
+                    own — §24's scrubber affordance is placement, not prose). */}
+                {(marksByItem[item.id] ?? []).length > 0 && (
+                  <ul className="vyra-qa-marks-list" aria-label={translate('studioQa.marksListLabel')}>
+                    {(marksByItem[item.id] ?? []).map((mark) => (
+                      <li key={mark.id} className="vyra-qa-marks-row">
+                        <span className="vyra-type-mono-sm">{Math.round(mark.atSeconds)}s</span>
+                        <TextInput
+                          label={translate('studioQa.markNoteLabel')}
+                          value={mark.note}
+                          onChange={(event) => {
+                            const note = event.target.value;
+                            setMarksByItem((prev) => ({
+                              ...prev,
+                              [item.id]: (prev[item.id] ?? []).map((m) => (m.id === mark.id ? { ...m, note } : m)),
+                            }));
+                          }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <QaForm contentItemId={item.id} tenantId={item.tenantId} marks={marksByItem[item.id] ?? []} />
               </div>
             )}
           </li>

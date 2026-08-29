@@ -27,6 +27,8 @@ export interface T13Input {
 export interface T14Input {
   attemptId: string;
   reason: string;
+  /** ADR-0037 (P22.06 AC-4/AC-5) — timestamp marks travel with the QA record on a fail verdict too, not only pass. */
+  marks?: unknown;
 }
 
 export interface T15Input {
@@ -96,7 +98,7 @@ const T14: TransitionDeclaration<T14Input> = {
       attemptId: ctx.input.attemptId,
       reviewerId,
       verdict: 'fail',
-      findings: { reason: ctx.input.reason },
+      findings: ctx.input.marks !== undefined ? { reason: ctx.input.reason, marks: ctx.input.marks } : { reason: ctx.input.reason },
     });
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'REVISION_REQUESTED' });
     if (ctx.actor.kind === 'user') {

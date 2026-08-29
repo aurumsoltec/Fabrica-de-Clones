@@ -333,9 +333,23 @@ export async function submitQaVerdictAction(_prev: FormActionState, formData: Fo
   const tenantId = String(formData.get('tenantId') ?? '');
   const verdict = String(formData.get('verdict') ?? '');
   const reason = String(formData.get('reason') ?? '').trim();
+  const marksRaw = formData.get('marks');
 
-  const body: { tenantId: string; verdict: string; findings?: { reason: string } } = { tenantId, verdict };
-  if (verdict === 'fail') body.findings = { reason };
+  const findings: { reason?: string; marks?: Array<{ atSeconds: number; note: string }> } = {};
+  if (verdict === 'fail') findings.reason = reason;
+  // P22.06 AC-4/AC-5 — marks travel with the QA record either way, so the
+  // client's own downstream surface (P21.09, out of P22's scope) has them
+  // to show regardless of which way the verdict went.
+  if (typeof marksRaw === 'string' && marksRaw.length > 0) {
+    try {
+      findings.marks = JSON.parse(marksRaw);
+    } catch {
+      // Malformed client-side JSON is dropped, never sent raw — the verdict itself still submits.
+    }
+  }
+
+  const body: { tenantId: string; verdict: string; findings?: typeof findings } = { tenantId, verdict };
+  if (Object.keys(findings).length > 0) body.findings = findings;
 
   try {
     await apiCall('POST', `/studio/content-items/${contentItemId}/qa`, {

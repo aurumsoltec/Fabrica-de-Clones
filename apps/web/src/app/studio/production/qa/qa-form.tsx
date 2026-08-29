@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { Button, TextInput, RadioGroup, TextArea, Banner, translate } from '@vyra/ui';
+import { Button, TextInput, RadioGroup, TextArea, Banner, translate, type MediaAnnotation } from '@vyra/ui';
 import { submitQaVerdictAction, type FormActionState } from '../../../actions/studio-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
@@ -19,7 +19,9 @@ const INITIAL_STATE: FormActionState = { error: null };
  * verdict control cannot submit one by simply reaching the submit button,
  * because the button itself stays disabled until an explicit choice exists.
  */
-export function QaForm({ contentItemId, tenantId }: { contentItemId?: string; tenantId?: string } = {}) {
+export function QaForm(
+  { contentItemId, tenantId, marks = [] }: { contentItemId?: string; tenantId?: string; marks?: readonly MediaAnnotation[] } = {},
+) {
   const [state, formAction, pending] = useActionState(submitQaVerdictAction, INITIAL_STATE);
   const [verdict, setVerdict] = useState<'pass' | 'fail' | null>(null);
   const error = errorPresentation(state.error);
@@ -50,6 +52,10 @@ export function QaForm({ contentItemId, tenantId }: { contentItemId?: string; te
         ]}
       />
       {verdict === 'fail' && <TextArea name="reason" label={translate('studioQa.reasonLabel')} required />}
+      {/* P22.06 AC-4/AC-5 — marks travel with the verdict either way (not only on fail): `submitQaVerdictAction` folds this into `qa_record.findings.marks`. */}
+      {marks.length > 0 && (
+        <input type="hidden" name="marks" value={JSON.stringify(marks.map((m) => ({ atSeconds: m.atSeconds, note: m.note })))} />
+      )}
 
       <Button type="submit" loading={pending} disabled={verdict === null} disabledReason={verdict === null ? translate('studioQa.verdictRequiredReason') : undefined}>
         {translate('studioQa.submit')}

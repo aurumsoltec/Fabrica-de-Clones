@@ -497,7 +497,7 @@ export class WorkflowController {
       const item = await this.engine.trigger<T14Input>(this.catalog.get('T14'), {
         tenantId: body.tenantId, actor: toTransitionActor(actor), contentItemId: id,
         correlationId: currentCorrelationId() ?? 'unknown',
-        input: { attemptId, reason },
+        input: { attemptId, reason, marks: body.findings?.marks },
       });
       await this.clearQaClaim(body.tenantId, id);
       return contentItemSchema.parse(toItemView(item));
