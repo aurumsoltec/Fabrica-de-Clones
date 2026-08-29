@@ -22,6 +22,14 @@ import {
   AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
   AdaptiveRail, OffCanvasRail, BottomTabBar, DesignedRefusal, ResponsiveShellGate,
   GlobalBannerRegion, GlobalSurface, OfflineSurface,
+  MfaReassertionProvider, MfaCodePrompt, SensitiveActionButton,
+  AlarmList, PressureGaugeRow, GateRegisterTable,
+  RoleMatrix,
+  ImpactPreviewPanel, PaymentExtensionNotice,
+  LedgerEntryTypeChip, CommitFinalityNote, ReservationChain, AppendOnlyNotice, AdjustmentDialog,
+  EstimatedValueChip,
+  BalanceMeter, ErrorClassBreakdown, GateConditionNotice, ConnectionRow,
+  AuditDiffViewer, CorrelationIdChip, ActorChip, AuditActionCell, PolicyPanel,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -236,6 +244,67 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   )],
   ['GlobalSurface', <GlobalSurface key="67" kind="not_found" screenId="portal-content-item" />],
   ['OfflineSurface', <OfflineSurface key="68" onRetry={() => {}} />],
+  // P23 — Control primitives.
+  ['MfaCodePrompt', (
+    <MfaCodePrompt key="69" open onClose={() => {}} onVerified={async () => {}} verifyCode={async () => true} />
+  )],
+  ['SensitiveActionButton', (
+    <MfaReassertionProvider key="70">
+      <SensitiveActionButton
+        action="role_change" actorLabel="ana@vyra.test" label="Alterar papel"
+        verifyCode={async () => true} onConfirmed={() => {}}
+      />
+    </MfaReassertionProvider>
+  )],
+  ['AlarmList', (
+    <AlarmList key="71" alarms={[{ id: 'a1', name: 'API 5xx rate', severity: 'high', condition: '> 1%', runbookHref: '/runbooks/x' }]} />
+  )],
+  ['PressureGaugeRow', <PressureGaugeRow key="72" />],
+  ['GateRegisterTable', <GateRegisterTable key="73" />],
+  ['RoleMatrix', <RoleMatrix key="74" />],
+  ['ImpactPreviewPanel', (
+    <ImpactPreviewPanel
+      key="75"
+      result={{ affected: [{ tenantId: 't1', tenantName: 'Acme', consumedSeconds: 500 }], affectedCount: 1 }}
+      acknowledged={false}
+      onAcknowledgedChange={() => {}}
+    />
+  )],
+  ['PaymentExtensionNotice', <PaymentExtensionNotice key="76" />],
+  ['LedgerEntryTypeChip', <LedgerEntryTypeChip key="77" entryType="commit" />],
+  ['CommitFinalityNote', <CommitFinalityNote key="78" entryType="commit" />],
+  ['ReservationChain', (
+    <ReservationChain
+      key="79"
+      generationAttemptId="attempt-1"
+      entries={[{ id: 'e1', cycleId: 'c1', entryType: 'reserve', seconds: 60, direction: 'debit', reasonCode: 'render_start', createdAt: '2026-01-01T00:00:00Z', createdBy: 'system', generationAttemptId: 'attempt-1', reservationId: 'r1' }]}
+    />
+  )],
+  ['AppendOnlyNotice', <AppendOnlyNotice key="80" />],
+  ['AdjustmentDialog', (
+    <MfaReassertionProvider key="81">
+      <AdjustmentDialog open actorLabel="ana@vyra.test" onClose={() => {}} verifyCode={async () => true} onSubmit={async () => {}} />
+    </MfaReassertionProvider>
+  )],
+  ['EstimatedValueChip', (
+    <EstimatedValueChip key="82" formatted="$0.50" entry={{ source: 'estimated', amountMicros: '500000', costUnavailableReason: null }} />
+  )],
+  ['BalanceMeter', (
+    <BalanceMeter
+      key="83"
+      snapshot={{ provider: 'heygen', providerMode: 'mock', status: 'mock', observedAt: '2026-01-01T00:00:00Z', balanceMicros: '5000000', balanceCurrency: 'USD', balanceReason: null, capabilityNote: 'mock mode' }}
+    />
+  )],
+  ['ErrorClassBreakdown', <ErrorClassBreakdown key="84" />],
+  ['GateConditionNotice', <GateConditionNotice key="85" gate="GATE-MT01" />],
+  ['ConnectionRow', (
+    <table key="86"><tbody><ConnectionRow connection={{ id: 'c1', platform: 'instagram', status: 'expiring', tokenExpiresAt: null, healthCheckFailedReason: null }} /></tbody></table>
+  )],
+  ['AuditDiffViewer', <AuditDiffViewer key="87" before={{ status: 'ADMIN' }} after={{ status: 'SUPER_ADMIN' }} />],
+  ['CorrelationIdChip', <CorrelationIdChip key="88" correlationId="corr-123" />],
+  ['ActorChip', <ActorChip key="89" row={{ actorUserId: 'u1', actorType: 'internal' }} />],
+  ['AuditActionCell', <AuditActionCell key="90" action="role_changed" />],
+  ['PolicyPanel', <PolicyPanel key="91" mfaMandatoryRoles={['SUPER_ADMIN', 'ADMIN']} reassertionWindowSeconds={300} />],
 ];
 
 describe('AC-1 — axe: zero serious or critical violations, per primitive', () => {

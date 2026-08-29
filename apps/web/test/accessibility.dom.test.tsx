@@ -23,6 +23,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { seriousAxeViolations } from '../../../packages/ui/test/support/axe';
+import { MfaReassertionProvider } from '@vyra/ui';
 
 // See apps/web/test/middleware-authorization-matrix.test.ts's comment:
 // 'server-only' always throws outside Next's own bundler resolution.
@@ -33,12 +34,13 @@ import LoginPage from '../src/app/login/page';
 import MfaChallengePage from '../src/app/mfa/challenge/page';
 import { ContentRequestForm } from '../src/app/portal/content/new/content-request-form';
 import { QaForm } from '../src/app/studio/production/qa/qa-form';
-import { RoleForm } from '../src/app/control/tenancy/users/role-form';
-import { RevokeForm } from '../src/app/control/tenancy/users/revoke-form';
+import { UserDrawer } from '../src/app/control/tenancy/users/user-drawer';
 import { RevokeConsentForm } from '../src/app/control/governance/security/revoke-consent-form';
-import { CreateTenantForm, TenantStatusForm } from '../src/app/control/tenancy/tenants/tenant-forms';
+import { CreateTenantForm, TenantStatusControl } from '../src/app/control/tenancy/tenants/tenant-forms';
 import { CreateSubscriptionForm, PaymentStatusForm } from '../src/app/control/commercial/plans/plan-forms';
-import { UsageAdjustmentForm } from '../src/app/control/commercial/usage/adjustment-form';
+import { AdjustmentDialog } from '@vyra/ui';
+import { CostGrid } from '../src/app/control/commercial/costs/cost-grid';
+import { AuditGrid } from '../src/app/control/governance/audit/audit-grid';
 import { RetryIngestionForm } from '../src/app/studio/production/requests/retry-ingestion-form';
 import { ProvisionTwinForm } from '../src/app/studio/identity/twins/twin-form';
 import { VerifyStartVoiceCloneForm } from '../src/app/studio/identity/voices/voice-form';
@@ -49,14 +51,75 @@ const SCREENS: Array<[string, ReactElement]> = [
   ['MFA challenge (Portal/Studio/Control shared)', <MfaChallengePage key="mfa" />],
   ['Portal — content request submission (P15.05)', <ContentRequestForm key="cr" blockedReason={null} connectedChannels={['instagram']} />],
   ['Studio — QA verdict (P15.14)', <QaForm key="qa" />],
-  ['Control — role assignment (P15.19)', <RoleForm key="role" />],
-  ['Control — session revocation (P15.19)', <RevokeForm key="revoke" />],
-  ['Control — consent revocation (P15.19)', <RevokeConsentForm key="consent" />],
-  ['Control — create tenant (P15.19)', <CreateTenantForm key="create-tenant" />],
-  ['Control — tenant status (P15.19)', <TenantStatusForm key="tenant-status" />],
-  ['Control — create subscription (P15.17)', <CreateSubscriptionForm key="create-sub" />],
+  [
+    'Control — user drawer: role change + session revoke (P23.04)',
+    <MfaReassertionProvider key="user-drawer">
+      <UserDrawer
+        user={{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }}
+        roster={[
+          { id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true },
+          { id: 'admin-1', email: 'admin@vyra.test', internalRole: 'SUPER_ADMIN', status: 'active', mfaEnrolled: true },
+        ]}
+        actorLabel="ana@vyra.test"
+        actingUserId="admin-1"
+        onClose={() => {}}
+      />
+    </MfaReassertionProvider>,
+  ],
+  [
+    'Control — consent revocation (P23.09)',
+    <MfaReassertionProvider key="consent">
+      <RevokeConsentForm actorLabel="ana@vyra.test" />
+    </MfaReassertionProvider>,
+  ],
+  [
+    'Control — create tenant (P23.03)',
+    <MfaReassertionProvider key="create-tenant"><CreateTenantForm actorLabel="ana@vyra.test" /></MfaReassertionProvider>,
+  ],
+  [
+    'Control — tenant status (P23.03)',
+    <MfaReassertionProvider key="tenant-status">
+      <TenantStatusControl
+        tenantId="00000000-0000-0000-0000-000000000000"
+        currentStatus="active"
+        affectedInFlightNote="unavailable"
+        onDone={() => {}}
+      />
+    </MfaReassertionProvider>,
+  ],
+  [
+    'Control — create subscription (P23.05)',
+    <MfaReassertionProvider key="create-sub">
+      <CreateSubscriptionForm plans={[{ id: 'p-1', code: 'basic', name: 'Basic' }]} actorLabel="ana@vyra.test" />
+    </MfaReassertionProvider>,
+  ],
   ['Control — payment status (P15.17)', <PaymentStatusForm key="payment-status" />],
-  ['Control — usage adjustment (P15.17)', <UsageAdjustmentForm key="usage-adj" />],
+  [
+    'Control — usage adjustment (P23.06)',
+    <MfaReassertionProvider key="usage-adj">
+      <AdjustmentDialog open actorLabel="ana@vyra.test" verifyCode={async () => true} onSubmit={async () => {}} onClose={() => {}} />
+    </MfaReassertionProvider>,
+  ],
+  [
+    'Control — provider cost grid (P23.07)',
+    <CostGrid
+      key="cost-grid"
+      entries={[{ id: 'c-1', tenantId: 't-1', provider: 'heygen', costType: 'video_render', amountMicros: '1000000', currency: 'USD', source: 'provider_api', costUnavailableReason: null, recordedAt: '2026-01-01T00:00:00Z' }]}
+    />,
+  ],
+  [
+    'Control — audit explorer grid (P23.09)',
+    <AuditGrid
+      key="audit-grid"
+      entries={[
+        {
+          id: 'a-1', tenantId: null, actorUserId: 'u-1', actorType: 'internal', action: 'role_changed',
+          subjectType: 'user', subjectId: 'u-2', occurredAt: '2026-01-01T00:00:00Z', correlationId: 'corr-1',
+          metadata: { before: 'ADMIN', after: 'SUPER_ADMIN' },
+        },
+      ]}
+    />,
+  ],
   ['Studio — retry ingestion (P15.15)', <RetryIngestionForm key="retry-ingestion" />],
   ['Studio — provision Digital Twin (P15.13)', <ProvisionTwinForm key="twin" />],
   ['Studio — voice clone verify-start (P15.13)', <VerifyStartVoiceCloneForm key="voice" />],
@@ -96,20 +159,37 @@ describe('P15.21 AC-2 — keyboard operability', () => {
     expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus();
   });
 
-  it('control role assignment: user id, role select and submit are all reachable', async () => {
+  it('control user drawer: the role select is reachable and changing it reveals the sensitive-action button', async () => {
     const user = userEvent.setup();
-    render(<RoleForm />);
-    await user.tab();
-    expect(screen.getByRole('textbox')).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('combobox')).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Alterar papel' })).toHaveFocus();
+    render(
+      <MfaReassertionProvider>
+        <UserDrawer
+          user={{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }}
+          roster={[{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }]}
+          actorLabel="ana@vyra.test"
+          actingUserId="admin-1"
+          onClose={() => {}}
+        />
+      </MfaReassertionProvider>,
+    );
+    const select = screen.getByRole('combobox');
+    await user.selectOptions(select, 'CONTENT_STRATEGIST');
+    expect(screen.getByRole('button', { name: 'Alterar papel' })).toBeInTheDocument();
   });
 
   it('no keyboard trap: tabbing past the last field never returns focus to the document body silently stuck', async () => {
     const user = userEvent.setup();
-    render(<RevokeForm />);
+    render(
+      <MfaReassertionProvider>
+        <UserDrawer
+          user={{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }}
+          roster={[{ id: 'u-1', email: 'ops@vyra.test', internalRole: 'OPERATIONS_MANAGER', status: 'active', mfaEnrolled: true }]}
+          actorLabel="ana@vyra.test"
+          actingUserId="admin-1"
+          onClose={() => {}}
+        />
+      </MfaReassertionProvider>,
+    );
     await user.tab();
     await user.tab();
     expect(document.activeElement).not.toBe(document.body);

@@ -1,36 +1,18 @@
 import { cookies } from 'next/headers';
-import { Card, TextInput, translate } from '@vyra/ui';
+import { Card, EmptyState, TextInput, translate, type AuditRecordRow } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
+import { AuditGrid } from './audit-grid';
 
 /** P15.22/FF-17 — `control-audit` is `SUPER_ADMIN`-only (`packages/ui/src/shell/route-manifest.ts`'s narrower `CONTROL_IA` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['SUPER_ADMIN'] };
 
-interface AuditRecordView {
-  id: string;
-  tenantId: string | null;
-  actorUserId: string | null;
-  actorType: string;
-  action: string;
-  subjectType: string;
-  subjectId: string;
-  occurredAt: string;
-  correlationId: string | null;
-  metadata: Record<string, unknown>;
-}
-
 /**
- * P15.18 — the audit trail, binding `GET /control/audit?subjectType=&
- * actorId=` (`api-contracts.md` §5), read-only.
- *
- * AC-4 — `metadata` is rendered raw: every mutation that writes an audit
- * record here shapes its own `{before, after}` (`control-admin.controller.
- * ts`'s `tenant_status_changed`, `control.controller.ts`'s `role_changed`),
- * so this is the "before and after" the AC names, without this screen
- * inventing a second schema for it. `audit_record` has no `role` or `ip`
- * column at all (`0003_identity_and_audit.sql`) — a pre-existing gap this
- * screen cannot render around; correlation id is shown, and actor/subject
- * identify the "who"/"what" the schema does carry.
+ * P23.09 — the audit explorer (§33.9, FR-C07, ADR-0024, FF-11, FF-20).
+ * Server-supported filters are `subjectType`/`actorId`/`cursor`
+ * (`api-contracts.md` §5); `AuditGrid` adds action/tenant/correlation-id/
+ * date-range as client-side filters over the loaded page (disclosed, not
+ * silently narrower than it looks).
  */
 export default async function ControlAuditPage({
   searchParams,
@@ -49,11 +31,11 @@ export default async function ControlAuditPage({
   if (params.actorId) query.set('actorId', params.actorId);
   if (params.cursor) query.set('cursor', params.cursor);
 
-  let entries: AuditRecordView[] = [];
+  let entries: AuditRecordRow[] = [];
   let nextCursor: string | null = null;
   let loadError: string | null = null;
   try {
-    const result = await apiCall<{ data: AuditRecordView[]; nextCursor: string | null }>(
+    const result = await apiCall<{ data: AuditRecordRow[]; nextCursor: string | null }>(
       'GET',
       `/control/audit?${query.toString()}`,
       { cookieHeader: cookieHdr },
@@ -80,21 +62,9 @@ export default async function ControlAuditPage({
           <p className="vyra-type-body-sm">{errorPresentation(loadError)?.nextAction}</p>
         </div>
       ) : entries.length === 0 ? (
-        <p className="vyra-type-body-md">{translate('controlAudit.empty')}</p>
+        <EmptyState kind="first-run" title={translate('controlAudit.empty')} body={translate('controlAudit.serverFilterNote')} primaryAction={null} />
       ) : (
-        <ul className="vyra-audit-list">
-          {entries.map((entry) => (
-            <li key={entry.id} className="vyra-audit-row">
-              <span className="vyra-type-body-sm">{new Date(entry.occurredAt).toLocaleString('pt-BR')}</span>
-              <span className="vyra-type-body-md">{entry.action}</span>
-              <span className="vyra-type-body-sm">{entry.subjectType}#{entry.subjectId}</span>
-              <span className="vyra-type-body-sm">{entry.actorType}</span>
-              {Object.keys(entry.metadata).length > 0 && (
-                <span className="vyra-type-body-sm">{JSON.stringify(entry.metadata)}</span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <AuditGrid entries={entries} />
       )}
 
       {nextCursor && (

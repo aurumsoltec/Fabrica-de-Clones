@@ -115,9 +115,16 @@ export function parseGuardSpec(guardArgsText) {
   if (/^publicRoute\s*\(/.test(trimmed)) return { access: 'public', roles: null };
   const callMatch = /^authenticatedRoute\s*\(\s*(undefined|\[[^\]]*\])/.exec(trimmed);
   if (callMatch) {
-    if (callMatch[1] === 'undefined') return { access: 'authenticated', roles: null };
-    const roles = [...callMatch[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-    return { access: 'authenticated', roles };
+    const roles = callMatch[1] === 'undefined' ? null : [...callMatch[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+    // P23.01/ASM-P23-02 — `requireMfa: true` is the real, already-declared
+    // per-route flag (`authenticatedRoute`'s options object); exposing it
+    // here is what lets Control's sensitive-action set be *derived* from
+    // this same static analysis rather than hand-listed a second time
+    // (`test/architecture/control-sensitive-actions.test.mjs`). Omitted
+    // entirely when absent/false so every existing `{access, roles}`-shaped
+    // assertion in ff-17.test.mjs stays unaffected.
+    const requireMfa = /requireMfa\s*:\s*true/.test(trimmed);
+    return requireMfa ? { access: 'authenticated', roles, requireMfa: true } : { access: 'authenticated', roles };
   }
 
   // A plain object literal, e.g. `{ access: 'public' }` (apps/web convention
