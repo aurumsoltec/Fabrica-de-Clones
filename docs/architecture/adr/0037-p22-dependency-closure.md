@@ -64,6 +64,14 @@ and Performance to.
   column exists on any QA-eligible row, and adding one is a schema change
   beyond a read projection. Disclosed as a gap; the QA workspace still
   renders queue age and the verdict flow in full.
+- **Studio-side knowledge upload** (`P22.04` AC-3): `api-contracts.md` §3.6's
+  upload routes derive tenant from the Portal session; no internal-role
+  variant is contracted. The knowledge screen renders the upload action
+  disabled with the reason rather than duplicating the presigned-upload
+  flow for an internal actor.
+- **Per-source chunk previews/coverage/history** (`P22.04` AC-4): no read
+  exists over `knowledge_chunk` scoped to one source (the only chunk read
+  is per-query, via the retrieval trace). Disclosed rather than fabricated.
 - **DLQ message-level contents** (`P22.05` AC-5): `queue.
   getAllQueueDepthMetrics` already exposes DLQ *depth*; per-message content
   would require a new `ReceiveMessage`-based read path. The console renders

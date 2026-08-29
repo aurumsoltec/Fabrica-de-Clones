@@ -6,6 +6,7 @@ import { TenantOptions, TenantSelect } from '../../../../components/tenant-picke
 import { resolveStudioTenantId } from '../../../../lib/studio-scope';
 import { readStudioClientScope } from '../../../../lib/session';
 import { ScriptWorkspace } from './script-workspace';
+import type { ScriptRevisionSummary } from './version-rail';
 
 /** P15.22/FF-17 — `GET /studio/content-items` is `OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-script` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'] };
@@ -24,6 +25,8 @@ interface ScriptDetail {
   wordCount: number;
   estimatedDurationSeconds: number;
   wordsPerMinute: number;
+  maxScriptRevisions: number;
+  revisions: ScriptRevisionSummary[];
   provenance: { retrievalTraceId: string | null } | null;
 }
 
@@ -131,6 +134,8 @@ export default async function StudioScriptsPage({
                 initialWordCount={script.wordCount}
                 initialEstimatedDurationSeconds={script.estimatedDurationSeconds}
                 wordsPerMinute={script.wordsPerMinute}
+                maxScriptRevisions={script.maxScriptRevisions}
+                revisions={script.revisions}
                 versionNumber={script.versionNumber}
                 contentItemState={selectedItemState ?? CONTENT_ITEM_STATE.scriptReview}
                 provenance={script.provenance}

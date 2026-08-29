@@ -13,6 +13,7 @@ import {
 } from '@vyra/ui';
 import { updateStudioScriptAction } from '../../../actions/studio-actions';
 import { toPlainText, toVyraDocument } from '../../../../lib/script-document-bridge';
+import { VersionRail, type ScriptRevisionSummary } from './version-rail';
 
 /**
  * P22.02 — the script workspace's §25.3 three-pane `L-workspace`: the
@@ -33,6 +34,8 @@ export interface ScriptWorkspaceProps {
   contentItemState: string;
   provenance: { retrievalTraceId: string | null } | null;
   readOnly: boolean;
+  revisions: readonly ScriptRevisionSummary[];
+  maxScriptRevisions: number;
 }
 
 const EDITABLE_STATES: ReadonlySet<string> = new Set([
@@ -43,7 +46,7 @@ const EDITABLE_STATES: ReadonlySet<string> = new Set([
 
 export function ScriptWorkspace({
   tenantId, contentItemId, initialBody, initialWordCount, initialEstimatedDurationSeconds,
-  wordsPerMinute, versionNumber, contentItemState, provenance, readOnly,
+  wordsPerMinute, versionNumber, contentItemState, provenance, readOnly, revisions, maxScriptRevisions,
 }: ScriptWorkspaceProps) {
   const [spokenWords, setSpokenWords] = useState(initialWordCount);
   const [estimatedSeconds, setEstimatedSeconds] = useState(initialEstimatedDurationSeconds);
@@ -108,6 +111,8 @@ export function ScriptWorkspace({
 
       <aside className="vyra-script-workspace-inspector" aria-label={translate('scriptWorkspace.inspectorLabel')}>
         <h2 className="vyra-type-heading-sm">{translate('scriptWorkspace.inspectorLabel')}</h2>
+
+        <VersionRail revisions={revisions} maxScriptRevisions={maxScriptRevisions} />
 
         <section aria-label={translate('scriptWorkspace.runtimeEstimateLabel')}>
           <h3 className="vyra-type-label-md">{translate('scriptWorkspace.runtimeEstimateLabel')}</h3>
