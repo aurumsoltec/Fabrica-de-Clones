@@ -64,6 +64,10 @@ and Performance to.
   column exists on any QA-eligible row, and adding one is a schema change
   beyond a read projection. Disclosed as a gap; the QA workspace still
   renders queue age and the verdict flow in full.
+- **QA media playback** (`P22.06` AC-1): no Studio-side signed-URL route
+  exists for `media_asset` (`POST /media-assets/{id}/download-url` derives
+  tenant from the Portal session, `api-contracts.md` §3.4); the verdict flow
+  itself does not depend on in-app playback and is fully real without it.
 - **Studio-side knowledge upload** (`P22.04` AC-3): `api-contracts.md` §3.6's
   upload routes derive tenant from the Portal session; no internal-role
   variant is contracted. The knowledge screen renders the upload action

@@ -12,9 +12,16 @@ const INITIAL_STATE: FormActionState = { error: null };
  * (T14's precondition). No system-actor path exists here (AC-2's own
  * wording: "no system actor path exists from this screen").
  */
+/**
+ * P22.06 AC-2 — "there is no path — keyboard, bulk, default or timeout — by
+ * which a verdict is produced automatically." `verdict` starts at `null`,
+ * never a pre-selected radio value: an operator who never touches the
+ * verdict control cannot submit one by simply reaching the submit button,
+ * because the button itself stays disabled until an explicit choice exists.
+ */
 export function QaForm() {
   const [state, formAction, pending] = useActionState(submitQaVerdictAction, INITIAL_STATE);
-  const [verdict, setVerdict] = useState<'pass' | 'fail'>('pass');
+  const [verdict, setVerdict] = useState<'pass' | 'fail' | null>(null);
   const error = errorPresentation(state.error);
 
   return (
@@ -26,7 +33,7 @@ export function QaForm() {
       <RadioGroup
         legend={translate('studioQa.verdictLabel')}
         name="verdict"
-        value={verdict}
+        value={verdict ?? ''}
         onChange={(v) => setVerdict(v as 'pass' | 'fail')}
         options={[
           { value: 'pass', label: translate('studioQa.verdictPass') },
@@ -35,7 +42,7 @@ export function QaForm() {
       />
       {verdict === 'fail' && <TextArea name="reason" label={translate('studioQa.reasonLabel')} required />}
 
-      <Button type="submit" loading={pending}>
+      <Button type="submit" loading={pending} disabled={verdict === null} disabledReason={verdict === null ? translate('studioQa.verdictRequiredReason') : undefined}>
         {translate('studioQa.submit')}
       </Button>
     </form>

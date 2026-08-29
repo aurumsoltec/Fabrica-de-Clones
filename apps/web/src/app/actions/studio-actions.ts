@@ -85,22 +85,6 @@ export async function retryIngestionAction(_prev: FormActionState, formData: For
   return { error: null };
 }
 
-/** `POST /studio/content-items/{id}/requeue` — OPERATIONS_MANAGER (ADR-0036, P15.13): dispatches to T11c when the item is BLOCKED/ingestion_failed. */
-export async function requeueContentItemAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
-  const contentItemId = String(formData.get('contentItemId') ?? '');
-  const tenantId = String(formData.get('tenantId') ?? '');
-  try {
-    await apiCall('POST', `/studio/content-items/${contentItemId}/requeue`, {
-      body: { tenantId },
-      cookieHeader: await cookieHeader(),
-      csrfToken: await csrfToken(),
-    });
-  } catch (err) {
-    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
-  }
-  return { error: null };
-}
-
 /** P22.05 — the generation-jobs grid's own per-row/bulk callers: same two routes above, plain arguments instead of `FormData` (the grid never renders a `<form>`). */
 export async function retryJobIngestionAction(tenantId: string, contentItemId: string): Promise<FormActionState> {
   try {

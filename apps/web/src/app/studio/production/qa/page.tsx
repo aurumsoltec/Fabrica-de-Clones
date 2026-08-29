@@ -20,6 +20,14 @@ interface QaQueueItem {
   stateEnteredAt: string;
 }
 
+/** RISK-18 (P22.06 AC-7) — per-item queue age, so the throughput bottleneck is measured, not felt. */
+function elapsedSince(iso: string): string {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
+  return `${Math.floor(seconds / 3600)} h`;
+}
+
 /**
  * P15.14 AC-1 — depth/oldest-age (`GET /studio/queues`, `observability.md`
  * §3, RISK-18 relief) plus the itemized projection (`GET /studio/qa-queue`,
@@ -88,6 +96,9 @@ export default async function StudioQaPage() {
                   {translate('studioQa.enteredAtLabel', undefined, {
                     date: new Date(item.stateEnteredAt).toLocaleString('pt-BR'),
                   })}
+                </span>
+                <span className="vyra-type-body-sm">
+                  {translate('studioQa.queueAgeLabel', undefined, { age: elapsedSince(item.stateEnteredAt) })}
                 </span>
               </li>
             ))}
