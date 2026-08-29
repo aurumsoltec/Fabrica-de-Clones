@@ -105,7 +105,13 @@ function legalActionsFor(
   blockedReasonCode: string | null,
 ): StudioGenerationJobLegalAction[] {
   if (state === 'BLOCKED' && blockedReasonCode === 'ingestion_failed') return ['retry_ingestion'];
-  if (state === 'FAILED') return ['requeue'];
+  // A bare `FAILED` state (T12's terminal provider failure) has no legal
+  // manual recovery transition anywhere in the catalog — `POST .../requeue`
+  // itself only ever dispatches T11c (`from: ['BLOCKED']`) and refuses a
+  // truly `FAILED` item with `state_transition_not_allowed`. Claiming
+  // `'requeue'` as legal here was a fabricated action a click would always
+  // 400 on (found during the P22 AC-by-AC reaudit) — corrected to no action,
+  // matching G-5's "never offer a control the engine will refuse" rule.
   return [];
 }
 
