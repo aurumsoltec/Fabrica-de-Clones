@@ -43,13 +43,18 @@ export interface ReceivedMessage {
 export async function receiveMessages(
   client: SQSClient,
   queueUrl: string,
-  options: { maxMessages?: number; waitTimeSeconds?: number } = {},
+  options: { maxMessages?: number; waitTimeSeconds?: number; visibilityTimeoutSeconds?: number } = {},
 ): Promise<ReceivedMessage[]> {
   const result = await client.send(
     new ReceiveMessageCommand({
       QueueUrl: queueUrl,
       MaxNumberOfMessages: options.maxMessages ?? 1,
       WaitTimeSeconds: options.waitTimeSeconds ?? 0,
+      // Omitted (existing behaviour, unchanged) uses the queue's own
+      // configured default; an operational *peek* (ADR-0037, P22.05 AC-5)
+      // passes 0 explicitly so inspecting the DLQ never delays a later
+      // real redrive.
+      ...(options.visibilityTimeoutSeconds !== undefined ? { VisibilityTimeout: options.visibilityTimeoutSeconds } : {}),
       MessageSystemAttributeNames: ['ApproximateReceiveCount', 'SentTimestamp'],
       MessageAttributeNames: ['errorClass'],
     }),

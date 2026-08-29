@@ -60,6 +60,10 @@ export interface ScriptSummary {
   wordCount: number;
   estimatedDurationSeconds: number;
   createdAt: Date;
+  /** ADR-0037 (P22.03) — the version rail's diff needs each version's text, not only its metadata. */
+  body: string;
+  /** ADR-0037 (P22.03 AC-1) — non-null only when `status === 'rejected'`. */
+  rejectionReason: string | null;
 }
 
 /**
@@ -96,6 +100,10 @@ export interface GenerationAttemptSummary {
   status: 'pending' | 'submitted' | 'completed' | 'failed';
   startedAt: Date;
   completedAt: Date | null;
+  /** ADR-0037 (P22.03 AC-5) — the script version this attempt was generated from; `null` when not known. */
+  scriptVersionNumber: number | null;
+  /** ADR-0037 (P22.03 AC-5) — the ingested media asset this attempt produced, once ingestion completed; `null` until then. */
+  mediaAssetId: string | null;
 }
 
 export interface ContentItemReadRepository {
@@ -108,6 +116,23 @@ export interface ContentItemReadRepository {
   listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]>;
   /** The item's `currentScriptId` row, full text + provenance — `null` when the item has no script yet. */
   findCurrentScript(tenantId: string, contentItemId: string): Promise<ScriptDetail | null>;
+  /** ADR-0037 (P22.02) — in-place edit of the current script version's `body`/derived fields. Caller has already verified the item's state permits authoring. */
+  updateCurrentScriptBody(
+    tenantId: string,
+    contentItemId: string,
+    body: string,
+    wordCount: number,
+    estimatedDurationSeconds: number,
+  ): Promise<ScriptDetail>;
+  /** ADR-0037 (P22.02 AC-6) — the single-writer script lock; `null` fields mean unlocked. */
+  getScriptLock(tenantId: string, contentItemId: string): Promise<ScriptLock | null>;
+  /** Sets or clears (`userId: null`) the lock unconditionally — the caller has already decided the transition is legal. */
+  setScriptLock(tenantId: string, contentItemId: string, userId: string | null): Promise<ScriptLock>;
+}
+
+export interface ScriptLock {
+  lockedBy: string | null;
+  lockedAt: Date | null;
 }
 
 /** P15.06 AC-3 — the tenant's own script/video acceptance-step configuration (P8.09, migration 0021). */
@@ -115,10 +140,24 @@ export interface ApprovalPolicyReader {
   get(): Promise<{ scriptApprovalMode: 'MANUAL' | 'AUTO'; videoApprovalMode: 'MANUAL' | 'AUTO' }>;
 }
 
+/** ADR-0037 (P22.02) — `PATCH /studio/content-items/{id}/script` is a plain content update, not a `WorkflowEngine` transition, so this module writes its own `audit_record` (the same per-module-port pattern `digital-twin`/`governance`/`voice-identity` already use). */
+export interface ContentAuditWriter {
+  write(entry: {
+    tenantId: string;
+    actorUserId: string | null;
+    actorType: 'portal' | 'internal';
+    action: string;
+    subjectId: string;
+    correlationId: string | null;
+    metadata: Record<string, unknown>;
+  }): Promise<void>;
+}
+
 export interface ContentRepositories {
   requests: ContentRequestRepository;
   items: ContentItemReadRepository;
   approvalPolicy: ApprovalPolicyReader;
+  audit: ContentAuditWriter;
 }
 
 export const CONTENT_UNIT_OF_WORK = Symbol('CONTENT_UNIT_OF_WORK');

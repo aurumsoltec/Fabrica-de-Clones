@@ -259,7 +259,7 @@ const T06: TransitionDeclaration<T06Input> = {
   actor: (actor) => actor.kind === 'user' && actor.roles.includes('portal_user'),
   precondition: async (ctx) => (ctx.input.reason.trim().length > 0 ? ok() : fail(VALIDATION_FAILED, 'reason is required')),
   effect: async (ctx) => {
-    await ctx.repos.generation.supersedeScript(ctx.tx.tenantId, ctx.input.scriptId, 'rejected');
+    await ctx.repos.generation.supersedeScript(ctx.tx.tenantId, ctx.input.scriptId, 'rejected', ctx.input.reason);
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'REVISION_REQUESTED' });
     return { item };
   },

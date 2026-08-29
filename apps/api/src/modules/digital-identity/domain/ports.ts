@@ -39,6 +39,8 @@ export interface IdentityVersionRepository {
     at: Date,
   ): Promise<IdentityVersionRecord | null>;
   findAllActive(tenantId: string, digitalIdentityId: string): Promise<IdentityVersionRecord[]>;
+  /** ADR-0037 (P22.09 AC-4) — the full version history (active and superseded), for the identity version timeline. */
+  findAllForTenant(tenantId: string, digitalIdentityId: string): Promise<IdentityVersionRecord[]>;
   /** Closes the currently active version's window at `closedAt`. No-op if none is active. */
   closeActive(tenantId: string, digitalIdentityId: string, element: IdentityElement, closedAt: Date): Promise<void>;
   /** Inserts a new version. Never mutates a prior one (P5.03 AC-3). */

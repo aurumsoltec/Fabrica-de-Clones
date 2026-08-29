@@ -1,8 +1,13 @@
 import { cookies } from 'next/headers';
-import { Card, translate } from '@vyra/ui';
+import { Card, StatusChip, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
+import { resolveStudioTenantId } from '../../../../lib/studio-scope';
+import { readStudioClientScope } from '../../../../lib/session';
+import { toClosedSetStatus } from '../../../../lib/knowledge-status';
+import { KnowledgeUpload } from './knowledge-upload';
+import { SourceChunksDrawer } from './source-chunks-drawer';
 
 /** P15.22/FF-17 — `GET /studio/knowledge-sources?tenantId=` is `CONTENT_STRATEGIST`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-knowledge` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['CONTENT_STRATEGIST', 'ADMIN', 'SUPER_ADMIN'] };
@@ -19,13 +24,18 @@ interface KnowledgeSourceView {
 }
 
 /**
- * P15.12 — knowledge sources, binding `GET /studio/knowledge-sources?
- * tenantId=` (`api-contracts.md` §4). `status` has no matching
- * `packages/ui` vocabulary (`KNOWLEDGE_STATUS`'s table uses
- * `uploaded|processing|indexed|partial|failed`, not the real
- * `knowledge_source.status` enum `received|parsing|chunking|embedding|
- * ready|failed|superseded`) — rendered as plain text, same choice
- * `twin/page.tsx` makes for voice-clone status.
+ * P22.04 — the knowledge source grid (§32.6). `GET /studio/knowledge-
+ * sources?tenantId=` is already single-tenant-scoped (RLS-enforced,
+ * `test/db/ff-05.test.mjs`) — AC-2's "owning tenant visible" is the screen
+ * stating which client this is (the picker's own selection), and no
+ * cross-tenant row can reach this response by construction.
+ *
+ * Studio-side upload (`KnowledgeUpload`) and the per-source chunk-preview
+ * drawer (`SourceChunksDrawer`) are now wired, over the additive
+ * `POST /studio/knowledge-sources/upload-url`, `POST /studio/knowledge-
+ * sources` and `GET /studio/knowledge-sources/{id}/chunks` routes (ADR-0037
+ * P22.04 AC-3/AC-4) — the same P9 upload+register contract and pipeline,
+ * never a second one.
  */
 export default async function StudioKnowledgeSourcesPage({
   searchParams,
@@ -38,16 +48,18 @@ export default async function StudioKnowledgeSourcesPage({
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
+  const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
 
   const tenantOptions = await TenantOptions(cookieHdr);
+  const tenantName = tenantOptions.find((t) => t.value === tenantId)?.label;
 
   let sources: KnowledgeSourceView[] = [];
   let loadError: string | null = null;
-  if (params.tenantId) {
+  if (tenantId) {
     try {
       const result = await apiCall<{ data: KnowledgeSourceView[] }>(
         'GET',
-        `/studio/knowledge-sources?tenantId=${params.tenantId}`,
+        `/studio/knowledge-sources?tenantId=${tenantId}`,
         { cookieHeader: cookieHdr },
       );
       sources = result.body.data;
@@ -59,7 +71,7 @@ export default async function StudioKnowledgeSourcesPage({
   return (
     <Card variant="object" title={translate('studioKnowledge.title')}>
       <form method="get" className="vyra-content-filter-form">
-        <TenantSelect options={tenantOptions} defaultValue={params.tenantId} />
+        <TenantSelect options={tenantOptions} defaultValue={tenantId} />
         <button type="submit" className="vyra-button vyra-button-secondary">
           {translate('contentTracking.applyFilter')}
         </button>
@@ -72,21 +84,36 @@ export default async function StudioKnowledgeSourcesPage({
         </div>
       )}
 
-      {!params.tenantId ? (
+      {!tenantId ? (
         <p className="vyra-type-body-md">{translate('studioRequests.selectTenant')}</p>
-      ) : sources.length === 0 ? (
-        <p className="vyra-type-body-md">{translate('studioKnowledge.empty')}</p>
       ) : (
-        <ul className="vyra-knowledge-list">
-          {sources.map((source) => (
-            <li key={source.id} className="vyra-knowledge-row">
-              <span className="vyra-type-body-md">{source.kind}</span>
-              <span className="vyra-type-body-sm">{source.status}</span>
-              <span className="vyra-type-body-sm">{source.declaredContentType}</span>
-              {source.failureReason && <span className="vyra-type-body-sm">{source.failureReason}</span>}
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="vyra-type-body-sm" data-testid="knowledge-owning-tenant">
+            {translate('studioKnowledge.owningTenant', undefined, { tenant: tenantName ?? tenantId })}
+          </p>
+
+          <KnowledgeUpload tenantId={tenantId} />
+
+          {sources.length === 0 ? (
+            <p className="vyra-type-body-md">{translate('studioKnowledge.empty')}</p>
+          ) : (
+            <ul className="vyra-knowledge-list">
+              {sources.map((source) => {
+                const realStatus = source.status;
+                return (
+                  <li key={source.id} className="vyra-knowledge-row">
+                    <span className="vyra-type-body-md">{source.kind}</span>
+                    <StatusChip vocabulary="knowledge" state={toClosedSetStatus(realStatus)} />
+                    <span className="vyra-type-mono-sm">{realStatus}</span>
+                    <span className="vyra-type-body-sm">{source.declaredContentType}</span>
+                    {source.failureReason && <span className="vyra-type-body-sm">{source.failureReason}</span>}
+                    <SourceChunksDrawer tenantId={tenantId} sourceId={source.id} status={realStatus} />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </Card>
   );

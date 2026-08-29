@@ -263,7 +263,9 @@ export {
   findSourceById,
   insertChunks,
   linkRetrievalTraceToContentItem,
+  listChunksForSource,
   listSourcesByTenant,
+  listStatusHistory,
   reassignChunks,
   recordContentHash,
   recordRetrievalTrace,
@@ -287,4 +289,5 @@ export {
   type RetrievedChunk,
   type RetrieveChunksInput,
   type UpdateSourceStatusInput,
+  type SourceStatusHistoryEntry,
 } from './knowledge';

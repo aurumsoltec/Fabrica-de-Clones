@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Card, translate } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
+import { SetAsScopeButton } from './set-as-scope-button';
 
 /** P15.22/FF-17 — `GET /studio/tenants` is `ADMIN, OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-clients` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['ADMIN', 'OPERATIONS_MANAGER', 'SUPER_ADMIN'] };
@@ -49,6 +50,7 @@ export default async function StudioClientsPage() {
               </Link>
               <span className="vyra-type-body-sm">{tenant.slug}</span>
               <span className="vyra-type-body-sm">{tenant.status}</span>
+              <SetAsScopeButton tenantId={tenant.id} />
             </li>
           ))}
         </ul>

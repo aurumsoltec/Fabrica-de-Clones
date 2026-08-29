@@ -34,7 +34,7 @@ interface RetrievalTraceDetail {
 export default async function StudioKnowledgeTracePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenantId?: string; traceId?: string }>;
+  searchParams: Promise<{ tenantId?: string; traceId?: string; chunkId?: string }>;
 }) {
   const params = await searchParams;
   const jar = await cookies();
@@ -87,11 +87,23 @@ export default async function StudioKnowledgeTracePage({
           <h3 className="vyra-type-heading-sm">{translate('studioKnowledgeTrace.chunksTitle')}</h3>
           <ul className="vyra-retrieved-chunk-list">
             {trace.chunks.map((chunk) => (
-              <li key={chunk.chunkId} className="vyra-retrieved-chunk-row">
+              <li
+                key={chunk.chunkId}
+                className="vyra-retrieved-chunk-row"
+                data-highlighted={chunk.chunkId === params.chunkId || undefined}
+              >
                 <span className="vyra-type-body-sm">{chunk.score.toFixed(3)}</span>
                 <span className="vyra-type-body-md">
                   {chunk.text ?? translate('studioKnowledgeTrace.chunkDeleted')}
                 </span>
+                {/* AC-5 — "its source": no chunk-level source name is contracted (only sourceId,
+                    ADR-0036's retrieval-trace read), so this links to the source grid rather than
+                    fabricating a name. Absent entirely when the source was deleted (AC-6). */}
+                {chunk.sourceId && (
+                  <a className="vyra-type-body-sm" href={`/studio/knowledge/sources?tenantId=${params.tenantId}`}>
+                    {translate('studioKnowledgeTrace.viewSource')}
+                  </a>
+                )}
               </li>
             ))}
           </ul>

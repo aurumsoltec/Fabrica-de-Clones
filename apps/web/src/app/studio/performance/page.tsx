@@ -1,7 +1,11 @@
 import { cookies } from 'next/headers';
-import { Card, MultiLineChart, TextInput, translate, type ChartSeries } from '@vyra/ui';
+import { Card, MultiLineChart, translate, type ChartSeries } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
+import { TenantOptions, TenantSelect } from '../../../components/tenant-picker';
+import { resolveStudioTenantId } from '../../../lib/studio-scope';
+import { readStudioClientScope } from '../../../lib/session';
+import { CrossTenantPerformanceTable, type CrossTenantRow } from './cross-tenant-table';
 
 /** P15.22/FF-17 — mirrors `STUDIO_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = {
@@ -15,18 +19,20 @@ interface PerformanceEntry {
   capturedBucket: string;
   capturedAt: string;
   views: number | null;
+  tenantId?: string;
 }
 
 /**
- * P15.16 — `GET /studio/performance?tenantId=&...` (ADR-0036) is real: the
- * same snapshot-backed read as Portal's own `GET /performance` (FF-16: zero
- * provider calls), with an explicit `tenantId` a role-gated Studio operator
- * names.
+ * P22.10 — cross-tenant performance (§32.14, §12.4). `GET /studio/
+ * performance` with no `tenantId` (ADR-0037) folds cross-tenant, adding
+ * `tenantId` per row; a specific `tenantId` keeps the original single-
+ * tenant trend chart (P19.02, snapshot-age/gap semantics unchanged, AC-3).
+ * FF-16 — zero provider calls either way, unchanged from P15.16.
  */
 export default async function StudioPerformancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenantId?: string }>;
+  searchParams: Promise<{ tenantId?: string; cursor?: string }>;
 }) {
   const params = await searchParams;
   const jar = await cookies();
@@ -34,33 +40,32 @@ export default async function StudioPerformancePage({
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
+  const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
+  const tenantOptions = await TenantOptions(cookieHdr);
 
-  const lookupForm = (
+  const filterForm = (
     <form method="get" className="vyra-content-filter-form">
-      <TextInput name="tenantId" label={translate('studioPerformance.tenantIdLabel')} defaultValue={params.tenantId ?? ''} required />
+      <TenantSelect options={tenantOptions} defaultValue={tenantId} />
       <button type="submit" className="vyra-button vyra-button-secondary">
-        {translate('studioPerformance.lookupSubmit')}
+        {translate('contentTracking.applyFilter')}
       </button>
     </form>
   );
 
-  if (!params.tenantId) {
-    return (
-      <Card variant="panel" title={translate('studioPerformance.title')}>
-        {lookupForm}
-        <p className="vyra-type-body-md">{translate('studioPerformance.empty')}</p>
-      </Card>
-    );
-  }
-
   let entries: PerformanceEntry[] = [];
+  let pageTenantIds: string[] | null = null;
+  let nextCursor: string | null = null;
   let loadError: string | null = null;
   try {
-    const query = new URLSearchParams({ tenantId: params.tenantId });
-    const result = await apiCall<{ data: PerformanceEntry[] }>('GET', `/studio/performance?${query.toString()}`, {
-      cookieHeader: cookieHdr,
-    });
+    const query = new URLSearchParams();
+    if (tenantId) query.set('tenantId', tenantId);
+    else if (params.cursor) query.set('cursor', params.cursor);
+    const result = await apiCall<{ data: PerformanceEntry[]; pageTenantIds: string[] | null; nextCursor: string | null }>(
+      'GET', `/studio/performance?${query.toString()}`, { cookieHeader: cookieHdr },
+    );
     entries = result.body.data;
+    pageTenantIds = result.body.pageTenantIds;
+    nextCursor = result.body.nextCursor;
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
@@ -69,9 +74,48 @@ export default async function StudioPerformancePage({
     const presentation = errorPresentation(loadError);
     return (
       <Card variant="panel" title={translate('performance.loadErrorTitle')}>
-        {lookupForm}
+        {filterForm}
         <p className="vyra-type-body-md">{presentation?.message}</p>
         <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
+      </Card>
+    );
+  }
+
+  // Cross-tenant: a table with one row per tenant *on this page* (AC-5's
+  // cursor pagination — `pageTenantIds`, not the full `tenantOptions` list),
+  // explicit zeros for any page tenant absent from `entries` (AC-4) — never
+  // silently omitted.
+  if (!tenantId) {
+    const byTenant = new Map<string, PerformanceEntry[]>();
+    for (const entry of entries) {
+      const t = entry.tenantId ?? 'unknown';
+      if (!byTenant.has(t)) byTenant.set(t, []);
+      byTenant.get(t)!.push(entry);
+    }
+    const tenantLabel = (id: string) => tenantOptions.find((t) => t.value === id)?.label ?? id;
+    const rows: CrossTenantRow[] = (pageTenantIds ?? []).map((id) => {
+      const tenantEntries = byTenant.get(id) ?? [];
+      return {
+        tenantId: id,
+        tenantLabel: tenantLabel(id),
+        totalViews: tenantEntries.reduce((sum, e) => sum + (e.views ?? 0), 0),
+        platformCount: new Set(tenantEntries.map((e) => e.platform)).size,
+        lastCapturedAt: tenantEntries.length > 0
+          ? tenantEntries.reduce((latest, e) => (e.capturedAt > latest ? e.capturedAt : latest), tenantEntries[0]!.capturedAt)
+          : null,
+      };
+    });
+
+    return (
+      <Card variant="object" title={translate('studioPerformance.title')} eyebrow={translate('chart.indicative')}>
+        {filterForm}
+        <p className="vyra-type-body-sm">{translate('chart.indicativeExplanation')}</p>
+        <CrossTenantPerformanceTable rows={rows} />
+        {nextCursor && (
+          <a href={`/studio/performance?${new URLSearchParams({ cursor: nextCursor }).toString()}`}>
+            {translate('table.loadMore')}
+          </a>
+        )}
       </Card>
     );
   }
@@ -79,7 +123,7 @@ export default async function StudioPerformancePage({
   if (entries.length === 0) {
     return (
       <Card variant="panel" title={translate('studioPerformance.title')}>
-        {lookupForm}
+        {filterForm}
         <p className="vyra-type-body-md">{translate('studioPerformance.empty')}</p>
       </Card>
     );
@@ -104,7 +148,7 @@ export default async function StudioPerformancePage({
 
   return (
     <Card variant="object" title={translate('studioPerformance.title')}>
-      {lookupForm}
+      {filterForm}
       <MultiLineChart
         series={series}
         xLabel={translate('performance.xLabel')}

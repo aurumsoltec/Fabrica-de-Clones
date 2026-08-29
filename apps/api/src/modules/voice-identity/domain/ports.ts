@@ -16,6 +16,8 @@ export interface VoiceCloneRecord {
   revocationPropagationState: 'pending' | 'succeeded' | 'failed' | null;
   revocationAttempts: number;
   revocationLastError: string | null;
+  /** ADR-0037 (P22.09) — the identity-asset list's own timeline column. */
+  createdAt: Date;
 }
 
 export interface VoiceCloneRepository {

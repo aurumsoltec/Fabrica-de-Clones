@@ -69,6 +69,17 @@ export const consentStatusSchema = z.object({
 });
 export type ConsentStatus = z.infer<typeof consentStatusSchema>;
 
+/** `GET /studio/consents?tenantId=` — ADR-0037 (P22.09 AC-2). */
+export const studioListConsentsQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+});
+export type StudioListConsentsQuery = z.infer<typeof studioListConsentsQuerySchema>;
+
+export const studioConsentsResponseSchema = z.object({
+  data: z.array(consentStatusSchema),
+});
+export type StudioConsentsResponse = z.infer<typeof studioConsentsResponseSchema>;
+
 export const createIdentityOwnerRequestSchema = z.object({
   tenantId: z.string().uuid(),
   fullName: z.string().min(1),

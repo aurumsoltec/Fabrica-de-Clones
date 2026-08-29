@@ -17,6 +17,7 @@ import { SessionService } from './application/session.service';
 import { AuthController } from './infrastructure/auth.controller';
 import { ControlController } from './infrastructure/control.controller';
 import { ControlAdminController } from './infrastructure/control-admin.controller';
+import { StudioAuditController } from './infrastructure/studio-audit.controller';
 import { CsrfGuard } from './infrastructure/csrf.guard';
 import { SessionGuard } from './infrastructure/session.guard';
 import { PgIdentityUnitOfWork } from './infrastructure/identity-unit-of-work';
@@ -91,7 +92,7 @@ export class IdentityModule {
   static register(options: IdentityModuleOptions): DynamicModule {
     return {
       module: IdentityModule,
-      controllers: [AuthController, ControlController, ControlAdminController],
+      controllers: [AuthController, ControlController, ControlAdminController, StudioAuditController],
       providers: [
         { provide: DATABASE, useValue: options.database },
         { provide: IDENTITY_CONFIG, useValue: buildIdentityConfig(options.config, options.secrets) },

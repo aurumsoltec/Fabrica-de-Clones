@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ContentItemNotFoundError, ContentRequestNotFoundError, ScriptNotFoundError } from '../domain/errors';
+import {
+  ContentItemNotFoundError,
+  ContentRequestNotFoundError,
+  ScriptLockHeldError,
+  ScriptNotEditableError,
+  ScriptNotFoundError,
+} from '../domain/errors';
 import {
   CONTENT_UNIT_OF_WORK,
   type ContentItemRecord,
@@ -8,8 +14,12 @@ import {
   type GenerationAttemptSummary,
   type Page,
   type ScriptDetail,
+  type ScriptLock,
   type ScriptSummary,
 } from '../domain/ports';
+
+/** ADR-0037 (P22.02) — `T04`/`T07`'s own authoring window: a script exists and has not yet been accepted (`workflows-state-machines.md` §2.1). */
+const SCRIPT_AUTHORING_STATES: ReadonlySet<string> = new Set(['SCRIPTING', 'SCRIPT_REVIEW', 'REVISION_REQUESTED']);
 
 /**
  * `content` (module 8) — the read side of the content aggregates for the
@@ -66,6 +76,117 @@ export class ContentService {
     const script = await this.uow.run(tenantId, (repos) => repos.items.findCurrentScript(tenantId, contentItemId));
     if (!script) throw new ScriptNotFoundError(contentItemId);
     return script;
+  }
+
+  /**
+   * ADR-0037 (P22.02 AC-2, AC-3) — in-place edit of the current script's
+   * `body`. `wordCount`/`estimatedDurationSeconds` are always recomputed
+   * here from `newBody` and the caller-supplied speaking pace — never
+   * accepted from the request (AC-3's runtime estimate would otherwise be
+   * trivially spoofable). Editable only in the authoring window; anything
+   * else (already `SCRIPT_APPROVED` onward, or no script yet) refuses.
+   */
+  async updateScriptBody(
+    tenantId: string,
+    contentItemId: string,
+    newBody: string,
+    wordsPerMinute: number,
+    actor: { userId: string; type: 'portal' | 'internal' },
+    correlationId: string | null,
+  ): Promise<ScriptDetail> {
+    return this.uow.run(tenantId, async (repos) => {
+      const item = await repos.items.findById(tenantId, contentItemId);
+      if (!item) throw new ContentItemNotFoundError(contentItemId);
+      if (!SCRIPT_AUTHORING_STATES.has(item.state)) throw new ScriptNotEditableError(contentItemId, item.state);
+
+      const wordCount = newBody.split(/\s+/).filter(Boolean).length;
+      const estimatedDurationSeconds = Math.round((wordCount / wordsPerMinute) * 60);
+      const updated = await repos.items.updateCurrentScriptBody(tenantId, contentItemId, newBody, wordCount, estimatedDurationSeconds);
+      await repos.audit.write({
+        tenantId,
+        actorUserId: actor.userId,
+        actorType: actor.type,
+        action: 'script_body_edited',
+        subjectId: contentItemId,
+        correlationId,
+        metadata: { scriptId: updated.id, versionNumber: updated.versionNumber, wordCount },
+      });
+      return updated;
+    });
+  }
+
+  /** ADR-0037 (P22.02 AC-6) — read-only lock state, for the workspace to decide whether to render editable or read-only. */
+  async getScriptLock(tenantId: string, contentItemId: string): Promise<ScriptLock> {
+    const lock = await this.uow.run(tenantId, (repos) => repos.items.getScriptLock(tenantId, contentItemId));
+    if (!lock) throw new ContentItemNotFoundError(contentItemId);
+    return lock;
+  }
+
+  /**
+   * Acquires the lock if free, or is a no-op if already held by this same
+   * actor (re-opening the workspace never self-blocks) — refuses with
+   * `ScriptLockHeldError` when a *different* operator holds it, naming who.
+   */
+  async acquireScriptLock(
+    tenantId: string,
+    contentItemId: string,
+    actor: { userId: string; type: 'portal' | 'internal' },
+    correlationId: string | null,
+  ): Promise<ScriptLock> {
+    return this.uow.run(tenantId, async (repos) => {
+      const existing = await repos.items.getScriptLock(tenantId, contentItemId);
+      if (!existing) throw new ContentItemNotFoundError(contentItemId);
+      if (existing.lockedBy && existing.lockedBy !== actor.userId) {
+        throw new ScriptLockHeldError(contentItemId, existing.lockedBy);
+      }
+      if (existing.lockedBy === actor.userId) return existing; // already mine
+      const updated = await repos.items.setScriptLock(tenantId, contentItemId, actor.userId);
+      await repos.audit.write({
+        tenantId, actorUserId: actor.userId, actorType: actor.type,
+        action: 'script_lock_acquired', subjectId: contentItemId, correlationId, metadata: {},
+      });
+      return updated;
+    });
+  }
+
+  /** ASM-P22-03 — force-transfers the lock regardless of who holds it; always audited, naming the previous holder. */
+  async takeOverScriptLock(
+    tenantId: string,
+    contentItemId: string,
+    actor: { userId: string; type: 'portal' | 'internal' },
+    correlationId: string | null,
+  ): Promise<ScriptLock> {
+    return this.uow.run(tenantId, async (repos) => {
+      const existing = await repos.items.getScriptLock(tenantId, contentItemId);
+      if (!existing) throw new ContentItemNotFoundError(contentItemId);
+      const updated = await repos.items.setScriptLock(tenantId, contentItemId, actor.userId);
+      await repos.audit.write({
+        tenantId, actorUserId: actor.userId, actorType: actor.type,
+        action: 'script_lock_taken_over', subjectId: contentItemId, correlationId,
+        metadata: { previousHolder: existing.lockedBy },
+      });
+      return updated;
+    });
+  }
+
+  /** Only the current holder may release explicitly; releasing an already-unlocked item is a no-op. */
+  async releaseScriptLock(
+    tenantId: string,
+    contentItemId: string,
+    actor: { userId: string; type: 'portal' | 'internal' },
+    correlationId: string | null,
+  ): Promise<void> {
+    await this.uow.run(tenantId, async (repos) => {
+      const existing = await repos.items.getScriptLock(tenantId, contentItemId);
+      if (!existing) throw new ContentItemNotFoundError(contentItemId);
+      if (!existing.lockedBy) return;
+      if (existing.lockedBy !== actor.userId) throw new ScriptLockHeldError(contentItemId, existing.lockedBy);
+      await repos.items.setScriptLock(tenantId, contentItemId, null);
+      await repos.audit.write({
+        tenantId, actorUserId: actor.userId, actorType: actor.type,
+        action: 'script_lock_released', subjectId: contentItemId, correlationId, metadata: {},
+      });
+    });
   }
 
   /** P15.06 AC-3 — "the screen states that approval was applied by policy." */

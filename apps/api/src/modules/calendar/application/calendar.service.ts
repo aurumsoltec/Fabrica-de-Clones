@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { withTenant, type VyraDatabase } from '@vyra/database';
-import type { CalendarEntry } from '@vyra/contracts';
+import { withClient, withTenant, type VyraDatabase } from '@vyra/database';
+import type { CalendarEntry, StudioCalendarEntry } from '@vyra/contracts';
 import { DATABASE } from '../../../common/database/database.tokens';
 
 interface CalendarRow {
@@ -13,6 +13,7 @@ interface CalendarRow {
   status: 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled';
   mode: 'auto' | 'manual';
   external_post_id: string | null;
+  last_error_class: string | null;
 }
 
 /**
@@ -31,7 +32,7 @@ export class CalendarService {
     return withTenant(this.database, { tenantId }, async (tx) => {
       const result = await tx.client.query<CalendarRow>(
         `SELECT sp.id, sp.content_item_id, sp.channel_id, sc.platform, ci.campaign_id,
-                sp.scheduled_for, sp.status, sp.mode, sp.external_post_id
+                sp.scheduled_for, sp.status, sp.mode, sp.external_post_id, sp.last_error_class
            FROM scheduled_publication sp
            JOIN social_connection sc ON sc.tenant_id = sp.tenant_id AND sc.id = sp.channel_id
            JOIN content_item ci ON ci.tenant_id = sp.tenant_id AND ci.id = sp.content_item_id
@@ -41,6 +42,27 @@ export class CalendarService {
       );
       return result.rows.map(toEntry);
     });
+  }
+
+  /**
+   * ADR-0037 (P22.07/P22.08) — cross-tenant fold over `listInRange`, one
+   * already-authorized per-tenant query per known tenant (the `studio-ops.
+   * controller.ts` `queues()` pattern), each row carrying its own
+   * `tenantId` since the Portal shape has nowhere to put it.
+   */
+  async listAcrossTenants(from: Date, to: Date): Promise<StudioCalendarEntry[]> {
+    const tenantIds = await withClient(this.database, async (client) => {
+      const result = await client.query<{ id: string }>('SELECT id FROM tenant');
+      return result.rows.map((r) => r.id);
+    });
+
+    const out: StudioCalendarEntry[] = [];
+    for (const tenantId of tenantIds) {
+      const entries = await this.listInRange(tenantId, from, to);
+      for (const entry of entries) out.push({ ...entry, tenantId });
+    }
+    out.sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
+    return out;
   }
 }
 
@@ -55,5 +77,6 @@ function toEntry(r: CalendarRow): CalendarEntry {
     status: r.status,
     mode: r.mode,
     externalPostId: r.external_post_id,
+    lastErrorClass: r.last_error_class,
   };
 }

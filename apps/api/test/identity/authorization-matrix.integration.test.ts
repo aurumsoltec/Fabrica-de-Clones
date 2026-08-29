@@ -592,6 +592,10 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/studio/qa-queue':
       return request(t.server).get('/api/v1/studio/qa-queue').set(cookie);
 
+    // ADR-0037 — P22.06 AC-3 tenant QA checklist configuration.
+    case 'GET /api/v1/studio/qa-checklist':
+      return request(t.server).get('/api/v1/studio/qa-checklist').query({ tenantId: randomUUID() }).set(cookie);
+
     case 'GET /api/v1/studio/retrieval-traces/:id':
       return request(t.server)
         .get(`/api/v1/studio/retrieval-traces/${randomUUID()}`)
@@ -604,6 +608,134 @@ async function callAs(role: RoleToken, routeKey: string) {
         .set(cookie)
         .set(csrf)
         .send({ tenantId: randomUUID() });
+
+    // ── ADR-0037 — P22 dependency closure additive routes ───────────────────
+    case 'GET /api/v1/studio/generation-jobs':
+      return request(t.server).get('/api/v1/studio/generation-jobs').set(cookie);
+
+    case 'PATCH /api/v1/studio/content-items/:id/script':
+      return request(t.server)
+        .patch(`/api/v1/studio/content-items/${randomUUID()}/script`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), body: 'hello' });
+
+    case 'POST /api/v1/studio/content-items/:id/schedule':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/schedule`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), channelId: randomUUID(), scheduledFor: new Date(Date.now() + 60_000).toISOString() });
+
+    case 'DELETE /api/v1/studio/scheduled-publications/:id':
+      return request(t.server)
+        .delete(`/api/v1/studio/scheduled-publications/${randomUUID()}`)
+        .query({ tenantId: randomUUID() })
+        .set(cookie)
+        .set(csrf);
+
+    case 'GET /api/v1/studio/social-connections':
+      return request(t.server).get('/api/v1/studio/social-connections').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/content-requests':
+      return request(t.server).get('/api/v1/studio/content-requests').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/digital-twins':
+      return request(t.server).get('/api/v1/studio/digital-twins').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/voice-clones':
+      return request(t.server).get('/api/v1/studio/voice-clones').query({ tenantId: randomUUID() }).set(cookie);
+
+    // ── P22 final closure — additive gap-closure routes ──────────────────────
+    case 'POST /api/v1/studio/knowledge-sources/upload-url':
+      return request(t.server)
+        .post('/api/v1/studio/knowledge-sources/upload-url')
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), contentType: 'application/pdf', maxByteLength: 1_000_000 });
+
+    case 'POST /api/v1/studio/knowledge-sources':
+      return request(t.server)
+        .post('/api/v1/studio/knowledge-sources')
+        .set(cookie)
+        .set(csrf)
+        .send({
+          tenantId: randomUUID(),
+          kind: 'document',
+          origin: 'link',
+          declaredContentType: 'application/pdf',
+          declaredByteSize: 1024,
+          sourceRef: 'https://example.invalid/matrix-test.pdf',
+        });
+
+    case 'GET /api/v1/studio/knowledge-sources/:id/chunks':
+      return request(t.server)
+        .get(`/api/v1/studio/knowledge-sources/${randomUUID()}/chunks`)
+        .query({ tenantId: randomUUID() })
+        .set(cookie);
+
+    case 'GET /api/v1/studio/consents':
+      return request(t.server).get('/api/v1/studio/consents').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'POST /api/v1/studio/content-items/:id/qa-claim':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/qa-claim`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID() });
+
+    case 'POST /api/v1/studio/content-items/:id/qa-release':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/qa-release`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID() });
+
+    case 'GET /api/v1/studio/content-items/:id/media/signed-url':
+      return request(t.server)
+        .get(`/api/v1/studio/content-items/${randomUUID()}/media/signed-url`)
+        .query({ tenantId: randomUUID() })
+        .set(cookie);
+
+    case 'PATCH /api/v1/studio/scheduled-publications/:id':
+      return request(t.server)
+        .patch(`/api/v1/studio/scheduled-publications/${randomUUID()}`)
+        .set(cookie)
+        .set(csrf)
+        .send({ tenantId: randomUUID(), scheduledFor: new Date(Date.now() + 60_000).toISOString() });
+
+    case 'GET /api/v1/studio/queues/:queue/dlq':
+      return request(t.server).get('/api/v1/studio/queues/publish/dlq').set(cookie);
+
+    case 'GET /api/v1/studio/unscheduled-items':
+      return request(t.server).get('/api/v1/studio/unscheduled-items').set(cookie);
+
+    case 'GET /api/v1/studio/identity-versions':
+      return request(t.server).get('/api/v1/studio/identity-versions').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'GET /api/v1/studio/audit':
+      return request(t.server).get('/api/v1/studio/audit').query({ tenantId: randomUUID() }).set(cookie);
+
+    case 'POST /api/v1/studio/content-items/:id/script/lock':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/script/lock`)
+        .set(cookie).set(csrf).send({ tenantId: randomUUID() });
+
+    case 'POST /api/v1/studio/content-items/:id/script/take-over':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/script/take-over`)
+        .set(cookie).set(csrf).send({ tenantId: randomUUID() });
+
+    case 'POST /api/v1/studio/content-items/:id/script/release':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/script/release`)
+        .set(cookie).set(csrf).send({ tenantId: randomUUID() });
+
+    case 'GET /api/v1/studio/content-items/:id/generation-attempts':
+      return request(t.server)
+        .get(`/api/v1/studio/content-items/${randomUUID()}/generation-attempts`)
+        .query({ tenantId: randomUUID() })
+        .set(cookie);
 
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
@@ -674,18 +806,30 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/studio/content-items/:id/qa': onlyFor(['QA_REVIEWER']),
   'POST /api/v1/studio/content-items/:id/ingestion/retry': onlyFor(['OPERATIONS_MANAGER']),
   'POST /api/v1/studio/content-items/:id/requeue': onlyFor(['OPERATIONS_MANAGER']),
+  // ADR-0037 (P22.02, P22.05, P22.09) — explicit tenantId.
+  'PATCH /api/v1/studio/content-items/:id/script': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/generation-jobs': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/content-requests': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/digital-twins': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/voice-clones': onlyFor(['OPERATIONS_MANAGER']),
 
   // ── P13 — calendar, scheduling, social connections ──────────────────────
   'GET /api/v1/calendar': onlyFor(['portal_user']),
-  'GET /api/v1/studio/calendar': onlyFor(['OPERATIONS_MANAGER']),
+  // ADR-0037 (P22.07/P22.08) — PUBLISHER added: Distribution is that role's own screen family.
+  'GET /api/v1/studio/calendar': onlyFor(['OPERATIONS_MANAGER', 'PUBLISHER']),
   'POST /api/v1/content-items/:id/schedule': onlyFor(['portal_user', 'PUBLISHER']),
   'DELETE /api/v1/scheduled-publications/:id': onlyFor(['portal_user', 'PUBLISHER']),
   'GET /api/v1/social-connections': onlyFor(['portal_user']),
   'POST /api/v1/social-connections/:platform/start': onlyFor(['portal_user']),
   'DELETE /api/v1/social-connections/:id': onlyFor(['portal_user']),
+  // ADR-0037 (P22.07) — Studio-side dispatchers/reads, explicit tenantId.
+  'POST /api/v1/studio/content-items/:id/schedule': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
+  'DELETE /api/v1/studio/scheduled-publications/:id': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/social-connections': onlyFor(['OPERATIONS_MANAGER', 'PUBLISHER']),
 
   // ── P14 — performance read path ──────────────────────────────────────────
   'GET /api/v1/performance': onlyFor(['portal_user']),
+  // ADR-0037 (P22.10) — cross-tenant fold; guard unchanged.
   'GET /api/v1/studio/performance': onlyFor(['OPERATIONS_MANAGER']),
 
   // ── P15 gap closure — commercial (api-contracts.md §3.5, §5) ────────────
@@ -726,8 +870,27 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'GET /api/v1/studio/content-items/:id/script': onlyFor(['OPERATIONS_MANAGER']),
   'GET /api/v1/consents/:id': allFor('deny'),
   'GET /api/v1/studio/qa-queue': onlyFor(['QA_REVIEWER']),
+  'GET /api/v1/studio/qa-checklist': onlyFor(['QA_REVIEWER']),
   'GET /api/v1/studio/retrieval-traces/:id': onlyFor(['CONTENT_STRATEGIST']),
   'POST /api/v1/studio/generation-attempts/:id/reconcile': onlyFor(['OPERATIONS_MANAGER']),
+
+  // ── P22 final closure — additive gap-closure routes ──────────────────────
+  'POST /api/v1/studio/knowledge-sources/upload-url': onlyFor(['CONTENT_STRATEGIST']),
+  'POST /api/v1/studio/knowledge-sources': onlyFor(['CONTENT_STRATEGIST']),
+  'GET /api/v1/studio/knowledge-sources/:id/chunks': onlyFor(['CONTENT_STRATEGIST']),
+  'GET /api/v1/studio/consents': onlyFor(['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN']),
+  'POST /api/v1/studio/content-items/:id/qa-claim': onlyFor(['QA_REVIEWER']),
+  'POST /api/v1/studio/content-items/:id/qa-release': onlyFor(['QA_REVIEWER']),
+  'GET /api/v1/studio/content-items/:id/media/signed-url': onlyFor(['QA_REVIEWER', 'OPERATIONS_MANAGER']),
+  'PATCH /api/v1/studio/scheduled-publications/:id': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/queues/:queue/dlq': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/unscheduled-items': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/identity-versions': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/audit': onlyFor(['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN']),
+  'POST /api/v1/studio/content-items/:id/script/lock': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/content-items/:id/script/take-over': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/content-items/:id/script/release': onlyFor(['OPERATIONS_MANAGER']),
+  'GET /api/v1/studio/content-items/:id/generation-attempts': onlyFor(['OPERATIONS_MANAGER']),
 };
 
 interface ManifestRoute {

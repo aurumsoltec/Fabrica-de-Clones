@@ -82,6 +82,21 @@ const T17: TransitionDeclaration<T17Input> = {
       mode: ctx.input.mode ?? 'manual',
     });
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'SCHEDULED' });
+    // P22.01/P22.09 AC-7 — an internal actor scheduling on a tenant's behalf
+    // (PUBLISHER, via the Studio dispatcher) is exactly what the client-
+    // scope banner gates; a portal user's own self-service schedule is not
+    // "on behalf of" anyone and writes nothing here.
+    if (ctx.actor.kind === 'user' && ctx.actor.type === 'internal') {
+      await ctx.repos.audit.write({
+        tenantId: ctx.tx.tenantId,
+        actorUserId: ctx.actor.userId,
+        actorType: 'internal',
+        action: 'content_item.scheduled_on_behalf',
+        subjectId: ctx.item!.id,
+        correlationId: ctx.correlationId,
+        metadata: { channelId: ctx.input.channelId, scheduledFor: ctx.input.scheduledFor, publicationId: publication.id },
+      });
+    }
     return { item, data: { publicationId: publication.id } };
   },
   events: (ctx, result) => [

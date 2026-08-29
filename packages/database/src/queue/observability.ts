@@ -1,6 +1,6 @@
 import { GetQueueUrlCommand, type SQSClient } from '@aws-sdk/client-sqs';
 import { dlqNameFor, type QueueName } from './config';
-import { getQueueAttributes } from './messages';
+import { getQueueAttributes, receiveMessages } from './messages';
 
 /**
  * Read-only queue depth/in-flight/DLQ-depth (ADR-0036, P15.13 dependency
@@ -69,4 +69,50 @@ export async function getQueueDepthMetrics(client: SQSClient, queue: QueueName):
 
 export async function getAllQueueDepthMetrics(client: SQSClient, queues: readonly QueueName[]): Promise<QueueDepthResult[]> {
   return Promise.all(queues.map((q) => getQueueDepthMetrics(client, q)));
+}
+
+/**
+ * ADR-0037 (P22.05 AC-5) — a safe, redacted DLQ message-level read: only the
+ * SQS-provided envelope metadata (age, delivery attempts, the `errorClass`
+ * message attribute `moveToDlq` itself always sets) and, when the message
+ * body is a JSON object carrying a `correlationId` field (this codebase's
+ * own envelope convention), that one field alone. The rest of the body is
+ * never returned — `bodyRedacted: true` states the omission rather than
+ * silently leaving it out. `VisibilityTimeout: 0` (an explicit peek) so
+ * inspecting the DLQ never delays a later real redrive.
+ */
+export interface DlqMessageSummary {
+  receiveCount: number;
+  ageMs: number | null;
+  errorClass: string | null;
+  correlationId: string | null;
+  bodyRedacted: true;
+}
+
+export type DlqPeekResult =
+  | { available: true; messages: DlqMessageSummary[] }
+  | { available: false; reason: string };
+
+export async function peekDlqMessages(client: SQSClient, queue: QueueName, maxMessages = 10): Promise<DlqPeekResult> {
+  const dlqUrl = await resolveQueueUrl(client, dlqNameFor(queue));
+  if (!dlqUrl) return { available: false, reason: 'DLQ not provisioned' };
+
+  try {
+    const messages = await receiveMessages(client, dlqUrl, { maxMessages, visibilityTimeoutSeconds: 0 });
+    return {
+      available: true,
+      messages: messages.map((m) => ({
+        receiveCount: m.approximateReceiveCount,
+        ageMs: m.sentTimestamp ? Date.now() - m.sentTimestamp : null,
+        errorClass: m.errorClass,
+        correlationId:
+          m.body && typeof m.body === 'object' && 'correlationId' in m.body && typeof (m.body as { correlationId: unknown }).correlationId === 'string'
+            ? (m.body as { correlationId: string }).correlationId
+            : null,
+        bodyRedacted: true,
+      })),
+    };
+  } catch (error) {
+    return { available: false, reason: error instanceof Error ? error.message : 'SQS request failed' };
+  }
 }

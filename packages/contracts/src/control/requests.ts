@@ -92,6 +92,27 @@ export const controlAuditResponseSchema = z.object({
 });
 export type ControlAuditResponse = z.infer<typeof controlAuditResponseSchema>;
 
+/**
+ * `GET /studio/audit?tenantId=` — ADR-0037 (P22.09 AC-1/AC-7). The client
+ * detail Audit tab's own read: single-tenant (RLS-scoped, never the
+ * platform-wide bypass `GET /control/audit` uses), so OPERATIONS_MANAGER —
+ * who cannot reach the SUPER_ADMIN-only Control route — can still see this
+ * one tenant's own trail.
+ */
+export const studioAuditQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+  subjectId: z.string().min(1).optional(),
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type StudioAuditQuery = z.infer<typeof studioAuditQuerySchema>;
+
+export const studioAuditResponseSchema = z.object({
+  data: z.array(auditRecordViewSchema),
+  nextCursor: z.string().nullable(),
+});
+export type StudioAuditResponse = z.infer<typeof studioAuditResponseSchema>;
+
 // ── integrations (GET /control/integrations?tenantId=) — P15.19, ADR-0036 ──
 
 /**

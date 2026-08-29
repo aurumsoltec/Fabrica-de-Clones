@@ -56,6 +56,20 @@ export class DigitalIdentityService {
     });
   }
 
+  /**
+   * `GET /studio/identity-versions?tenantId=` — ADR-0037 (P22.09 AC-4). The
+   * full history (active and superseded) across all five elements, for the
+   * twin/voice screens' identity version timeline. No tenant `digital_identity`
+   * row yet (nothing ever versioned) is an empty timeline, not an error.
+   */
+  async getVersionHistory(tenantId: string): Promise<IdentityVersionRecord[]> {
+    return this.uow.run(tenantId, async (repos) => {
+      const identity = await repos.identities.find(tenantId);
+      if (!identity) return [];
+      return repos.versions.findAllForTenant(tenantId, identity.id);
+    });
+  }
+
   /** P5.03 AC-2, EX-P5-03a — provenance: which version was active at `at`. */
   async getVersionActiveAt(
     tenantId: string,
