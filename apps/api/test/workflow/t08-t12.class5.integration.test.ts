@@ -471,6 +471,14 @@ describe('T12 — RENDERING -> FAILED (no completed billable generation)', () =>
     expect(advanced.state).toBe('FAILED');
     const reservation = await admin.query(`SELECT status FROM usage_reservation WHERE tenant_id = $1 AND content_item_id = $2`, [fixture.tenantId, item.id]);
     expect(reservation.rows[0].status).toBe('released');
+
+    // P16.06 AC-1 — "generation failed" is one of FR-NT01's eight triggers.
+    const notified = await admin.query(
+      `SELECT recipient_ref, status FROM notification WHERE tenant_id = $1 AND kind = 'generation_failed'`,
+      [fixture.tenantId],
+    );
+    expect(notified.rowCount).toBe(1);
+    expect(notified.rows[0].recipient_ref).toBe(fixture.portalUserId);
   });
 
   it('denied actor: portal user', async () => {

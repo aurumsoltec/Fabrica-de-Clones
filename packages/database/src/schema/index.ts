@@ -149,3 +149,10 @@ export {
   type KnowledgeSourceRow,
   type RetrievalTraceRow,
 } from './knowledge';
+
+export {
+  notification,
+  notificationKind,
+  notificationStatus,
+  type NotificationRow,
+} from './notification';

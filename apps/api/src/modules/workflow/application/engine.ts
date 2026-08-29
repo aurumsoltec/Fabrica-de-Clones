@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { writeDomainEvent, withIdempotencyKey } from '@vyra/database';
+import { createNotification, writeDomainEvent, withIdempotencyKey, type TenantTransaction } from '@vyra/database';
 import type { TransitionActor } from '../domain/actor';
 import type { ContentItemRow } from '../domain/content-item';
 import {
@@ -108,6 +108,26 @@ export class WorkflowEngine {
             });
           }
 
+          // P16.06 AC-1 — four of FR-NT01's eight triggers are content-item
+          // transitions; every one routes through `NotificationProvider`
+          // (`createNotification` writes the row plus its own outbox event)
+          // rather than any transition file constructing one itself, so the
+          // dispatch rule lives once, here, at the one place every trigger
+          // already passes through.
+          const notificationTrigger = NOTIFICATION_TRIGGERS[declaration.id];
+          if (notificationTrigger) {
+            const recipient = await resolveContentRequester(tx, result.item.requestId);
+            if (recipient) {
+              await createNotification(tx, {
+                kind: notificationTrigger.kind,
+                recipientRef: recipient,
+                payload: notificationTrigger.payload(result.item),
+                correlationId: params.correlationId,
+                causationId: params.causationId ?? null,
+              });
+            }
+          }
+
           return result.item;
         },
       );
@@ -123,6 +143,37 @@ export class WorkflowEngine {
       return fresh ?? outcome;
     });
   }
+}
+
+/**
+ * `prd.md` FR-NT01's content-item-transition triggers. The four not listed
+ * here (low provider balance, social integration expiring, Voice Clone
+ * ready, Digital Twin active) have no content item to key off and are
+ * dispatched from their own owning module (`P16.05`'s balance sync,
+ * `worker-social`'s token refresh, and governance's voice/twin lifecycles).
+ */
+const NOTIFICATION_TRIGGERS: Partial<
+  Record<string, { kind: 'script_awaiting_approval' | 'video_awaiting_approval' | 'generation_failed' | 'content_published'; payload: (item: ContentItemRow) => Record<string, unknown> }>
+> = {
+  T04: { kind: 'script_awaiting_approval', payload: (item) => ({ contentItemId: item.id }) },
+  T13: { kind: 'video_awaiting_approval', payload: (item) => ({ contentItemId: item.id }) },
+  T12: { kind: 'generation_failed', payload: (item) => ({ contentItemId: item.id }) },
+  T19: { kind: 'content_published', payload: (item) => ({ contentItemId: item.id }) },
+};
+
+/**
+ * `content_request.requested_by` for the item's own request — the recipient
+ * every content-item-shaped notification goes to (the portal user who asked
+ * for the content in the first place). A raw query rather than a new
+ * repository method: `tx` is already the transition's own transaction,
+ * RLS-scoped to this tenant, and this is the only caller that needs it.
+ */
+async function resolveContentRequester(tx: TenantTransaction, requestId: string): Promise<string | null> {
+  const result = await tx.client.query<{ requested_by: string }>(
+    'SELECT requested_by FROM content_request WHERE id = $1',
+    [requestId],
+  );
+  return result.rows[0]?.requested_by ?? null;
 }
 
 function assertFromStateEligible(

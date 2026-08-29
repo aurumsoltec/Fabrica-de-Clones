@@ -54,6 +54,9 @@ export const DOMAIN_EVENT_NAMES = [
   'KnowledgeSourceReceived',
   'KnowledgeSourceIngested',
   'KnowledgeSourceFailed',
+
+  /** ADR-0027, P16.06 — every FR-NT01 trigger routes through `NotificationProvider`; this is the outbox event a `notification` row carries alongside it. */
+  'NotificationCreated',
 ] as const;
 
 export type DomainEventName = (typeof DOMAIN_EVENT_NAMES)[number];
