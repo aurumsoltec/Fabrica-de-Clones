@@ -145,6 +145,16 @@ export class ConsentService {
     return null;
   }
 
+  /** ADR-0037 (P22.09 AC-2) — every consent for the tenant, each with its computed `active` status (same `isConsentActive` P5.01 AC-3 already uses). */
+  async listForTenant(tenantId: string, now: Date = new Date()) {
+    const consents = await this.uow.run(tenantId, (repos) => repos.consents.listByTenant(tenantId));
+    return consents.map((consent) => ({
+      consent,
+      active: isConsentActive(consent, now),
+      inactiveReason: consentInactiveReason(consent, now),
+    }));
+  }
+
   /** P5.02 AC-3 — guards rights exercisable only by the identity owner. */
   async assertIsIdentityOwner(tenantId: string, userId: string): Promise<void> {
     const has = await this.uow.run(tenantId, (repos) => repos.identityOwners.hasIdentityOwnerGrant(tenantId, userId));

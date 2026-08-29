@@ -6,14 +6,22 @@ import {
   registerKnowledgeSourceRequestSchema,
   retrievalTraceDetailSchema,
   studioListKnowledgeSourcesQuerySchema,
+  studioRegisterKnowledgeSourceRequestSchema,
   studioRetrievalTraceQuerySchema,
+  studioSourceChunksQuerySchema,
+  studioSourceChunksResponseSchema,
+  studioUploadUrlRequestSchema,
   uploadUrlRequestSchema,
   uploadUrlResponseSchema,
   type KnowledgeSourceView,
   type ListKnowledgeSourcesQuery,
   type RegisterKnowledgeSourceRequest,
   type StudioListKnowledgeSourcesQuery,
+  type StudioRegisterKnowledgeSourceRequest,
   type StudioRetrievalTraceQuery,
+  type StudioSourceChunksQuery,
+  type StudioSourceChunksResponse,
+  type StudioUploadUrlRequest,
   type UploadUrlRequest,
   type UploadUrlResponse,
 } from '@vyra/contracts';
@@ -134,6 +142,60 @@ export class KnowledgeController {
   ): Promise<{ data: KnowledgeSourceView[] }> {
     const rows = await this.knowledge.listSources(query.tenantId, query);
     return { data: rows.map(toView) };
+  }
+
+  /**
+   * `POST /studio/knowledge-sources/upload-url` — ADR-0037 (P22.04 AC-3).
+   * Same presigned target as the Portal route, targeting the request's
+   * explicit `tenantId` (§4's own convention) rather than the caller's own
+   * session (an internal actor has none). No parser runs in the browser —
+   * this issues a presigned PUT the operator's browser uses directly; P9's
+   * real ingestion pipeline is what parses the object once uploaded.
+   */
+  @Post('studio/knowledge-sources/upload-url')
+  @HttpCode(201)
+  @Guard(authenticatedRoute(['CONTENT_STRATEGIST'], { note: 'ADR-0037 — presigned upload target, explicit tenantId.' }))
+  async studioUploadUrl(
+    @ContractBody(studioUploadUrlRequestSchema) body: StudioUploadUrlRequest,
+  ): Promise<UploadUrlResponse> {
+    const target = await this.storage.createUploadTarget({
+      kind: `knowledge-source/${body.tenantId}`,
+      contentType: body.contentType,
+      maxByteLength: body.maxByteLength,
+      ttlSeconds: this.uploadTtlSeconds,
+    });
+    return uploadUrlResponseSchema.parse({
+      url: target.url,
+      expiresAt: target.expiresAt,
+      requiredHeaders: target.requiredHeaders,
+      sourceRef: target.ref.externalId,
+    });
+  }
+
+  /** `POST /studio/knowledge-sources` — ADR-0037 (P22.04 AC-3). Same registration as the Portal route, explicit `tenantId`. */
+  @Post('studio/knowledge-sources')
+  @HttpCode(201)
+  @Guard(authenticatedRoute(['CONTENT_STRATEGIST'], { note: 'ADR-0037 — register uploaded/linked object, explicit tenantId.' }))
+  async studioRegister(
+    @CurrentActor() actor: CurrentActorType,
+    @ContractBody(studioRegisterKnowledgeSourceRequestSchema) body: StudioRegisterKnowledgeSourceRequest,
+  ): Promise<{ id: string }> {
+    const { tenantId, ...rest } = body;
+    return this.knowledge.registerSource(tenantId, actor.userId, currentCorrelationId() ?? 'unknown', rest);
+  }
+
+  /** `GET /studio/knowledge-sources/{id}/chunks?tenantId=` — ADR-0037 (P22.04 AC-4): chunk preview and coverage summary for the source drawer. */
+  @Get('studio/knowledge-sources/:id/chunks')
+  @Guard(authenticatedRoute(['CONTENT_STRATEGIST'], { note: 'ADR-0037 — chunk preview, explicit tenantId.' }))
+  async studioSourceChunks(
+    @Param('id') id: string,
+    @ContractQuery(studioSourceChunksQuerySchema) query: StudioSourceChunksQuery,
+  ): Promise<StudioSourceChunksResponse> {
+    const { chunks, totalChunks } = await this.knowledge.getSourceChunks(query.tenantId, id);
+    return studioSourceChunksResponseSchema.parse({
+      data: chunks.map((c) => ({ id: c.id, ordinal: c.ordinal, text: c.text })),
+      totalChunks,
+    });
   }
 
   /**

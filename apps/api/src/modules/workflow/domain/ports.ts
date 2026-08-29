@@ -202,6 +202,8 @@ export interface PublicationRepository {
   markPublished(tenantId: string, id: string, externalPostId: string): Promise<void>;
   markFailed(tenantId: string, id: string, errorClass: string): Promise<void>;
   cancel(tenantId: string, id: string): Promise<void>;
+  /** ADR-0037 (P22.08 AC-4) — moves an already-scheduled, still-`scheduled` (not yet dispatched) publication to a new time; a plain data update, never a `content_item.state` write (FF-06 unaffected). */
+  reschedule(tenantId: string, id: string, scheduledFor: Date): Promise<ScheduledPublicationRecord | null>;
 }
 
 // ── audit (mirrors the P5 governance pattern) ───────────────────────────────

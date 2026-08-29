@@ -131,6 +131,14 @@ export class PgConsentRepository implements ConsentRepository {
     return result.rows[0] ? toConsent(result.rows[0]) : null;
   }
 
+  async listByTenant(tenantId: string): Promise<ConsentRecord[]> {
+    const result = await this.client.query<ConsentRow>(
+      `SELECT ${CONSENT_COLUMNS} FROM consent WHERE tenant_id = $1 ORDER BY granted_at DESC`,
+      [tenantId],
+    );
+    return result.rows.map(toConsent);
+  }
+
   async insert(record: {
     id: string;
     tenantId: string;

@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   contentItemSchema,
@@ -8,21 +8,28 @@ import {
   mediaAssetViewSchema,
   qaVerdictRequestSchema,
   rejectRequestSchema,
+  qaClaimRequestSchema,
+  qaClaimStateSchema,
   scheduleContentItemRequestSchema,
+  studioContentItemMediaQuerySchema,
   studioIngestionRetryRequestSchema,
   studioScheduleContentItemRequestSchema,
   studioCancelScheduleQuerySchema,
+  studioRescheduleRequestSchema,
   type ContentItemView,
   type ContentRequestView,
   type CreateContentRequest,
   type DownloadUrlResponse,
   type MediaAssetView,
+  type QaClaimRequest,
   type QaVerdictRequest,
   type RejectRequest,
+  type StudioContentItemMediaQuery,
   type ScheduleContentItemRequest,
   type StudioIngestionRetryRequest,
   type StudioScheduleContentItemRequest,
   type StudioCancelScheduleQuery,
+  type StudioRescheduleRequest,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
@@ -270,6 +277,31 @@ export class WorkflowController {
     });
   }
 
+  /**
+   * `PATCH /studio/scheduled-publications/{id}` — ADR-0037 (P22.08 AC-4):
+   * drag-to-reschedule's server authority. Only a row still `scheduled`
+   * (not yet dispatched) may move — `PgPublicationRepository.reschedule`'s
+   * own `WHERE status = 'scheduled'` guard, never a client-side mutation.
+   */
+  @Patch('studio/scheduled-publications/:id')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — reschedule, explicit tenantId.' }))
+  async studioReschedule(
+    @Param('id') id: string,
+    @ContractBody(studioRescheduleRequestSchema) body: StudioRescheduleRequest,
+  ) {
+    return withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const repo = new PgPublicationRepository(tx.client);
+      const existing = await repo.findById(body.tenantId, id);
+      if (!existing) throw AppError.notFound();
+      const updated = await repo.reschedule(body.tenantId, id, new Date(body.scheduledFor));
+      if (!updated) {
+        throw new AppError('state_transition_not_allowed', { detail: `publication is ${existing.status}, not reschedulable` });
+      }
+      return { id: updated.id, scheduledFor: updated.scheduledFor.toISOString(), status: updated.status };
+    });
+  }
+
   private async runScriptDecision(
     transitionId: 'T05' | 'T06',
     actor: CurrentActorType,
@@ -339,6 +371,41 @@ export class WorkflowController {
       // NG1 — PROVIDER_MODE=mock only until a live storage adapter exists;
       // `vendor` does not affect `createSignedRead`'s mock behaviour
       // (packages/providers/src/mock/adapters.ts).
+      const signed = await this.storage.createSignedRead({
+        asset: { vendor: 'mock', externalId: s3Key },
+        ttlSeconds: this.signedUrlTtlSeconds,
+      });
+      return signed;
+    });
+  }
+
+  /**
+   * `GET /studio/content-items/{id}/media/signed-url?tenantId=` — ADR-0037
+   * (P22.06 AC-1). Same signed-read issuance as `signedMediaUrl` above,
+   * explicit `tenantId` — an internal `QA_REVIEWER` session has none of its
+   * own to derive from.
+   */
+  @Get('studio/content-items/:id/media/signed-url')
+  @Guard(authenticatedRoute(['QA_REVIEWER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — media access, explicit tenantId.' }))
+  async studioSignedMediaUrl(
+    @Param('id') id: string,
+    @ContractQuery(studioContentItemMediaQuerySchema) query: StudioContentItemMediaQuery,
+  ): Promise<{ url: string; expiresAt: string }> {
+    return withTenant(this.database, { tenantId: query.tenantId }, async (tx) => {
+      const item = await tx.client.query<{ media_asset_id: string | null }>(
+        'SELECT media_asset_id FROM content_item WHERE tenant_id = $1 AND id = $2',
+        [query.tenantId, id],
+      );
+      const mediaAssetId = item.rows[0]?.media_asset_id;
+      if (!mediaAssetId) throw AppError.notFound('the item has no media asset yet');
+
+      const asset = await tx.client.query<{ s3_key: string }>(
+        'SELECT s3_key FROM media_asset WHERE tenant_id = $1 AND id = $2',
+        [query.tenantId, mediaAssetId],
+      );
+      const s3Key = asset.rows[0]?.s3_key;
+      if (!s3Key) throw AppError.notFound();
+
       const signed = await this.storage.createSignedRead({
         asset: { vendor: 'mock', externalId: s3Key },
         ttlSeconds: this.signedUrlTtlSeconds,
@@ -418,6 +485,7 @@ export class WorkflowController {
           correlationId: currentCorrelationId() ?? 'unknown',
           input: { attemptId, findings: body.findings },
         });
+        await this.clearQaClaim(body.tenantId, id);
         return contentItemSchema.parse(toItemView(item));
       }
 
@@ -431,10 +499,98 @@ export class WorkflowController {
         correlationId: currentCorrelationId() ?? 'unknown',
         input: { attemptId, reason },
       });
+      await this.clearQaClaim(body.tenantId, id);
       return contentItemSchema.parse(toItemView(item));
     } catch (error) {
       mapWorkflowError(error);
     }
+  }
+
+  /**
+   * ADR-0037 (P22.06 AC-6) — "the reviewer's own verdict submission is
+   * itself the release": clears `qa_claimed_by`/`qa_claimed_at` once T13/T14
+   * has already moved the item out of `QA`. Not a `content_item.state`
+   * write (FF-06 unaffected) — a plain follow-up column clear, same shape
+   * as the P22.02 script-edit closure.
+   */
+  private async clearQaClaim(tenantId: string, contentItemId: string): Promise<void> {
+    await withTenant(this.database, { tenantId }, (tx) =>
+      tx.client.query(
+        `UPDATE content_item SET qa_claimed_by = NULL, qa_claimed_at = NULL WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, contentItemId],
+      ),
+    );
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/qa-claim` — ADR-0037 (P22.06 AC-6).
+   * Exclusive: only succeeds when the item is in `QA` and currently
+   * unclaimed. Not a `content_item.state` write (FF-06 unaffected).
+   */
+  @Post('studio/content-items/:id/qa-claim')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['QA_REVIEWER'], { note: 'ADR-0037 — exclusive QA claim.' }))
+  async claimQa(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(qaClaimRequestSchema) body: QaClaimRequest,
+  ) {
+    return withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const existing = await tx.client.query<{ state: string; qa_claimed_by: string | null }>(
+        `SELECT state, qa_claimed_by FROM content_item WHERE tenant_id = $1 AND id = $2`,
+        [body.tenantId, id],
+      );
+      const row = existing.rows[0];
+      if (!row) throw AppError.notFound();
+      if (row.state !== 'QA') {
+        throw new AppError('state_transition_not_allowed', { detail: `content_item is in ${row.state}, not QA` });
+      }
+      if (row.qa_claimed_by && row.qa_claimed_by !== actor.userId) {
+        throw new AppError('conflict', { detail: 'already claimed by another reviewer' });
+      }
+      const result = await tx.client.query<{ qa_claimed_by: string; qa_claimed_at: Date }>(
+        `UPDATE content_item SET qa_claimed_by = $3, qa_claimed_at = now()
+           WHERE tenant_id = $1 AND id = $2
+         RETURNING qa_claimed_by, qa_claimed_at`,
+        [body.tenantId, id, actor.userId],
+      );
+      const claimed = result.rows[0]!;
+      return qaClaimStateSchema.parse({
+        claimedBy: claimed.qa_claimed_by,
+        claimedAt: claimed.qa_claimed_at.toISOString(),
+      });
+    });
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/qa-release` — ADR-0037 (P22.06 AC-6).
+   * Only the reviewer holding the claim may release it explicitly — the
+   * same exclusivity guarantee in reverse.
+   */
+  @Post('studio/content-items/:id/qa-release')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['QA_REVIEWER'], { note: 'ADR-0037 — release an exclusive QA claim.' }))
+  async releaseQa(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(qaClaimRequestSchema) body: QaClaimRequest,
+  ) {
+    return withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const existing = await tx.client.query<{ qa_claimed_by: string | null }>(
+        `SELECT qa_claimed_by FROM content_item WHERE tenant_id = $1 AND id = $2`,
+        [body.tenantId, id],
+      );
+      const row = existing.rows[0];
+      if (!row) throw AppError.notFound();
+      if (row.qa_claimed_by !== actor.userId) {
+        throw new AppError('forbidden', { detail: 'not held by this reviewer' });
+      }
+      await tx.client.query(
+        `UPDATE content_item SET qa_claimed_by = NULL, qa_claimed_at = NULL WHERE tenant_id = $1 AND id = $2`,
+        [body.tenantId, id],
+      );
+      return qaClaimStateSchema.parse({ claimedBy: null, claimedAt: null });
+    });
   }
 
   /**

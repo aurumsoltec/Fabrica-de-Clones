@@ -8,7 +8,12 @@ import {
   studioQueuesResponseSchema,
   studioGenerationJobsResponseSchema,
   STUDIO_GENERATION_JOB_STATES,
+  studioQueueNameSchema,
+  studioDlqMessagesResponseSchema,
+  studioUnscheduledItemsResponseSchema,
   type StudioGenerationJobLegalAction,
+  type StudioQueueName,
+  type StudioUnscheduledItemsResponse,
   studioReconcileGenerationAttemptRequestSchema,
   studioReconcileResponseSchema,
   studioTenantViewSchema,
@@ -26,7 +31,7 @@ import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
 import { queue, reconcileOneAttempt, withClient, withTenant, type VyraDatabase } from '@vyra/database';
 import type { VideoProvider } from '@vyra/providers';
-import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
+import { ContractBody, ContractParam, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { DATABASE } from '../../../common/database/database.tokens';
 import { AppError } from '../../../common/errors/app-error';
@@ -215,6 +220,24 @@ export class StudioOpsController {
   }
 
   /**
+   * `GET /studio/queues/{queue}/dlq` — ADR-0037 (P22.05 AC-5). A safe,
+   * redacted per-message DLQ read (`queue.peekDlqMessages`) — never the raw
+   * message body, only SQS's own envelope metadata plus, when present, the
+   * `correlationId` field. `:queue` is validated against the nine canonical
+   * names (`aws-topology.md` §6) before it ever reaches SQS.
+   */
+  @Get('queues/:queue/dlq')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — DLQ message-level read, redacted.' }))
+  async dlqMessages(@ContractParam('queue', studioQueueNameSchema) queueName: StudioQueueName) {
+    const result = await queue.peekDlqMessages(this.sqs, queueName);
+    return studioDlqMessagesResponseSchema.parse(
+      result.available
+        ? { available: true, data: result.messages }
+        : { available: false, reason: result.reason },
+    );
+  }
+
+  /**
    * `GET /studio/qa-queue` — ADR-0036 (P15.14 dependency closure, FR-S06).
    * Not a new entity: a projection of `content_item` rows in the `QA`
    * state, the same "fold one already-authorized per-tenant query" pattern
@@ -230,11 +253,17 @@ export class StudioOpsController {
       return result.rows.map((r) => r.id);
     });
 
-    const items: Array<{ id: string; tenantId: string; campaignId: string | null; stateEnteredAt: string }> = [];
+    const items: Array<{
+      id: string; tenantId: string; campaignId: string | null; stateEnteredAt: string;
+      claimedBy: string | null; claimedAt: string | null;
+    }> = [];
     for (const tenantId of tenantIds) {
       await withTenant(this.database, { tenantId }, async (tx) => {
-        const result = await tx.client.query<{ id: string; campaign_id: string | null; state_entered_at: Date }>(
-          `SELECT id, campaign_id, state_entered_at FROM content_item WHERE state = 'QA'`,
+        const result = await tx.client.query<{
+          id: string; campaign_id: string | null; state_entered_at: Date;
+          qa_claimed_by: string | null; qa_claimed_at: Date | null;
+        }>(
+          `SELECT id, campaign_id, state_entered_at, qa_claimed_by, qa_claimed_at FROM content_item WHERE state = 'QA'`,
         );
         for (const row of result.rows) {
           items.push({
@@ -242,6 +271,8 @@ export class StudioOpsController {
             tenantId,
             campaignId: row.campaign_id,
             stateEnteredAt: row.state_entered_at.toISOString(),
+            claimedBy: row.qa_claimed_by,
+            claimedAt: row.qa_claimed_at?.toISOString() ?? null,
           });
         }
       });
@@ -303,6 +334,37 @@ export class StudioOpsController {
     return studioGenerationJobsResponseSchema.parse({
       data: rows.map((r) => ({ ...r, legalActions: legalActionsFor(r.state, r.blockedReasonCode) })),
     });
+  }
+
+  /**
+   * `GET /studio/unscheduled-items` — ADR-0037 (P22.08 AC-5). The
+   * bulk-scheduling rail's own cross-tenant fold, exactly `queues()`/
+   * `generationJobs()`'s "one already-authorized per-tenant query per known
+   * tenant" pattern, at the single `READY` state a not-yet-scheduled item
+   * sits in.
+   */
+  @Get('unscheduled-items')
+  @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — cross-tenant bulk-scheduling rail.' }))
+  async unscheduledItems(): Promise<StudioUnscheduledItemsResponse> {
+    const tenantIds = await withClient(this.database, async (client) => {
+      const result = await client.query<{ id: string }>('SELECT id FROM tenant');
+      return result.rows.map((r) => r.id);
+    });
+
+    const rows: Array<{ id: string; tenantId: string; campaignId: string | null; stateEnteredAt: string }> = [];
+    for (const tenantId of tenantIds) {
+      await withTenant(this.database, { tenantId }, async (tx) => {
+        const result = await tx.client.query<{ id: string; campaign_id: string | null; state_entered_at: Date }>(
+          `SELECT id, campaign_id, state_entered_at FROM content_item WHERE state = 'READY'`,
+        );
+        for (const row of result.rows) {
+          rows.push({ id: row.id, tenantId, campaignId: row.campaign_id, stateEnteredAt: row.state_entered_at.toISOString() });
+        }
+      });
+    }
+    rows.sort((a, b) => a.stateEnteredAt.localeCompare(b.stateEnteredAt));
+
+    return studioUnscheduledItemsResponseSchema.parse({ data: rows });
   }
 
   /**
