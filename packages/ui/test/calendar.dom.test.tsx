@@ -5,7 +5,7 @@ import {
   MonthGrid, WeekColumns, AgendaList, CalendarChip, buildMonthGrid, buildWeekDays,
   dateKeyInZone, dualZoneLabel, formatInZone, prefersCoarsePointerBelowMd,
   type CalendarItem,
-} from '../src/index';
+} from '../src/calendar/calendar';
 
 /** P19.09 — calendar primitives and timezone rendering. */
 

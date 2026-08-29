@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Banner, Button, Checkbox, MonthGrid, AgendaList, Overlay, Select, TextInput, translate,
-  type CalendarItem, type ChannelName, type DragTarget,
+  Banner, Button, Checkbox, Overlay, Select, TextInput, translate,
+  type ChannelName,
 } from '@vyra/ui';
+import { MonthGrid, AgendaList, type CalendarItem } from '@vyra/ui/calendar';
+import type { DragTarget } from '@vyra/ui/drag';
 import type { SocialConnectionView } from '@vyra/contracts';
 import { useStudioDegraded } from '../../../../lib/studio-degraded-context';
 import { isSelfOnlyRestricted } from '../../../../lib/publishing-gates';

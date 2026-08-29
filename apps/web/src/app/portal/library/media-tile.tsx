@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Overlay, StatusChip, Timestamp, Skeleton, MediaPlayer, translate, useShellBreakpoint, type SignedMediaSource } from '@vyra/ui';
+import { Overlay, StatusChip, Timestamp, Skeleton, translate, useShellBreakpoint, type SignedMediaSource } from '@vyra/ui';
+import { MediaPlayer } from '@vyra/ui/player';
 import { AiDisclosureBadge } from '../../../components/ai-disclosure-badge';
 import { requestSignedMediaUrl } from '../../actions/content-actions';
 import { errorPresentation } from '../../../lib/error-presentation';

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Banner, Button, MediaPlayer, TextInput, translate, type MediaAnnotation, type SignedMediaSource } from '@vyra/ui';
+import { Banner, Button, TextInput, translate, type SignedMediaSource } from '@vyra/ui';
+import { MediaPlayer, type MediaAnnotation } from '@vyra/ui/player';
 import { claimQaAction, releaseQaAction, requestStudioSignedMediaUrl, requestStudioQaChecklist } from '../../../actions/studio-actions';
 import { QaForm, type QaChecklistItemRef } from './qa-form';
 

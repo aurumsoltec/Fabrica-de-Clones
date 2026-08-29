@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { DataGrid, StatusChip, translate, type GridColumn } from '@vyra/ui';
+import { StatusChip, translate } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
 
 export interface TenantRow {
   id: string;

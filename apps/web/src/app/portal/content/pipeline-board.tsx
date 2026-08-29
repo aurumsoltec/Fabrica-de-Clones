@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Card, DragIntentProvider, Draggable, StatusChip, Timestamp, translate, BLOCKED_REASON_TABLE, type BlockedReason, type StringKey } from '@vyra/ui';
+import { Card, StatusChip, Timestamp, translate, BLOCKED_REASON_TABLE, type BlockedReason, type StringKey } from '@vyra/ui';
+import { DragIntentProvider, Draggable } from '@vyra/ui/drag';
 import { LANE_DEFINITIONS, BLOCKED, type LaneId } from '../../../lib/content-item-states';
 import type { ContentItemRow } from '../../../lib/content-items';
 import { BlockedReasonBanner } from '../../../components/blocked-reason-banner';

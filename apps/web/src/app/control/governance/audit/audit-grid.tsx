@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import {
-  ActorChip, AuditActionCell, AuditDiffViewer, CorrelationIdChip, DataGrid, Overlay, TextInput,
-  isSensitiveAuditAction, translate, type AuditRecordRow, type GridColumn,
+  ActorChip, AuditActionCell, AuditDiffViewer, CorrelationIdChip, Overlay, TextInput,
+  isSensitiveAuditAction, translate, type AuditRecordRow,
 } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
 
 /**
  * P23.09 AC-1/AC-2 — the audit explorer grid. `GET /control/audit` filters

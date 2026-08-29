@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { DataGrid, Overlay, Banner, translate, type GridColumn, type BulkAction } from '@vyra/ui';
+import { Overlay, Banner, translate } from '@vyra/ui';
+import { DataGrid, type GridColumn, type BulkAction } from '@vyra/ui/grid';
 import { useStudioDegraded } from '../../../../lib/studio-degraded-context';
 import { requeueJobAction, retryJobIngestionAction } from '../../../actions/studio-actions';
 

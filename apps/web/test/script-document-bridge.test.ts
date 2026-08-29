@@ -6,7 +6,7 @@
  * silently rejected once the existing hook is already over budget).
  */
 import { describe, expect, it } from 'vitest';
-import { HOOK_MAX_CHARS } from '@vyra/ui';
+import { HOOK_MAX_CHARS } from '@vyra/ui/editor';
 import { toPlainText, toVyraDocument } from '../src/lib/script-document-bridge';
 
 describe('toVyraDocument', () => {

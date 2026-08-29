@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ScriptEditor, validateScriptDocument, countSpokenWords, serializeForSynthesis,
   scriptSchema, HOOK_MAX_CHARS, SCRIPT_NODE_NAMES, SCRIPT_MARK_NAMES,
-} from '../src/index';
+} from '../src/editor/index';
 
 /** P19.07 — script editor primitive over Tiptap with the VYRA document schema. */
 

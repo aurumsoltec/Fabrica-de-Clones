@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Banner, EmptyState, translate } from '@vyra/ui';
 import {
-  MonthGrid, WeekColumns, AgendaList, Banner, EmptyState, translate,
-  CALENDAR_VIEWS, type CalendarView, type CalendarItem, type DragTarget,
-} from '@vyra/ui';
+  MonthGrid, WeekColumns, AgendaList,
+  CALENDAR_VIEWS, type CalendarView, type CalendarItem,
+} from '@vyra/ui/calendar';
+import type { DragTarget } from '@vyra/ui/drag';
 import { rescheduleItemAction } from '../../actions/calendar-actions';
 import type { CalendarEntryRow, ChannelRow, ReadyItemRow } from '../../../lib/calendar-data';
 import { DEFAULT_TENANT_TIMEZONE, CHANNEL_MIN_INTERVAL_MINUTES, isChannelRestricted, toZonedTime } from '../../../lib/calendar-config';

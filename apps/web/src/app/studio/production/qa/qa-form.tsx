@@ -1,7 +1,8 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { Button, TextInput, RadioGroup, TextArea, Banner, Checkbox, translate, type MediaAnnotation } from '@vyra/ui';
+import { Button, TextInput, RadioGroup, TextArea, Banner, Checkbox, translate } from '@vyra/ui';
+import type { MediaAnnotation } from '@vyra/ui/player';
 import { submitQaVerdictAction, type FormActionState } from '../../../actions/studio-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 

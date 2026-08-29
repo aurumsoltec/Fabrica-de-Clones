@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { DataGrid, StatusChip, translate, type GridColumn } from '@vyra/ui';
+import { StatusChip, translate } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
 import { UserDrawer, type ControlUserRow } from './user-drawer';
 
 /** P23.04 AC-1 — the user grid over `P19.03`, opening a drawer rather than navigating away. */

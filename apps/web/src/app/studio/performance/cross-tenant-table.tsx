@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { DataGrid, translate, type GridColumn } from '@vyra/ui';
+import { translate } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
 
 export interface CrossTenantRow {
   tenantId: string;

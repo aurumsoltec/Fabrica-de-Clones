@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DragIntentProvider, Draggable, DropTarget, cycleToValidTarget, TOUCH_LONG_PRESS_MS,
   type DragTarget,
-} from '../src/index';
+} from '../src/interaction/index';
 import { setReducedMotion } from './support/setup';
 
 /** P19.08 — drag-and-drop interaction primitives with keyboard equivalence. */

@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
-import { Card, EmptyState, Meter, Skeleton, translate } from '@vyra/ui';
+import { Card, EmptyState, Skeleton, translate } from '@vyra/ui';
+import { Meter } from '@vyra/ui/charts';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 

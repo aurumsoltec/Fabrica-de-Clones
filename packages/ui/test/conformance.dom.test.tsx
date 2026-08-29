@@ -7,16 +7,30 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Check } from 'lucide-react';
 import * as ui from '../src/index';
+// ADR-0035/P24.06 — the five heavy families live behind their own entry
+// points, not the light barrel; this harness still asserts every one of
+// them (AC-1's coverage check below reads all six modules, not just `ui`).
+import * as heavyCharts from '../src/charts/index';
+import * as heavyGrid from '../src/grid/index';
+import * as heavyEditor from '../src/editor/index';
+import * as heavyPlayer from '../src/media/player';
+import * as heavyDrag from '../src/interaction/index';
+import * as heavyCalendar from '../src/calendar/calendar';
+import {
+  LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
+} from '../src/charts/index';
+import { DataGrid } from '../src/grid/index';
+import { MediaPlayer, MediaComparisonPlayer, WaveformPlayer } from '../src/media/player';
+import { ScriptEditor } from '../src/editor/index';
+import { DragIntentProvider, Draggable, DropTarget } from '../src/interaction/index';
+import { MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader } from '../src/calendar/calendar';
 import {
   Button, Card, Checkbox, Combobox, DeterminateProgress, EmptyState, ErrorState,
   Icon, InlineSpinner, LiveIndicator, LiveRegion, MOTION_PATTERNS, MOTION_SPECS,
   Overlay, OverlayProvider, RadioGroup, Section, SegmentedControl, Select,
   LiveStateChip, Skeleton, Slider, StatusChip, Switch, Table, TextArea, TextInput, Timestamp,
   checkContrast, CursorPagination, DestructiveConfirm, Banner,
-  LineChart, MultiLineChart, AreaChart, BarChart, StackedBarChart, Meter, Sparkline, CalendarHeatGrid,
-  DataGrid, MediaPlayer, MediaComparisonPlayer, WaveformPlayer, UploadPrimitive, ScriptEditor,
-  DragIntentProvider, Draggable, DropTarget,
-  MonthGrid, WeekColumns, AgendaList, CalendarChip, CalendarTimezoneHeader,
+  UploadPrimitive,
   AppShell, NavRail, ObjectTabs, Breadcrumbs, RailCollapseToggle, ShellDataRegion,
   CommandPalette, NotificationBell, NotificationPanel,
   AccountMenu, SessionExpiryBanner, SessionRevokedNotice,
@@ -329,7 +343,12 @@ describe('AC-1 — axe: zero serious or critical violations, per primitive', () 
 
   it('coverage: every exported component has an assertion here', () => {
     // Components are exported as functions with a capitalised name.
-    const exported = Object.entries(ui)
+    // ADR-0035/P24.06 — the light barrel plus the five heavy-family entry
+    // points together are the whole exported surface; a component moving
+    // behind a heavy subpath must not silently drop out of this coverage
+    // check.
+    const surfaces = { ...ui, ...heavyCharts, ...heavyGrid, ...heavyEditor, ...heavyPlayer, ...heavyDrag, ...heavyCalendar };
+    const exported = Object.entries(surfaces)
       .filter(([name, value]) => /^[A-Z]/.test(name) && typeof value === 'function')
       .map(([name]) => name)
       // Providers, hooks-in-disguise and error classes are not renderable leaves.

@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Banner, MediaPlayer, Skeleton, translate, BLOCKED_REASON_TABLE, type SignedMediaSource } from '@vyra/ui';
+import { Card, Button, Banner, Skeleton, translate, BLOCKED_REASON_TABLE, type SignedMediaSource } from '@vyra/ui';
+import { MediaPlayer } from '@vyra/ui/player';
 import {
   approveVideoAction,
   rejectVideoAction,

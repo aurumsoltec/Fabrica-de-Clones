@@ -2,14 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ScriptEditor, scriptSchema, countSpokenWords } from '@vyra/ui/editor';
 import {
-  ScriptEditor,
   Button,
   Banner,
   EmptyState,
   translate,
-  scriptSchema,
-  countSpokenWords,
   CONTENT_ITEM_STATE,
 } from '@vyra/ui';
 import { updateStudioScriptAction, takeOverScriptAction, releaseScriptAction } from '../../../actions/studio-actions';

@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { DataGrid, Overlay, Banner, StatusChip, translate, CONTENT_ITEM_STATE, type GridColumn } from '@vyra/ui';
+import { Overlay, Banner, StatusChip, translate, CONTENT_ITEM_STATE } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
 
 export interface RequestRow {
   id: string;

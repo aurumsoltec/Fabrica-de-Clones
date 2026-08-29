@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, Banner, MediaPlayer, Skeleton, translate, type SignedMediaSource } from '@vyra/ui';
+import { Card, Banner, Skeleton, translate, type SignedMediaSource } from '@vyra/ui';
+import { MediaPlayer } from '@vyra/ui/player';
 import { requestSignedMediaUrl } from '../../../actions/content-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 

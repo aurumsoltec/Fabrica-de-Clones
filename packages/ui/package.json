@@ -6,6 +6,16 @@
   "license": "UNLICENSED",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./charts": { "types": "./dist/charts/index.d.ts", "default": "./dist/charts/index.js" },
+    "./grid": { "types": "./dist/grid/index.d.ts", "default": "./dist/grid/index.js" },
+    "./editor": { "types": "./dist/editor/index.d.ts", "default": "./dist/editor/index.js" },
+    "./player": { "types": "./dist/media/player.d.ts", "default": "./dist/media/player.js" },
+    "./drag": { "types": "./dist/interaction/index.d.ts", "default": "./dist/interaction/index.js" },
+    "./calendar": { "types": "./dist/calendar/calendar.d.ts", "default": "./dist/calendar/calendar.js" },
+    "./styles/*": "./styles/*"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json"

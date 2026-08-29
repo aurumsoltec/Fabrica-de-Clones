@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
-import { Card, MultiLineChart, translate, type ChartSeries } from '@vyra/ui';
+import { Card, translate } from '@vyra/ui';
+import { MultiLineChart, type ChartSeries } from '@vyra/ui/charts';
 import { apiCall, ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../components/tenant-picker';

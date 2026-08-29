@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { DataGrid, StatusChip, Timestamp, translate, type GridColumn } from '@vyra/ui';
+import { StatusChip, Timestamp, translate } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
 import type { ContentItemRow } from '../../../lib/content-items';
 
 export type { ContentItemRow };

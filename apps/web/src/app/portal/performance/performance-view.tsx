@@ -3,8 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Grid, MetricCard, MultiLineChart, Table, Overlay, EmptyState, translate, formatRelative, type ChartSeries, type Column,
+  Grid, MetricCard, Table, Overlay, EmptyState, translate, formatRelative, type Column,
 } from '@vyra/ui';
+import { MultiLineChart, type ChartSeries } from '@vyra/ui/charts';
 import { PLATFORM_LABEL_KEY, SOCIAL_PLATFORMS } from '../../../lib/social-platforms';
 import {
   computeKpis, deltaPercent, splitByPeriod, PERIOD_DAYS,

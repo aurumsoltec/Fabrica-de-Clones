@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { LFocus, Meter, translate, type StringKey } from '@vyra/ui';
+import { LFocus, translate, type StringKey } from '@vyra/ui';
+import { Meter } from '@vyra/ui/charts';
 import type { OnboardingSnapshot, OnboardingStep } from '../../../../lib/onboarding';
 import { ONBOARDING_STEP_EXPECTED_SECONDS, SUPPORT_CONTACT_MAILTO } from '../../../../lib/onboarding';
 import { StepCard } from './step-card';

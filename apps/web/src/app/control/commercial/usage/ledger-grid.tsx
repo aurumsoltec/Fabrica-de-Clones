@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import {
-  AdjustmentDialog, AppendOnlyNotice, Banner, Button, DataGrid, LedgerEntryTypeChip, Overlay,
-  ReservationChain, runningBalances, translate, useShellBreakpoint, type GridColumn, type LedgerEntryRow,
+  AdjustmentDialog, AppendOnlyNotice, Banner, Button, LedgerEntryTypeChip, Overlay,
+  ReservationChain, runningBalances, translate, useShellBreakpoint, type LedgerEntryRow,
 } from '@vyra/ui';
+import { DataGrid, type GridColumn } from '@vyra/ui/grid';
 import { reassertMfaAction, recordUsageAdjustmentAction } from '../../../actions/control-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 

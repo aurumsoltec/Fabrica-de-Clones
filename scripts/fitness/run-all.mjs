@@ -192,6 +192,12 @@ const CHECKS = [
     story: 'P21.11',
     command: [process.execPath, [join(HERE, 'portal-blueprint-coverage.mjs')]],
   },
+  {
+    id: 'Bundle-boundary',
+    title: 'The light @vyra/ui barrel stays light; every heavy family is imported through its own subpath',
+    story: 'ADR-0035/P24.06',
+    command: [process.execPath, [join(HERE, 'bundle-boundary.mjs')]],
+  },
 ];
 
 const results = [];

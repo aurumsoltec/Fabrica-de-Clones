@@ -1,8 +1,9 @@
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { MediaPlayer, MediaComparisonPlayer } from '../src/media/player';
 import {
-  MediaPlayer, MediaComparisonPlayer, isSignedMediaUrl, BareBucketUrlError, secondsUntilRefresh,
+  isSignedMediaUrl, BareBucketUrlError, secondsUntilRefresh,
   type SignedMediaSource,
 } from '../src/index';
 
