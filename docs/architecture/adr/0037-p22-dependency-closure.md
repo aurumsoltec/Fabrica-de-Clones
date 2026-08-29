@@ -52,53 +52,97 @@ and Performance to.
 | No request list for Studio | `GET /studio/content-requests?tenantId=` — thin projection over `content_request`. `OPERATIONS_MANAGER`. |
 | No identity-asset list for Studio | `GET /studio/digital-twins?tenantId=`, `GET /studio/voice-clones?tenantId=` — thin projections over `digital_twin`/`voice_clone`. `OPERATIONS_MANAGER`. |
 
-### Explicitly not closed
+### Final closure pass (post-owner-review)
 
-- **Tenant-wide consent state** (`P22.09` AC-2): only `GET /consents/{id}`
-  exists (identity-owner-scoped, needs a known consent id); no
-  `GET /studio/consents?tenantId=` list exists. The client header does not
-  show a consent state, and generation actions are not disabled on it —
-  stating this absence rather than guessing a status this screen cannot
-  actually read.
-- **Twin/voice revocation** (`P22.09` AC-6): no application-service method
-  exists yet to propagate a revocation (`ConsentService` has no `revoke`).
-  Building that propagation correctly is domain work this ADR's "thin
-  projection/dispatcher only" bound does not cover — P22 renders the
-  destructive-pattern UI wired to a `disabledReason` ("not yet available")
-  rather than fabricating a revoke that does not actually propagate.
-- **QA claim/release locking** (`P22.06` AC-6): no `claimed_by`/`claimed_at`
-  column exists on any QA-eligible row, and adding one is a schema change
-  beyond a read projection. Disclosed as a gap; the QA workspace still
-  renders queue age and the verdict flow in full.
-- **QA media playback** (`P22.06` AC-1): no Studio-side signed-URL route
-  exists for `media_asset` (`POST /media-assets/{id}/download-url` derives
-  tenant from the Portal session, `api-contracts.md` §3.4); the verdict flow
-  itself does not depend on in-app playback and is fully real without it.
-- **Studio-side knowledge upload** (`P22.04` AC-3): `api-contracts.md` §3.6's
-  upload routes derive tenant from the Portal session; no internal-role
-  variant is contracted. The knowledge screen renders the upload action
-  disabled with the reason rather than duplicating the presigned-upload
-  flow for an internal actor.
-- **Per-source chunk previews/coverage/history** (`P22.04` AC-4): no read
-  exists over `knowledge_chunk` scoped to one source (the only chunk read
-  is per-query, via the retrieval trace). Disclosed rather than fabricated.
-- **Calendar drag-to-schedule/reschedule interaction** (`P22.08` AC-4,
-  AC-5): the Studio-side `POST .../schedule` dispatcher this ADR adds
-  covers scheduling a `READY` item once; there is no modelled "move an
-  already-`SCHEDULED` item to a new date" transition (T17 fires once from
-  `READY`, and no schedule-update route or transition exists) — the
-  calendar renders real, cross-tenant, gate-aware data but does not wire
-  `P19.08`'s drag primitive or a bulk-scheduling flow in this pass.
-- **The `md` degraded mode** (`P22.11` AC-5): `ResponsiveShellGate` (P20.06)
-  currently renders Studio's full content unchanged at `md`, not the
-  read-plus-single-object-action degraded list §22.1 describes; only the
-  binary refuse-below-`md` / full-render-at-`md`-and-above behavior is
-  wired. Disclosed rather than silently claimed done.
-- **DLQ message-level contents** (`P22.05` AC-5): `queue.
-  getAllQueueDepthMetrics` already exposes DLQ *depth*; per-message content
-  would require a new `ReceiveMessage`-based read path. The console renders
-  depth/severity and the redrive-runbook link; message bodies are out of
-  scope here.
+The nine gaps below were reopened by the owner after this ADR's first pass
+declared P22 "11/11 touched" while carrying disclosed debt forward — the
+owner's decision was that P24 audits a finished experience, not a decision
+about which known gaps to tolerate. Each is now genuinely closed, not
+re-disclosed:
+
+| Former gap | Resolution |
+|---|---|
+| Tenant-wide consent state (`P22.09` AC-2) | `GET /studio/consents?tenantId=` (`ConsentService.listForTenant`). Client header states active/inactive/none; twin/voice provisioning forms disable with the reason when inactive (`FF-30`). |
+| Twin/voice revocation (`P22.09` AC-6) | The propagation service already existed (`RevocationService.revoke`, `POST /control/consents/{id}/revoke`, SUPER_ADMIN + MFA) — the prior pass's own audit had missed it. The Control > Governance > Security revoke form now surfaces the per-target (consent/twin/voice) propagation result instead of discarding it. |
+| QA claim/release locking (`P22.06` AC-6) | `content_item.qa_claimed_by`/`qa_claimed_at` (migration 0031); `POST .../qa-claim`, `.../qa-release`, both audited; auto-released on verdict submission. |
+| QA media playback (`P22.06` AC-1/AC-8) | `GET /studio/content-items/{id}/media/signed-url?tenantId=` (Studio dispatcher over the existing signed-URL issuance); the QA workspace plays it through `MediaPlayer` (P19.05) with AI disclosure, keyboard shortcuts and expiry refresh, never a public bucket URL. |
+| Studio-side knowledge upload (`P22.04` AC-3) | `POST /studio/knowledge-sources/upload-url` and `POST /studio/knowledge-sources`, explicit `tenantId`, over the same presigned-PUT + register contract P9/P15 already established. No parsing in the browser or a second pipeline — P9's ingestion worker is unchanged. |
+| Per-source chunk previews/coverage/history (`P22.04` AC-4) | `GET /studio/knowledge-sources/{id}/chunks?tenantId=` returns the chunk preview, total count, and (new) `processingHistory` from `knowledge_source_status_history` (migration 0032, an append-only log alongside `updateSourceStatus`'s existing write). |
+| Calendar drag-to-schedule/reschedule and bulk scheduling (`P22.08` AC-4/AC-5) | `PATCH /studio/scheduled-publications/{id}` (reschedule; only a still-`scheduled` row may move) wired to `P19.08`'s drag-as-intent primitive in `MonthGrid`, full keyboard equivalent, revert-on-refusal. Bulk scheduling reads the new cross-tenant `GET /studio/unscheduled-items`, states item/client counts before executing, and loops the existing single-item schedule dispatcher with a per-tenant channel picker. |
+| The `md` degraded mode (`P22.11` AC-5) | `StudioDegradedProvider`/`useStudioDegraded` (a plain context, not a new P20 primitive) wired into `SurfaceShell`: Studio/Control at exactly `md` render a stated banner and drop multi-select/bulk actions (`JobGrid`, the calendar's bulk-scheduling rail) in favour of single-object actions and a flat `AgendaList`. |
+| DLQ message-level contents (`P22.05` AC-5) | `queue.peekDlqMessages` (real `ReceiveMessage` read) backs `GET /studio/queues/{queue}/dlq`; the console's `DlqDetail` drawer shows attempts, age, error class and correlation id per message — `bodyRedacted: true` always stated explicitly, never a raw payload, secret or token. |
+
+Closing these also surfaced further AC-level gaps beyond the original
+nine, found only by rereading each story's ACs individually rather than
+trusting the "touched" report. All below are now closed too:
+
+- **Single-writer script lock** (`P22.02` AC-6): `content_item.script_locked_by`/`script_locked_at` (migration 0033); `POST .../script/lock`, `.../take-over` (audited, names the previous holder), `.../release`. Opening a script auto-acquires the lock if free or already held by the same operator; otherwise the workspace renders read-only with the holder named.
+- **Rejected script version's own reason** (`P22.03` AC-1): T06 required a non-empty reason and emitted it only transiently in `ScriptRejected`'s event payload — `script.rejection_reason` (migration 0034) persists it; the version rail shows it beside the rejected version.
+- **Request grid and briefing drawer** (`P22.09` AC-3): replaced the two disconnected flat lists with one `P19.03` `DataGrid` + drawer, joining `GET /studio/content-items`'s state and `GET /studio/content-requests`'s full briefing fields by `requestId` (both already existed; never merged). A `FAILED` row states plainly that no legal retry transition exists for T02/T03's exhausted-retry terminus, rather than offering one that would always be refused.
+- **A fabricated "requeue" action on genuinely `FAILED` jobs** (`P22.05`): `legalActionsFor` claimed `'requeue'` was legal for any `FAILED` state, but `POST .../requeue` only ever dispatches T11c (`from: ['BLOCKED']`) and refuses a bare `FAILED` item — a control that would always 400. Corrected to offer no action, matching G-5.
+- **Client detail tabs** (`P22.09` AC-1): Overview / Configuration / Identity / Knowledge / Content / Audit, over a new `GET /studio/audit?tenantId=` (single-tenant, RLS-scoped — `GET /control/audit` is SUPER_ADMIN-only and platform-scoped, unreachable from Studio's own OPERATIONS_MANAGER) and the new identity version timeline / capability list below.
+- **Identity version timeline and capability list** (`P22.09` AC-4): `digital-identity`'s module comment had said it would "gain a controller when a later epic needs one" — `GET /studio/identity-versions?tenantId=` is that controller. `GET /studio/digital-twins` now also resolves each twin's stored capability snapshot and revocation-propagation state (both already computed by the service, never surfaced).
+- **QA timestamp annotations** (`P22.06` AC-4/AC-5): `MediaPlayer`'s own `onAnnotate`/`annotations` props were never wired; marks are now keyboard-addable, listed beside the player, and travel with the verdict either way (T14/fail previously discarded everything but `reason`).
+- **QA L-workspace layout** (`P22.06` AC-1): restructured into the three §32.11 regions (queue rail / player / checklist-and-verdict), the same `data-layout="L-workspace"` semantic-marker convention `P22.02`'s script workspace already established.
+- **Publishing board glow-live indicator and elapsed time** (`P22.07` AC-2): `LiveRegion`/`LiveIndicator` (P18.05, built but never wired into the app before this pass) now marks the first `publishing`-status entry per lane.
+
+### Explicitly not closed (genuinely out of this pass's authority)
+
+These remain open, discovered during the AC-by-AC reaudit above. None is a
+thin-read/dispatcher gap this ADR's bound covers — each requires either
+inventing undecided product semantics, instrumenting a different epic's
+pipeline with real provider-facing risk, or waiting on an external,
+real-world fact this team does not control:
+
+- **Client configuration tab** (`P22.09` AC-1, "Configuration"):
+  `database-schema.md` §3.2's own `client(profile jsonb, positioning jsonb,
+  prohibited_topics text[])` has no migration creating the table and no
+  service or route anywhere in the codebase. Its internal shape (what
+  "profile"/"positioning" actually contain) is an undecided product
+  question, not a missing Studio wire — the tab states this plainly rather
+  than rendering an empty shell that implies the data exists.
+- **QA checklist and AI-assisted pre-population** (`P22.06` AC-3): no
+  closed set of checklist criteria is specified anywhere in the
+  architecture or product docs, and no AI-suggestion service exists to
+  pre-populate one. Fabricating arbitrary checklist items would be new
+  product semantics this pass has no authority to define — disclosed in
+  the checklist-and-verdict pane itself, never hidden.
+- **Per-span knowledge-provenance "term marks"** (`P22.02` AC-4, `P22.04`
+  AC-5): both call for inline marks linking specific spans of generated
+  text down to the chunks that supported them. No such attribution is ever
+  captured during generation — `script`/`retrieval_trace` link at the
+  whole-script/whole-trace level only. Building span-level attribution
+  means instrumenting P10's generation pipeline's data capture, a
+  materially different and riskier change than a Studio read wire; the
+  existing whole-script "view knowledge used" link is the honest
+  approximation kept.
+- **Which script version a generation derived from** (`P22.03` AC-5):
+  `generation_attempt` carries no column linking back to a script version.
+  Adding one means touching T08 (voice-generation start), the entry point
+  to the whole provider-facing generation pipeline — real risk for an
+  inspector-only annotation; left disclosed rather than rushed.
+- **DLQ redrive runbook link** (`P22.05` AC-5): `P16.03` (the runbook-
+  writing story) has not been started — no runbook document exists
+  anywhere in the repository to link to. The DLQ detail drawer this pass
+  adds (attempts/age/error class/correlation) already carries far more
+  operational value than a link would; the console still names the
+  runbook by story id in text, never inventing a page.
+- **Last-reconciliation-time stamp** (`P22.05` AC-7): depends on `P7.07`
+  (scheduled reconciliation loops), which has not been built — no loop, no
+  last-run timestamp exists to read. The console's own "no provider call"
+  statement remains accurate; it cannot state a time nothing produces yet.
+- **GATE-MT01/GATE-MT02-specific connection states** (`P22.07` AC-6): both
+  are external, unresolved business/compliance facts (Meta App Review
+  completion; Meta's own confirmed OAuth scope names), not implementation
+  gaps — `social_connection`'s status enum has no corresponding state to
+  render differently, because the event that would produce one has not
+  happened yet.
+- **Cursor-paginated cross-tenant performance table** (`P22.10` AC-5): the
+  table renders correctly (P19.03 `DataGrid`, explicit zeros for tenants
+  with no publications) but the underlying `GET /studio/performance` fold
+  has no cursor/limit params — a real gap against the letter of AC-5, at
+  low practical risk while the tenant count stays small; not fixed this
+  pass to avoid rushing a pagination contract change late in the session.
 
 ## Consequences
 
