@@ -93,15 +93,16 @@ export function CalendarBoard({
   entries: initialEntries,
   unscheduledItems,
   tenantId,
-  tenantLabel,
+  tenantLabels,
   referenceDate,
 }: {
   entries: readonly CalendarBoardEntry[];
   unscheduledItems: readonly UnscheduledItem[];
   tenantId: string | undefined;
-  tenantLabel: (id: string) => string;
+  tenantLabels: Record<string, string>;
   referenceDate: string;
 }) {
+  const tenantLabel = (id: string) => tenantLabels[id] ?? id;
   const router = useRouter();
   const degraded = useStudioDegraded();
   const [entries, setEntries] = useState(initialEntries);

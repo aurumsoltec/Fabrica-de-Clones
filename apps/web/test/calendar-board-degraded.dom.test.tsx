@@ -49,7 +49,7 @@ function renderBoard(degraded: boolean) {
       entries={[ENTRY]}
       unscheduledItems={[UNSCHEDULED]}
       tenantId={undefined}
-      tenantLabel={(id) => id}
+      tenantLabels={{}}
       referenceDate="2026-03-01"
     />
   );

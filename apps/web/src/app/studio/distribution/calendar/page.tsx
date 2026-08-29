@@ -59,7 +59,7 @@ export default async function StudioCalendarPage({
     .join('; ');
   const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
   const tenantOptions = await TenantOptions(cookieHdr);
-  const tenantLabel = (id: string) => tenantOptions.find((t) => t.value === id)?.label ?? id;
+  const tenantLabels = Object.fromEntries(tenantOptions.map((t) => [t.value, t.label]));
   const referenceDate = params.date ?? new Date().toISOString().slice(0, 10);
 
   let entries: CalendarEntry[] = [];
@@ -106,7 +106,7 @@ export default async function StudioCalendarPage({
           entries={entries.map((e) => ({ ...e, tenantId: e.tenantId ?? tenantId ?? 'unknown' }))}
           unscheduledItems={unscheduledItems}
           tenantId={tenantId}
-          tenantLabel={tenantLabel}
+          tenantLabels={tenantLabels}
           referenceDate={referenceDate}
         />
       )}
