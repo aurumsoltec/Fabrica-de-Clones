@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { Card, StatusChip, translate, type StringKey } from '@vyra/ui';
+import { Card, StatusChip, LiveRegion, LiveIndicator, translate, type StringKey } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
@@ -33,6 +33,19 @@ interface SocialConnectionView {
   platform: string;
   status: string;
   tokenExpiresAt: string | null;
+}
+
+/**
+ * P22.07 AC-2 — "elapsed time" for a `publishing`-status entry. No
+ * `started_at` exists on `scheduled_publication` (only `scheduled_for`),
+ * so this is elapsed-since-scheduled, the closest real timestamp to when
+ * publishing actually began — a disclosed proxy, not a fabricated one.
+ */
+function elapsedSince(iso: string): string {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
+  return `${Math.floor(seconds / 3600)} h`;
 }
 
 function defaultRange(): { from: string; to: string } {
@@ -152,13 +165,22 @@ export default async function StudioPublishingPage({
             return (
               <section key={lane} aria-label={translate(LANE_LABEL_KEY[lane])}>
                 <h3 className="vyra-type-heading-sm">{translate(LANE_LABEL_KEY[lane])}</h3>
+                <LiveRegion name={`publishing-lane-${lane}`}>
                 <ul className="vyra-publishing-lane-list">
-                  {laneEntries.map((entry) => (
+                  {laneEntries.map((entry, index) => (
                     <li key={entry.id} className="vyra-publishing-row">
                       <StatusChip vocabulary="publication" state={entry.status} />
+                      {/* AC-2 — glow-live is capped at one per region (P18.05 AC-4);
+                          the first `publishing` row in this lane claims it. */}
+                      {lane === 'publishing' && index === 0 && (
+                        <LiveIndicator label={translate('publishingBoard.liveNow')} regionName={`publishing-lane-${lane}`} />
+                      )}
                       <span className="vyra-type-body-md">{entry.platform}</span>
                       {entry.tenantId && <span className="vyra-type-body-sm">{entry.tenantId}</span>}
                       <span className="vyra-type-body-sm">{new Date(entry.scheduledFor).toLocaleString('pt-BR')}</span>
+                      {lane === 'publishing' && (
+                        <span className="vyra-type-body-sm">{translate('publishingBoard.elapsedLabel', undefined, { elapsed: elapsedSince(entry.scheduledFor) })}</span>
+                      )}
                       {isSelfOnlyRestricted(entry.platform) && (
                         <span className="vyra-type-body-sm vyra-tone-warning">{translate('publishingBoard.gateTt01Restriction')}</span>
                       )}
@@ -176,6 +198,7 @@ export default async function StudioPublishingPage({
                     </li>
                   ))}
                 </ul>
+                </LiveRegion>
               </section>
             );
           })
