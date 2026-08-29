@@ -7,7 +7,7 @@ import { resolveStudioTenantId } from '../../../../lib/studio-scope';
 import { readStudioClientScope, getSession } from '../../../../lib/session';
 import { lockScriptAction } from '../../../actions/studio-actions';
 import { ScriptWorkspace } from './script-workspace';
-import type { ScriptRevisionSummary } from './version-rail';
+import type { ScriptRevisionSummary, GenerationAttemptRef } from './version-rail';
 
 /** P15.22/FF-17 — `GET /studio/content-items` is `OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-script` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'] };
@@ -72,6 +72,7 @@ export default async function StudioScriptsPage({
   let selectedItemState: string | null = null;
   let scriptError: string | null = null;
   let workspaceReadOnly = false;
+  let generationAttempts: GenerationAttemptRef[] | undefined;
   if (tenantId && params.scriptItemId) {
     selectedItemState = items.find((i) => i.id === params.scriptItemId)?.state ?? null;
     try {
@@ -94,6 +95,20 @@ export default async function StudioScriptsPage({
         workspaceReadOnly = lockResult.error !== null;
       } else {
         workspaceReadOnly = true;
+      }
+
+      // P22.03 AC-5 — best-effort: a missing/failed fetch here just leaves
+      // the rail without generation markers, never blocks the workspace.
+      try {
+        const attemptsQuery = new URLSearchParams({ tenantId });
+        const attemptsResult = await apiCall<{ data: GenerationAttemptRef[] }>(
+          'GET',
+          `/studio/content-items/${script.contentItemId}/generation-attempts?${attemptsQuery.toString()}`,
+          { cookieHeader: cookieHdr },
+        );
+        generationAttempts = attemptsResult.body.data;
+      } catch {
+        generationAttempts = undefined;
       }
     } catch {
       scriptError = translate('studioScripts.scriptLoadError');
@@ -158,6 +173,7 @@ export default async function StudioScriptsPage({
                 provenance={script.provenance}
                 readOnly={workspaceReadOnly}
                 lockedBy={script.scriptLockedBy}
+                generationAttempts={generationAttempts}
               />
             )
           )}

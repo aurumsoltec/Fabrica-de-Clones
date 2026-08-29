@@ -14,7 +14,7 @@ import {
 } from '@vyra/ui';
 import { updateStudioScriptAction, takeOverScriptAction, releaseScriptAction } from '../../../actions/studio-actions';
 import { toPlainText, toVyraDocument } from '../../../../lib/script-document-bridge';
-import { VersionRail, type ScriptRevisionSummary } from './version-rail';
+import { VersionRail, type ScriptRevisionSummary, type GenerationAttemptRef } from './version-rail';
 
 /**
  * P22.02 — the script workspace's §25.3 three-pane `L-workspace`: the
@@ -39,6 +39,8 @@ export interface ScriptWorkspaceProps {
   maxScriptRevisions: number;
   /** P22.02 AC-6 — the single-writer lock's current holder; `null` means unlocked, present only when `readOnly` was forced by someone else holding it. */
   lockedBy: string | null;
+  /** P22.03 AC-5 — relayed straight through to `VersionRail`; omitted when the caller has not loaded it. */
+  generationAttempts?: readonly GenerationAttemptRef[];
 }
 
 const EDITABLE_STATES: ReadonlySet<string> = new Set([
@@ -50,6 +52,7 @@ const EDITABLE_STATES: ReadonlySet<string> = new Set([
 export function ScriptWorkspace({
   tenantId, contentItemId, initialBody, initialWordCount, initialEstimatedDurationSeconds,
   wordsPerMinute, versionNumber, contentItemState, provenance, readOnly, revisions, maxScriptRevisions, lockedBy,
+  generationAttempts,
 }: ScriptWorkspaceProps) {
   const router = useRouter();
   const [spokenWords, setSpokenWords] = useState(initialWordCount);
@@ -149,7 +152,7 @@ export function ScriptWorkspace({
       <aside className="vyra-script-workspace-inspector" aria-label={translate('scriptWorkspace.inspectorLabel')}>
         <h2 className="vyra-type-heading-sm">{translate('scriptWorkspace.inspectorLabel')}</h2>
 
-        <VersionRail revisions={revisions} maxScriptRevisions={maxScriptRevisions} />
+        <VersionRail revisions={revisions} maxScriptRevisions={maxScriptRevisions} generationAttempts={generationAttempts} />
 
         <section aria-label={translate('scriptWorkspace.runtimeEstimateLabel')}>
           <h3 className="vyra-type-label-md">{translate('scriptWorkspace.runtimeEstimateLabel')}</h3>

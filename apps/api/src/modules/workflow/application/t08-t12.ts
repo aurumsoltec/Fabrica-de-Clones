@@ -181,6 +181,9 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
         attemptNumber,
         kind: 'voice',
         idempotencyKey,
+        // P22.03 AC-5 — provenance only: never read by any precondition/guard,
+        // never touches billing, idempotency or the no-auto-rerender guarantee.
+        scriptVersionId: ctx.input.scriptVersionId,
       });
       const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'VOICE_GENERATION' });
       return { item, data: { reservationId, attemptId: attempt.id } };
@@ -212,6 +215,12 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
     },
     effect: async (ctx) => {
       const attemptNumber = (await ctx.repos.generation.countGenerationAttempts(ctx.tx.tenantId, ctx.item!.id, 'video')) + 1;
+      // P22.03 AC-5 — the video attempt has no script version of its own in
+      // its input (it derives from the completed voice attempt, per the
+      // precondition above); carrying the voice attempt's own scriptVersionId
+      // forward keeps the same provenance traceable one hop later, never a
+      // second, independent fact about which version drove generation.
+      const voiceAttempt = await ctx.repos.generation.findGenerationAttempt(ctx.tx.tenantId, ctx.input.voiceAttemptId);
       const attempt = await ctx.repos.generation.insertGenerationAttempt({
         id: randomUUID(),
         tenantId: ctx.tx.tenantId,
@@ -219,6 +228,7 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
         attemptNumber,
         kind: 'video',
         idempotencyKey: ctx.input.voiceAttemptId, // "I: attemptId" — the triggering (voice) attempt.
+        scriptVersionId: voiceAttempt?.scriptVersionId ?? null,
       });
       const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'RENDER_QUEUED' });
       return { item, data: { videoAttemptId: attempt.id } };

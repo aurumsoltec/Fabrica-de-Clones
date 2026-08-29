@@ -100,6 +100,10 @@ export interface GenerationAttemptSummary {
   status: 'pending' | 'submitted' | 'completed' | 'failed';
   startedAt: Date;
   completedAt: Date | null;
+  /** ADR-0037 (P22.03 AC-5) — the script version this attempt was generated from; `null` when not known. */
+  scriptVersionNumber: number | null;
+  /** ADR-0037 (P22.03 AC-5) — the ingested media asset this attempt produced, once ingestion completed; `null` until then. */
+  mediaAssetId: string | null;
 }
 
 export interface ContentItemReadRepository {

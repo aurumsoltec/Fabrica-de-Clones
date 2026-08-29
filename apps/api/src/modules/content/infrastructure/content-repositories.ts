@@ -210,6 +210,15 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
     }));
   }
 
+  /**
+   * ADR-0037 (P22.03 AC-5) — `script_version_number`/`media_asset_id` make
+   * the script version -> generation attempt -> media/result chain
+   * traceable in one read: `generation_attempt.script_version_id` (added
+   * this pass) resolved to its human-readable version number, and the
+   * attempt's own `asset_ingestion` row's `media_asset_id` (the existing
+   * link an attempt's ingested result already carries) — never a new fact,
+   * only two existing columns joined into the one summary this route reads.
+   */
   async listGenerationAttempts(tenantId: string, contentItemId: string): Promise<GenerationAttemptSummary[]> {
     const result = await this.client.query<{
       id: string;
@@ -219,9 +228,15 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       status: 'pending' | 'submitted' | 'completed' | 'failed';
       started_at: Date;
       completed_at: Date | null;
+      script_version_number: number | null;
+      media_asset_id: string | null;
     }>(
-      `SELECT id, content_item_id, attempt_number, kind, status, started_at, completed_at
-       FROM generation_attempt WHERE tenant_id = $1 AND content_item_id = $2 ORDER BY attempt_number ASC`,
+      `SELECT ga.id, ga.content_item_id, ga.attempt_number, ga.kind, ga.status, ga.started_at, ga.completed_at,
+              s.version_number AS script_version_number, ai.media_asset_id
+       FROM generation_attempt ga
+       LEFT JOIN script s ON s.tenant_id = ga.tenant_id AND s.id = ga.script_version_id
+       LEFT JOIN asset_ingestion ai ON ai.tenant_id = ga.tenant_id AND ai.attempt_id = ga.id
+       WHERE ga.tenant_id = $1 AND ga.content_item_id = $2 ORDER BY ga.attempt_number ASC`,
       [tenantId, contentItemId],
     );
     return result.rows.map((r) => ({
@@ -232,6 +247,8 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       status: r.status,
       startedAt: r.started_at,
       completedAt: r.completed_at,
+      scriptVersionNumber: r.script_version_number,
+      mediaAssetId: r.media_asset_id,
     }));
   }
 

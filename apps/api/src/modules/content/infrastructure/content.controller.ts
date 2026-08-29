@@ -12,10 +12,14 @@ import {
   studioScriptQuerySchema,
   studioUpdateScriptRequestSchema,
   studioListContentRequestsQuerySchema,
+  studioGenerationAttemptsQuerySchema,
+  studioGenerationAttemptsResponseSchema,
   type ScriptLockRequest,
   type StudioScriptQuery,
   type StudioUpdateScriptRequest,
   type StudioListContentRequestsQuery,
+  type StudioGenerationAttemptsQuery,
+  type StudioGenerationAttemptsResponse,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
 import { currentCorrelationId } from '@vyra/observability';
@@ -247,6 +251,35 @@ export class ContentController {
     } catch (error) {
       mapContentError(error);
     }
+  }
+
+  /**
+   * `GET /studio/content-items/{id}/generation-attempts?tenantId=` —
+   * ADR-0037 (P22.03 AC-5). Makes the script version -> generation attempt
+   * -> media/result chain traceable end to end: `scriptVersionNumber`
+   * (from the new `generation_attempt.script_version_id`) and
+   * `mediaAssetId` (the existing `asset_ingestion` link). A thin read,
+   * `ContentService.listGenerationAttempts` unchanged in shape of call.
+   */
+  @Get('studio/content-items/:id/generation-attempts')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — generation attempt provenance, explicit tenantId.' }))
+  async studioGenerationAttempts(
+    @Param('id') id: string,
+    @ContractQuery(studioGenerationAttemptsQuerySchema) query: StudioGenerationAttemptsQuery,
+  ): Promise<StudioGenerationAttemptsResponse> {
+    const attempts = await this.content.listGenerationAttempts(query.tenantId, id);
+    return studioGenerationAttemptsResponseSchema.parse({
+      data: attempts.map((a) => ({
+        id: a.id,
+        attemptNumber: a.attemptNumber,
+        kind: a.kind,
+        status: a.status,
+        startedAt: a.startedAt.toISOString(),
+        completedAt: a.completedAt?.toISOString() ?? null,
+        scriptVersionNumber: a.scriptVersionNumber,
+        mediaAssetId: a.mediaAssetId,
+      })),
+    });
   }
 
   private async loadScriptDetail(tenantId: string, id: string) {

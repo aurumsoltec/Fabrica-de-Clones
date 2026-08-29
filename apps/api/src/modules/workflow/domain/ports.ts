@@ -79,6 +79,8 @@ export interface GenerationRepository {
     attemptNumber: number;
     kind: 'voice' | 'video';
     idempotencyKey: string;
+    /** ADR-0037 (P22.03 AC-5) — the script version this attempt was generated from, when known at creation time. */
+    scriptVersionId?: string | null;
   }): Promise<GenerationAttemptRecord>;
   findGenerationAttempt(tenantId: string, id: string): Promise<GenerationAttemptRecord | null>;
   findGenerationAttemptByIdempotencyKey(tenantId: string, idempotencyKey: string): Promise<GenerationAttemptRecord | null>;
@@ -148,6 +150,8 @@ export interface GenerationAttemptRecord {
   providerAssetRef: string | null;
   producedDurationSeconds: number | null;
   failureClass: string | null;
+  /** ADR-0037 (P22.03 AC-5) — `null` when not known at creation time (e.g. a system/reconciliation-originated attempt). */
+  scriptVersionId: string | null;
 }
 
 export interface RenderJobRecord {

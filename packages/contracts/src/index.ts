@@ -270,6 +270,15 @@ export {
 } from './content/script';
 
 export {
+  studioGenerationAttemptSummarySchema,
+  studioGenerationAttemptsQuerySchema,
+  studioGenerationAttemptsResponseSchema,
+  type StudioGenerationAttemptSummary,
+  type StudioGenerationAttemptsQuery,
+  type StudioGenerationAttemptsResponse,
+} from './content/generation-attempt';
+
+export {
   qaVerdictRequestSchema,
   qaClaimRequestSchema,
   qaClaimStateSchema,

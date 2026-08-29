@@ -108,12 +108,16 @@ export class PgGenerationRepository implements GenerationRepository {
     attemptNumber: number;
     kind: 'voice' | 'video';
     idempotencyKey: string;
+    scriptVersionId?: string | null;
   }): Promise<GenerationAttemptRecord> {
     const result = await this.client.query<AttemptRow>(
-      `INSERT INTO generation_attempt (id, tenant_id, content_item_id, attempt_number, kind, idempotency_key)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO generation_attempt (id, tenant_id, content_item_id, attempt_number, kind, idempotency_key, script_version_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING ${ATTEMPT_COLUMNS}`,
-      [record.id, record.tenantId, record.contentItemId, record.attemptNumber, record.kind, record.idempotencyKey],
+      [
+        record.id, record.tenantId, record.contentItemId, record.attemptNumber, record.kind, record.idempotencyKey,
+        record.scriptVersionId ?? null,
+      ],
     );
     return toAttempt(result.rows[0]!);
   }
@@ -333,10 +337,11 @@ interface AttemptRow {
   provider_asset_ref: string | null;
   produced_duration_seconds: number | null;
   failure_class: string | null;
+  script_version_id: string | null;
 }
 const ATTEMPT_COLUMNS =
   'id, tenant_id, content_item_id, attempt_number, kind, status, idempotency_key, ' +
-  'provider_job_id, provider_asset_ref, produced_duration_seconds, failure_class';
+  'provider_job_id, provider_asset_ref, produced_duration_seconds, failure_class, script_version_id';
 const toAttempt = (r: AttemptRow): GenerationAttemptRecord => ({
   id: r.id,
   tenantId: r.tenant_id,
@@ -349,6 +354,7 @@ const toAttempt = (r: AttemptRow): GenerationAttemptRecord => ({
   providerAssetRef: r.provider_asset_ref,
   producedDurationSeconds: r.produced_duration_seconds,
   failureClass: r.failure_class,
+  scriptVersionId: r.script_version_id,
 });
 
 interface IngestionRow {

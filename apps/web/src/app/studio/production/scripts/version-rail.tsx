@@ -9,11 +9,14 @@ import { diffChanges, wordDiff, type WordDiffToken } from '../../../../lib/word-
  * `GET .../script` already returns (`scriptDetailSchema.revisions`, ADR-0037
  * added `body` to it) — no separate endpoint.
  *
- * Disclosed gaps (no backing data, stated rather than fabricated): `script`
- * has no `author` column (T04/T07 are system-triggered; there is no
- * per-version human author to show), and no join exists from a
- * `generation_attempt` back to the script version it was produced from, so
- * AC-5's "which version the current audio/video derive from" is not shown.
+ * AC-5 — `generationAttempts` (from the new `GET /studio/content-items/{id}/
+ * generation-attempts`) marks which version produced a downstream
+ * generation, over `generation_attempt.script_version_id` (ADR-0037,
+ * migration 0035) — never a client-side guess.
+ *
+ * Disclosed (no backing data, stated rather than fabricated): `script` has
+ * no `author` column — T04/T07 are system-triggered, so there is no
+ * per-version human author to show.
  */
 
 export interface ScriptRevisionSummary {
@@ -27,9 +30,19 @@ export interface ScriptRevisionSummary {
   rejectionReason: string | null;
 }
 
+export interface GenerationAttemptRef {
+  id: string;
+  kind: 'voice' | 'video';
+  status: 'pending' | 'submitted' | 'completed' | 'failed';
+  scriptVersionNumber: number | null;
+  mediaAssetId: string | null;
+}
+
 export interface VersionRailProps {
   revisions: readonly ScriptRevisionSummary[];
   maxScriptRevisions: number;
+  /** P22.03 AC-5 — omitted entirely (not just empty) when the caller has not loaded it. */
+  generationAttempts?: readonly GenerationAttemptRef[];
 }
 
 const STATUS_LABEL_KEY: Record<ScriptRevisionSummary['status'], StringKey> = {
@@ -92,7 +105,7 @@ function VersionDiff({ from, to, onClose }: { from: ScriptRevisionSummary; to: S
   );
 }
 
-export function VersionRail({ revisions, maxScriptRevisions }: VersionRailProps) {
+export function VersionRail({ revisions, maxScriptRevisions, generationAttempts }: VersionRailProps) {
   const ordered = useMemo(() => [...revisions].sort((a, b) => b.versionNumber - a.versionNumber), [revisions]);
   const usedRevisions = Math.max(0, revisions.length - 1);
   const atLastPermitted = usedRevisions === maxScriptRevisions - 1;
@@ -122,6 +135,20 @@ export function VersionRail({ revisions, maxScriptRevisions }: VersionRailProps)
             {v.status === 'rejected' && v.rejectionReason && (
               <p className="vyra-type-body-sm vyra-tone-warning">{v.rejectionReason}</p>
             )}
+            {generationAttempts && (() => {
+              const derived = generationAttempts.filter((a) => a.scriptVersionNumber === v.versionNumber);
+              if (derived.length === 0) return null;
+              return (
+                <ul className="vyra-version-generation-list" aria-label={translate('versionRail.generationsLabel')}>
+                  {derived.map((a) => (
+                    <li key={a.id} className="vyra-type-body-sm">
+                      {translate('versionRail.generationLabel', undefined, { kind: a.kind, status: a.status })}
+                      {a.mediaAssetId && ` — ${translate('versionRail.generationMediaReady')}`}
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
             <label className="vyra-type-body-sm">
               <input type="radio" name="compare-from" checked={compareFrom === v.id} onChange={() => setCompareFrom(v.id)} />
               {translate('versionRail.selectFrom')}
