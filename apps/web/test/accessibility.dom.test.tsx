@@ -136,6 +136,25 @@ describe('P15.21 AC-2 — zero serious/critical axe violations on rendered forms
   }
 });
 
+describe('P24.02 AC-1 — every registered screen is tabbable without throwing, first stop reachable', () => {
+  for (const [name, element] of SCREENS) {
+    it(`${name}`, async () => {
+      const user = userEvent.setup();
+      render(element);
+      await user.tab();
+      // Not every fixture has a focusable element in this minimal render
+      // (a read-only grid with an empty row set, say) — the assertion that
+      // matters here is that tabbing through the screen never throws and
+      // never silently strands focus on <body> when a focusable element
+      // does exist to reach.
+      const focusable = document.querySelector(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable) expect(document.activeElement).not.toBe(document.body);
+    });
+  }
+});
+
 describe('P15.21 AC-2 — keyboard operability', () => {
   it('login: every field and the submit button are reachable in DOM order', async () => {
     const user = userEvent.setup();
