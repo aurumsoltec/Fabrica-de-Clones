@@ -1,41 +1,39 @@
+import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { Card, StatusChip, translate } from '@vyra/ui';
-import { apiCall, ApiError } from '../../../lib/api';
+import { EmptyState, translate } from '@vyra/ui';
+import { ApiError } from '../../../lib/api';
 import { errorPresentation } from '../../../lib/error-presentation';
-import { LibraryItem } from './library-item';
+import { fetchLibraryPage } from '../../../lib/library-items';
+import { MediaTile } from './media-tile';
 
 /** P15.22/FF-17 — mirrors `PORTAL_ROLES` (`packages/ui/src/shell/route-manifest.ts`). */
 export const routeGuard = { access: 'authenticated', roles: ['portal_user', 'identity_owner'] };
 
-
 /**
- * P15.09 — no dedicated library-list endpoint exists in `apps/api` (only
- * `GET /content-items` and the per-item signed-URL route); the library is
- * derived here from content items that carry a `mediaAssetId`, reusing the
- * same real endpoints `P15.06`/`P15.07` already bind to. AC-1: only metadata
- * renders from this list; a signed URL is requested per item, on demand,
- * inside `LibraryItem` — never eagerly for the whole page (AC-2/AC-3).
+ * §31.10 `portal-library` — responsive media grid (AC-1: 4/3/2/1 columns via
+ * `data-columns` on `.vyra-media-grid`, the CSS/token layer's job to render,
+ * same convention as every other grid in this codebase). Search/date/type
+ * filters named in §31.10's regions are not implemented: none of
+ * `search`/`date`/`type` are allowlisted `GET /content-items` params
+ * (`api-contracts.md` §3.2) and this epic adds no new API surface (NG1) —
+ * a client-only filter over one loaded page would misrepresent itself as
+ * filtering the whole library. Cursor "load more" is real.
  */
-interface ContentItemView {
-  id: string;
-  state: string;
-  mediaAssetId: string | null;
-  campaignId: string | null;
-  updatedAt: string;
-}
-
-export default async function LibraryPage() {
+export default async function LibraryPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
+  const params = await searchParams;
   const jar = await cookies();
   const cookieHdr = jar
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 
-  let items: ContentItemView[] = [];
+  let tiles: Awaited<ReturnType<typeof fetchLibraryPage>>['tiles'] = [];
+  let nextCursor: string | null = null;
   let loadError: string | null = null;
   try {
-    const result = await apiCall<{ data: ContentItemView[] }>('GET', '/content-items?limit=50', { cookieHeader: cookieHdr });
-    items = result.body.data.filter((i) => i.mediaAssetId !== null);
+    const result = await fetchLibraryPage(cookieHdr, params.cursor ?? null);
+    tiles = result.tiles;
+    nextCursor = result.nextCursor;
   } catch (err) {
     loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
   }
@@ -43,27 +41,41 @@ export default async function LibraryPage() {
   if (loadError) {
     const presentation = errorPresentation(loadError);
     return (
-      <Card variant="panel" title={translate('library.loadErrorTitle')}>
+      <div>
         <p className="vyra-type-body-md">{presentation?.message}</p>
         <p className="vyra-type-body-sm">{presentation?.nextAction}</p>
-      </Card>
+      </div>
+    );
+  }
+
+  if (tiles.length === 0 && !params.cursor) {
+    return (
+      <EmptyState
+        kind="first-run"
+        title={translate('library.firstRunTitle')}
+        body={translate('library.firstRunBody')}
+        primaryAction={
+          <a href="/portal/content/new" className="vyra-button vyra-button-primary">
+            {translate('contentRequest.newCta')}
+          </a>
+        }
+      />
     );
   }
 
   return (
-    <Card variant="object" title={translate('library.title')}>
-      {items.length === 0 ? (
-        <p className="vyra-type-body-md">{translate('library.empty')}</p>
-      ) : (
-        <ul className="vyra-library-list">
-          {items.map((item) => (
-            <li key={item.id}>
-              <StatusChip vocabulary="contentItem" state={item.state} />
-              <LibraryItem itemId={item.id} />
-            </li>
-          ))}
-        </ul>
+    <div>
+      <h1 className="vyra-type-heading-lg">{translate('library.title')}</h1>
+      <div className="vyra-media-grid" data-columns="4-3-2-1">
+        {tiles.map((tile) => (
+          <MediaTile key={tile.id} tile={tile} />
+        ))}
+      </div>
+      {nextCursor && (
+        <Link href={`/portal/library?cursor=${encodeURIComponent(nextCursor)}`} className="vyra-button vyra-button-secondary">
+          {translate('table.loadMore')}
+        </Link>
       )}
-    </Card>
+    </div>
   );
 }
