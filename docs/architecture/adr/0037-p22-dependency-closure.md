@@ -86,13 +86,48 @@ trusting the "touched" report. All below are now closed too:
 - **QA L-workspace layout** (`P22.06` AC-1): restructured into the three §32.11 regions (queue rail / player / checklist-and-verdict), the same `data-layout="L-workspace"` semantic-marker convention `P22.02`'s script workspace already established.
 - **Publishing board glow-live indicator and elapsed time** (`P22.07` AC-2): `LiveRegion`/`LiveIndicator` (P18.05, built but never wired into the app before this pass) now marks the first `publishing`-status entry per lane.
 
+### Final zero-gap closure pass (post-second-owner-review)
+
+Three more items the previous pass had left disclosed are now genuinely
+closed, following the same bar:
+
+- **Which script version a generation derived from** (`P22.03` AC-5):
+  `generation_attempt.script_version_id` (migration 0035) — T08 persists it
+  from its own already-present input (`ctx.input.scriptVersionId`); T09 (a
+  video attempt has no direct script-version input) re-reads the triggering
+  voice attempt and carries its value forward. `GET /studio/content-items/
+  {id}/generation-attempts` (new, `OPERATIONS_MANAGER`) projects
+  `scriptVersionNumber`/`mediaAssetId` per attempt (joining `script` and
+  `asset_ingestion`, both already existing); the version rail marks each
+  version with the generation(s) it produced. Proven end-to-end by
+  integration assertions on both T08's and T09's own attempt rows, not
+  merely by the read route existing.
+- **Cursor-paginated cross-tenant performance table** (`P22.10` AC-5): `GET
+  /studio/performance`'s cross-tenant fold now paginates the *tenant list*
+  itself (the same base64url `(created_at, id)` cursor contract every other
+  paginated Studio route already uses), returning `pageTenantIds` alongside
+  `nextCursor` so the explicit-zero-row guarantee (AC-4) holds per page
+  rather than only across the full unpaginated tenant set.
+- **QA checklist and per-item confirmation** (`P22.06` AC-3, first half):
+  `qa_checklist_item` (migration 0036) is a tenant-configured, generic
+  checklist — no catalog is fixed in the product; a tenant with none
+  configured triggers no gate at all. `GET /studio/qa-checklist` reads it;
+  `POST /studio/content-items/{id}/qa` refuses server-side
+  (`assertChecklistConfirmed`) unless every active item carries an explicit
+  `confirmed: true` answer — a client that skips the checklist UI entirely
+  still cannot submit. This closes the AC's "confirm each item, not the
+  form as a whole" requirement in full. The second half — actual
+  `AI_ASSISTED` suggestion *content* — remains open below, for a reason
+  distinct from a missing wire.
+
 ### Explicitly not closed (genuinely out of this pass's authority)
 
-These remain open, discovered during the AC-by-AC reaudit above. None is a
-thin-read/dispatcher gap this ADR's bound covers — each requires either
-inventing undecided product semantics, instrumenting a different epic's
-pipeline with real provider-facing risk, or waiting on an external,
-real-world fact this team does not control:
+These remain open. None is a thin-read/dispatcher gap this ADR's bound
+covers — each requires either inventing undecided product semantics,
+instrumenting a different epic's pipeline with real provider-facing risk,
+overriding a standing architecture decision made in a different ADR, or
+waiting on an external, real-world fact this team does not control. Each
+is classified precisely below rather than left as an ambiguous "partial":
 
 - **Client configuration tab** (`P22.09` AC-1, "Configuration"):
   `database-schema.md` §3.2's own `client(profile jsonb, positioning jsonb,
@@ -101,48 +136,63 @@ real-world fact this team does not control:
   "profile"/"positioning" actually contain) is an undecided product
   question, not a missing Studio wire — the tab states this plainly rather
   than rendering an empty shell that implies the data exists.
-- **QA checklist and AI-assisted pre-population** (`P22.06` AC-3): no
-  closed set of checklist criteria is specified anywhere in the
-  architecture or product docs, and no AI-suggestion service exists to
-  pre-populate one. Fabricating arbitrary checklist items would be new
-  product semantics this pass has no authority to define — disclosed in
-  the checklist-and-verdict pane itself, never hidden.
+- **`AI_ASSISTED` suggestion content** (`P22.06` AC-3, second half —
+  **DEPENDENCY ON ADR-0033**): the checklist *structure* and its per-item,
+  server-enforced confirmation gate are closed (above). What remains is the
+  AI actually analysing the media/script and producing a suggested answer
+  per item — this is QA automation, and `ADR-0033` explicitly refuses
+  building QA automation at MVP (the story's own "Out of scope" section
+  says the same). This is not a missing wire or a missing field; it is a
+  standing architecture decision this pass has no authority to override.
+  `QaChecklistItemRef.aiSuggested` is reserved and the rendering/confirm
+  path is real and tested (`qa-form.dom.test.tsx`), so a future suggestion
+  source needs no further UI change — but no such source may be built
+  under this ADR.
 - **Per-span knowledge-provenance "term marks"** (`P22.02` AC-4, `P22.04`
-  AC-5): both call for inline marks linking specific spans of generated
-  text down to the chunks that supported them. No such attribution is ever
-  captured during generation — `script`/`retrieval_trace` link at the
-  whole-script/whole-trace level only. Building span-level attribution
-  means instrumenting P10's generation pipeline's data capture, a
-  materially different and riskier change than a Studio read wire; the
-  existing whole-script "view knowledge used" link is the honest
-  approximation kept.
-- **Which script version a generation derived from** (`P22.03` AC-5):
-  `generation_attempt` carries no column linking back to a script version.
-  Adding one means touching T08 (voice-generation start), the entry point
-  to the whole provider-facing generation pipeline — real risk for an
-  inspector-only annotation; left disclosed rather than rushed.
-- **DLQ redrive runbook link** (`P22.05` AC-5): `P16.03` (the runbook-
-  writing story) has not been started — no runbook document exists
-  anywhere in the repository to link to. The DLQ detail drawer this pass
-  adds (attempts/age/error class/correlation) already carries far more
-  operational value than a link would; the console still names the
-  runbook by story id in text, never inventing a page.
-- **Last-reconciliation-time stamp** (`P22.05` AC-7): depends on `P7.07`
-  (scheduled reconciliation loops), which has not been built — no loop, no
-  last-run timestamp exists to read. The console's own "no provider call"
-  statement remains accurate; it cannot state a time nothing produces yet.
-- **GATE-MT01/GATE-MT02-specific connection states** (`P22.07` AC-6): both
-  are external, unresolved business/compliance facts (Meta App Review
-  completion; Meta's own confirmed OAuth scope names), not implementation
-  gaps — `social_connection`'s status enum has no corresponding state to
-  render differently, because the event that would produce one has not
-  happened yet.
-- **Cursor-paginated cross-tenant performance table** (`P22.10` AC-5): the
-  table renders correctly (P19.03 `DataGrid`, explicit zeros for tenants
-  with no publications) but the underlying `GET /studio/performance` fold
-  has no cursor/limit params — a real gap against the letter of AC-5, at
-  low practical risk while the tenant count stays small; not fixed this
-  pass to avoid rushing a pagination contract change late in the session.
+  AC-5 — **DEPENDENCY ON P10**): the editor schema already carries a `term`
+  mark with `entityId`/`label` attributes
+  (`packages/ui/src/editor/schema.ts`) capable of holding exactly this
+  link — no schema change is needed on the Studio side. The precise
+  missing field is the *value* to put in `entityId`: which `knowledge_chunk`
+  backs a specific span of the generated script text. No table anywhere
+  records that association — `retrieval_trace.chunk_ids` is a flat,
+  unordered array for the whole query, with no span offsets. Producing a
+  real per-span value requires the P10 generation call itself to emit
+  citation markers (e.g. inline references in its own output) that the
+  parsing step turns into `term` marks when constructing `script.body` —
+  that capture must happen where the text is generated, and inventing it
+  post-hoc from the whole-trace chunk list would be guessing, not
+  attribution (explicitly refused: no fabricated citation). This *could* be
+  added as a purely additive extension with no new semantics on the Studio
+  side — reusing the mark's existing attributes needs zero schema or
+  contract change here — but the producing half is P10's, not P22's, so it
+  is out of this pass's authority. The existing whole-script "view
+  knowledge used" link is the honest approximation kept.
+- **DLQ redrive runbook link** (`P22.05` AC-5 — **DEPENDENCY ON P16**):
+  `P16.03` (the runbook-writing story) has not been started — no runbook
+  document exists anywhere in the repository to link to. The DLQ detail
+  drawer this pass adds (attempts/age/error class/correlation) already
+  carries far more operational value than a link would; the console still
+  names the runbook by story id in text, never inventing a page.
+- **Last-reconciliation-time stamp** (`P22.05` AC-7 — **DEPENDENCY ON
+  P7.07**): depends on `P7.07` (scheduled reconciliation loops), which has
+  not been built — no loop, no last-run timestamp exists to read. The
+  console's own "no provider call" statement remains accurate; it cannot
+  state a time nothing produces yet.
+- **GATE-MT01/GATE-MT02-specific connection states** (`P22.07` AC-6 —
+  **EXTERNAL GATE**): both are external, unresolved business/compliance
+  facts (Meta App Review completion; Meta's own confirmed OAuth scope
+  names), not implementation gaps — `social_connection`'s status enum has
+  no corresponding state to render differently, because the event that
+  would produce one has not happened yet.
+
+None of the five items above is a P22 code defect: each is precisely a
+dependency on a not-yet-built story (`P16.03`, `P7.07`), a standing
+architecture decision this pass has no authority to override (`ADR-0033`),
+a different epic's generation-time data capture (`P10`), or an external,
+real-world fact this team does not control (Meta). Every other AC across
+`P22.01`–`P22.11` is closed in code, proven by the tests and fitness
+checks this ADR and its closure passes cite.
 
 ## Consequences
 
