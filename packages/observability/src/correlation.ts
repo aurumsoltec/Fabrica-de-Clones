@@ -15,6 +15,15 @@ export interface CorrelationContext {
   correlationId: string;
   /** The event or request that caused this unit of work, when known. */
   causationId?: string;
+  /**
+   * `observability.md` §1's `requestId` — distinct from `correlationId`
+   * (P16.07 AC-1): `correlationId` spans an entire business transaction as it
+   * crosses HTTP → outbox → queue → worker, while `requestId` scopes to the
+   * one HTTP request that started it. Defaults to `correlationId` at every
+   * log site that never set one explicitly (a queue/worker context has no
+   * separate concept of "the request").
+   */
+  requestId?: string;
 }
 
 const storage = new AsyncLocalStorage<CorrelationContext>();

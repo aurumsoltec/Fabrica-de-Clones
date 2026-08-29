@@ -1,14 +1,14 @@
 import { currentCorrelation } from './correlation';
+import { redact, REDACTED, type RedactableFields } from './redaction';
 
 /**
  * Structured logger (architecture.md §2.2).
  *
  * One JSON object per line, so a log aggregator never has to parse prose.
  *
- * FF-20 ("logs never contain sensitive material") is a wave-2 fitness function,
- * but its precondition is established here: the logger emits only the fields it
- * is given, redacts any field whose key is credential-shaped, and never
- * serialises an Error's stack into the message field.
+ * FF-20 ("logs never contain sensitive material") is proved here: every field
+ * passes through `redact` (`./redaction.ts`) before it is serialised, and an
+ * Error's stack is never included in the message field.
  */
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace'] as const;
@@ -23,42 +23,16 @@ const SEVERITY: Record<LogLevel, number> = {
   trace: 10,
 };
 
-/** Field names whose values are never printed, at any level. */
-const REDACTED_KEYS =
-  /(pass(word|wd)?|secret|token|api[_-]?key|apikey|authorization|credential|cookie|session|private[_-]?key)/i;
+export { REDACTED };
 
-export const REDACTED = '[redacted]';
-
-export type LogFields = Record<string, unknown>;
-
-function sanitise(fields: LogFields, depth = 0): LogFields {
-  if (depth > 4) return {};
-  const out: LogFields = {};
-
-  for (const [key, value] of Object.entries(fields)) {
-    if (REDACTED_KEYS.test(key)) {
-      out[key] = REDACTED;
-      continue;
-    }
-    if (value instanceof Error) {
-      // Name and message only. A stack trace is vendor-shaped detail that must
-      // not travel with a routine log line.
-      out[key] = { name: value.name, message: value.message };
-      continue;
-    }
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      out[key] = sanitise(value as LogFields, depth + 1);
-      continue;
-    }
-    out[key] = value;
-  }
-  return out;
-}
+export type LogFields = RedactableFields;
 
 export interface LoggerOptions {
   level?: LogLevel;
   /** Process name, e.g. `worker-ai`. */
   service: string;
+  /** `observability.md` §1 mandatory field — the running environment. */
+  env?: string;
   /** cicd.md §3 — the running commit SHA travels with every line. */
   commitSha?: string;
   /** Injected in tests. Defaults to stdout. */
@@ -88,15 +62,26 @@ export function createLogger(options: LoggerOptions): Logger {
       if (SEVERITY[logLevel] < threshold) return;
 
       const correlation = currentCorrelation();
+      const merged = redact({ ...bindings, ...fields });
+      // `observability.md` §1's mandatory-field set: `module` and `event` are
+      // required on every record. `module` is whatever the call site bound
+      // (a child logger scoped to e.g. a workflow module) or the process
+      // name; `event` mirrors `msg` — the human message already reads as an
+      // event name throughout this codebase ('worker started', 'shutdown
+      // requested') — so no call site needs to change to satisfy it.
       const line = {
         time: clock(),
+        timestamp: clock(),
         level: logLevel,
         service: options.service,
+        ...(options.env ? { env: options.env } : {}),
         ...(options.commitSha ? { commitSha: options.commitSha } : {}),
-        ...(correlation ? { correlationId: correlation.correlationId } : {}),
+        ...(correlation ? { correlationId: correlation.correlationId, requestId: correlation.requestId ?? correlation.correlationId } : {}),
         ...(correlation?.causationId ? { causationId: correlation.causationId } : {}),
+        module: (merged.module as string | undefined) ?? options.service,
+        event: message,
         msg: message,
-        ...sanitise({ ...bindings, ...fields }),
+        ...merged,
       };
       sink(JSON.stringify(line));
     };

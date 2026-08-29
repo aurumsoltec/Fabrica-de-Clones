@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { emitMetric } from '@vyra/observability';
 import {
   dummyHashFor,
   generateSessionToken,
@@ -13,6 +14,7 @@ import {
 import { InvalidCredentialsError, RateLimitedError } from '../domain/errors';
 import { computeExpiresAt, requiresMfaGate } from '../domain/session-policy';
 import { IDENTITY_UNIT_OF_WORK, type IdentityUnitOfWork, type UserRecord } from '../domain/ports';
+import { METRIC_NAMESPACE } from '../../../common/metrics/metrics.tokens';
 import { IDENTITY_CONFIG, type IdentityConfig } from './identity-config';
 
 export type LoginOutcome =
@@ -33,6 +35,7 @@ export class LoginService {
   constructor(
     @Inject(IDENTITY_UNIT_OF_WORK) private readonly uow: IdentityUnitOfWork,
     @Inject(IDENTITY_CONFIG) private readonly config: IdentityConfig,
+    @Inject(METRIC_NAMESPACE) private readonly metricNamespace: string,
   ) {}
 
   async login(ctx: LoginRequestContext): Promise<LoginOutcome> {
@@ -52,6 +55,12 @@ export class LoginService {
     // threshold — must still commit even though the client ultimately sees a
     // denial, so the callback below *returns* a result instead of throwing;
     // the denial is thrown once, after the transaction has already committed.
+    // Captured inside the transaction closure, read after commit — metric
+    // emission never runs inside the transaction itself (P16.01: an emitted
+    // point is an observed fact, not something a rollback should undo).
+    let lockedThisAttempt = false;
+    let mfaChallenged = false;
+
     const result = await this.uow.run(null, async (repos): Promise<LoginOutcome | 'invalid'> => {
       const user = await repos.users.findByEmail(email);
 
@@ -76,6 +85,7 @@ export class LoginService {
         const decision = recordFailedAttempt(lockState, this.config.lockout, now);
         await repos.users.recordFailedAttempt(user.id, decision.next.failedAttempts, decision.next.lockedUntil);
         if (decision.locked && decision.next.lockedUntil !== null) {
+          lockedThisAttempt = true;
           await repos.audit.write({
             actorUserId: user.id,
             actorType: user.type,
@@ -132,11 +142,18 @@ export class LoginService {
         return { status: 'authenticated', sessionToken };
       }
 
+      mfaChallenged = true;
       return {
         status: user.mfaEnrolled ? 'mfa_challenge_required' : 'mfa_enrollment_required',
         sessionToken,
       };
     });
+
+    // `observability.md` §3 auth domain — "login success/failure, lockouts,
+    // MFA challenges". Never dimensioned by email/identity (AC-4).
+    emitMetric('auth.login.count', 1, { outcome: result === 'invalid' ? 'failure' : 'success' }, { namespace: this.metricNamespace });
+    if (lockedThisAttempt) emitMetric('auth.lockout.count', 1, {}, { namespace: this.metricNamespace });
+    if (mfaChallenged) emitMetric('auth.mfa_challenge.count', 1, { outcome: 'issued' }, { namespace: this.metricNamespace });
 
     if (result === 'invalid') throw new InvalidCredentialsError();
     return result;

@@ -114,6 +114,7 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
   const app = await NestFactory.create(
     AppModule.register({
       commitSha: config.COMMIT_SHA,
+      metricNamespace: config.METRIC_NAMESPACE,
       identity: { database, config, secrets: identitySecrets },
       governance: { database, avatarProvider, voiceProvider },
       content: { database },

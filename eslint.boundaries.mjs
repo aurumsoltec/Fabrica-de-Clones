@@ -111,6 +111,17 @@ const TOOLKIT_BOUNDARY = [
 ];
 
 export default [
+  // FF-20 — console.* is banned outside packages/observability (the only
+  // place a log line is allowed to reach stdout directly); everywhere else
+  // goes through the structured, redacting logger.
+  {
+    files: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+    ignores: ['packages/observability/src/**'],
+    rules: {
+      'no-console': 'error',
+    },
+  },
+
   // FF-21 / NFR-11 — no local disk write in the media pipeline (P11.09).
   {
     files: ['apps/worker-media/src/media/**/*.ts'],

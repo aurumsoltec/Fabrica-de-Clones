@@ -1,0 +1,58 @@
+[
+  {
+    "dataset": "audit_record",
+    "retention": "5 years",
+    "basis": "governance",
+    "mechanism": "scheduled-purge",
+    "executorRole": "vyra_migrator",
+    "implementedBy": "purgeExpiredAuditRecords"
+  },
+  {
+    "dataset": "performance_snapshot.raw_payload",
+    "retention": "13 months",
+    "basis": "re-normalization window",
+    "mechanism": "scheduled-purge",
+    "executorRole": "vyra_migrator",
+    "implementedBy": "purgeStalePerformanceRawPayloads"
+  },
+  {
+    "dataset": "webhook_event.payload",
+    "retention": "90 days",
+    "basis": "replay/debug",
+    "mechanism": "scheduled-purge",
+    "executorRole": "vyra_app",
+    "implementedBy": "purgeStaleWebhookPayloads"
+  },
+  {
+    "dataset": "domain_event published rows",
+    "retention": "30 days",
+    "basis": "outbox hygiene",
+    "mechanism": "scheduled-purge",
+    "executorRole": "vyra_migrator",
+    "implementedBy": "purgePublishedDomainEvents"
+  },
+  {
+    "dataset": "knowledge_chunk of revoked tenant",
+    "retention": "deleted on offboarding",
+    "basis": "brief §33 excessive retention",
+    "mechanism": "scheduled-purge",
+    "executorRole": "vyra_app",
+    "implementedBy": "purgeKnowledgeForClosedTenants"
+  },
+  {
+    "dataset": "idempotency_key",
+    "retention": "per expires_at (database-schema.md §3.7)",
+    "basis": "ADR-0030",
+    "mechanism": "scheduled-purge",
+    "executorRole": "vyra_migrator",
+    "implementedBy": "purgeExpiredIdempotencyKeys"
+  },
+  {
+    "dataset": "media assets",
+    "retention": "S3 lifecycle, see aws-topology.md §5",
+    "basis": "cost",
+    "mechanism": "s3-lifecycle",
+    "executorRole": "terraform",
+    "implementedBy": "infra/modules/s3 aws_s3_bucket_lifecycle_configuration"
+  }
+]

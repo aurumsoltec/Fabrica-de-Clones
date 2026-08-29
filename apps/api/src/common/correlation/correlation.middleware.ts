@@ -22,12 +22,16 @@ export class CorrelationMiddleware implements NestMiddleware {
     const parsed = supplied !== undefined ? correlationIdSchema.safeParse(supplied) : undefined;
 
     const correlationId = parsed?.success ? parsed.data : newCorrelationId();
+    // P16.07 AC-1 — `requestId` is always fresh, even when `correlationId` was
+    // client-supplied and reused across a retried business transaction: this
+    // one HTTP attempt gets its own identity in every log line it produces.
+    const requestId = newCorrelationId();
 
     // Echoed on every response, including error responses.
     response.setHeader(CORRELATION_ID_HEADER, correlationId);
 
     // Bound for the whole async subtree, so any log line emitted while handling
     // this request carries the id without threading it through signatures.
-    withCorrelation({ correlationId }, () => next());
+    withCorrelation({ correlationId, requestId }, () => next());
   }
 }

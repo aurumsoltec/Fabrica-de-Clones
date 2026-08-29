@@ -1,5 +1,5 @@
 import { consumeOnce, type ConsumeOnceOptions, type JobHandler, type VyraDatabase } from '@vyra/database';
-import type { Logger } from '@vyra/observability';
+import { withCorrelation, type Logger } from '@vyra/observability';
 
 /**
  * `consumeOnce`'s own SQS client type, borrowed rather than importing
@@ -47,19 +47,33 @@ export async function runConsumeLoop(options: StartConsumeLoopOptions): Promise<
       break; // draining began between the check and here — stop cleanly.
     }
 
+    // P16.07 AC-5 / observability.md §2 — `correlationId` propagates HTTP →
+    // outbox → SQS → worker; `consumeOnce` deliberately leaves this binding
+    // to its caller (`worker-harness.ts`'s own doc comment), so it happens
+    // here, wrapping the handler in the event's own correlation context
+    // before `consumeOnce` invokes it. `causationId` links the job back to
+    // the event that caused it, closing the traceability chain a published
+    // video must support (publication → ... → knowledge chunks).
+    const correlatedHandler: JobHandler = (event, tx) =>
+      withCorrelation({ correlationId: event.correlationId, causationId: event.causationId ?? undefined }, () =>
+        options.handler(event, tx),
+      );
+
     try {
       const outcome = await consumeOnce({
         db: options.db,
         client: options.sqsClient,
         queueUrl: options.queueUrl,
         dlqUrl: options.dlqUrl,
-        handler: options.handler,
+        handler: correlatedHandler,
         waitTimeSeconds: options.waitTimeSeconds ?? 5,
       });
       if (outcome.outcome === 'failed') {
-        options.logger.warn('knowledge-ingest job failed; left for redelivery', {
-          eventId: outcome.event.id,
-          eventType: outcome.event.type,
+        withCorrelation({ correlationId: outcome.event.correlationId, causationId: outcome.event.causationId ?? undefined }, () => {
+          options.logger.warn('knowledge-ingest job failed; left for redelivery', {
+            eventId: outcome.event.id,
+            eventType: outcome.event.type,
+          });
         });
       } else if (outcome.outcome === 'rejected') {
         options.logger.warn('knowledge-ingest message rejected', { reason: outcome.reason });

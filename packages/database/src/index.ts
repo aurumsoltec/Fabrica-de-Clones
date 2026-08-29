@@ -112,12 +112,16 @@ export {
 } from './provider-cost/operations';
 
 export {
+  BALANCE_KINDS,
   PLATFORM_PROVIDERS,
   getProviderSnapshot,
   listProviderSnapshots,
   refreshProviderSnapshots,
+  upsertProviderBalance,
+  type BalanceKind,
   type PlatformProvider,
   type ProviderSnapshotRow,
+  type UpsertProviderBalanceInput,
 } from './provider-health/operations';
 
 export {
@@ -288,3 +292,16 @@ export {
   type RetrieveChunksInput,
   type UpdateSourceStatusInput,
 } from './knowledge';
+
+export {
+  purgeExpiredAuditRecords,
+  purgeExpiredIdempotencyKeys,
+  purgeKnowledgeForClosedTenants,
+  purgePublishedDomainEvents,
+  purgeStalePerformanceRawPayloads,
+  purgeStaleWebhookPayloads,
+  runAllRetentionJobs,
+  RETENTION_MANIFEST,
+  type RetentionManifestEntry,
+  type RetentionResult,
+} from './retention';

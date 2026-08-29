@@ -180,6 +180,18 @@ const CHECKS = [
     story: 'P14.07',
     command: [process.execPath, [join(HERE, 'ff-16-performance-no-provider-call.mjs')]],
   },
+  {
+    id: 'FF-20',
+    title: 'Logs never contain sensitive material (static half)',
+    story: 'P16.07',
+    command: [process.execPath, [join(HERE, 'ff-20-redaction.mjs')]],
+  },
+  {
+    id: 'FF-31',
+    title: 'Retention policies exist for every retained dataset',
+    story: 'P16.04',
+    command: [process.execPath, [join(HERE, 'ff-31-retention.mjs')]],
+  },
 ];
 
 const results = [];

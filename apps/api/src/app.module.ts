@@ -8,6 +8,8 @@ import {
 import type { VyraDatabase } from '@vyra/database';
 import { MockWebhookVerifier, type WebhookSignatureVerifier } from '@vyra/security';
 import { CorrelationMiddleware } from './common/correlation/correlation.middleware';
+import { ApiMetricsMiddleware } from './common/metrics/api-metrics.middleware';
+import { MetricsModule } from './common/metrics/metrics.module';
 import { HealthController } from './health/health.controller';
 import { COMMIT_SHA } from './health/health.tokens';
 import { GovernanceModule, type GovernanceModuleOptions } from './modules/governance/governance.module';
@@ -45,6 +47,14 @@ export const DOMAIN_MODULES: Array<Type<unknown> | DynamicModule> = [];
 export interface AppModuleOptions {
   /** cicd.md §3 — surfaced by the health route. */
   commitSha: string;
+  /**
+   * P16.01 / P17.12 AC-2 — the environment's CloudWatch metric namespace.
+   * Optional so the pre-P3 fixture suites (`pipeline.test.ts`,
+   * `validation-pipeline.test.ts`) that build `AppModule` directly, with no
+   * config load, keep working unchanged — same reasoning `identity` etc.
+   * already use for their own options.
+   */
+  metricNamespace?: string;
   /**
    * `identity` (module 1, P3) needs a live `VyraDatabase` and resolved
    * secrets, so it cannot sit in the static `DOMAIN_MODULES` array the way a
@@ -139,6 +149,7 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [
+        MetricsModule.register(options.metricNamespace ?? 'Vyra/Development'),
         ...DOMAIN_MODULES,
         ...(identityModule ? [identityModule] : []),
         ...(governanceModule ? [governanceModule] : []),
@@ -164,9 +175,10 @@ export class AppModule implements NestModule {
   /**
    * The global request pipeline (AC-3). Correlation runs for every route,
    * including ones that will be added by later epics, because it is bound to
-   * `*` rather than to a controller.
+   * `*` rather than to a controller. Metrics run second so `api.request.*`
+   * (P16.01) is emitted from inside the same correlation context.
    */
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(CorrelationMiddleware).forRoutes('*');
+    consumer.apply(CorrelationMiddleware, ApiMetricsMiddleware).forRoutes('*');
   }
 }
