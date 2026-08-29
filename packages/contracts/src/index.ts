@@ -389,6 +389,7 @@ export {
   studioSourceChunksQuerySchema,
   studioSourceChunkViewSchema,
   studioSourceChunksResponseSchema,
+  studioSourceHistoryEntrySchema,
   type UploadUrlRequest,
   type UploadUrlResponse,
   type RegisterKnowledgeSourceRequest,
@@ -400,6 +401,7 @@ export {
   type StudioSourceChunksQuery,
   type StudioSourceChunkView,
   type StudioSourceChunksResponse,
+  type StudioSourceHistoryEntry,
 } from './knowledge/requests';
 
 // ADR-0036 — GET /studio/retrieval-traces/{id} (P15.12 dependency closure)

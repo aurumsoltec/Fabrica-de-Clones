@@ -7,11 +7,13 @@ import {
   findSourceById,
   listChunksForSource,
   listSourcesByTenant,
+  listStatusHistory,
   registerAndEnqueueSource,
   withTenant,
   type ChunkRecord,
   type KnowledgeSourceRecord,
   type RetrievalTraceRecord,
+  type SourceStatusHistoryEntry,
   type VyraDatabase,
 } from '@vyra/database';
 import type { KnowledgeSourceStatus, RegisterKnowledgeSourceRequest } from '@vyra/contracts';
@@ -87,16 +89,20 @@ export class KnowledgeService {
     });
   }
 
-  /** ADR-0037 (P22.04 AC-4) — the source drawer's chunk preview + total count (the "coverage summary"). */
-  async getSourceChunks(tenantId: string, sourceId: string): Promise<{ chunks: ChunkRecord[]; totalChunks: number }> {
+  /** ADR-0037 (P22.04 AC-4) — the source drawer's chunk preview, total count (the "coverage summary") and processing history. */
+  async getSourceChunks(
+    tenantId: string,
+    sourceId: string,
+  ): Promise<{ chunks: ChunkRecord[]; totalChunks: number; processingHistory: SourceStatusHistoryEntry[] }> {
     return withTenant(this.database, { tenantId }, async (tx) => {
       const existing = await findSourceById(tx, sourceId);
       if (!existing) throw AppError.notFound();
-      const [chunks, totalChunks] = await Promise.all([
+      const [chunks, totalChunks, processingHistory] = await Promise.all([
         listChunksForSource(tx, sourceId),
         countChunksForSource(tx, sourceId),
+        listStatusHistory(tx, sourceId),
       ]);
-      return { chunks, totalChunks };
+      return { chunks, totalChunks, processingHistory };
     });
   }
 }

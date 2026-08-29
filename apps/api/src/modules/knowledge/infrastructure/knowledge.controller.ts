@@ -184,17 +184,22 @@ export class KnowledgeController {
     return this.knowledge.registerSource(tenantId, actor.userId, currentCorrelationId() ?? 'unknown', rest);
   }
 
-  /** `GET /studio/knowledge-sources/{id}/chunks?tenantId=` — ADR-0037 (P22.04 AC-4): chunk preview and coverage summary for the source drawer. */
+  /** `GET /studio/knowledge-sources/{id}/chunks?tenantId=` — ADR-0037 (P22.04 AC-4): chunk preview, coverage summary and processing history for the source drawer. */
   @Get('studio/knowledge-sources/:id/chunks')
   @Guard(authenticatedRoute(['CONTENT_STRATEGIST'], { note: 'ADR-0037 — chunk preview, explicit tenantId.' }))
   async studioSourceChunks(
     @Param('id') id: string,
     @ContractQuery(studioSourceChunksQuerySchema) query: StudioSourceChunksQuery,
   ): Promise<StudioSourceChunksResponse> {
-    const { chunks, totalChunks } = await this.knowledge.getSourceChunks(query.tenantId, id);
+    const { chunks, totalChunks, processingHistory } = await this.knowledge.getSourceChunks(query.tenantId, id);
     return studioSourceChunksResponseSchema.parse({
       data: chunks.map((c) => ({ id: c.id, ordinal: c.ordinal, text: c.text })),
       totalChunks,
+      processingHistory: processingHistory.map((h) => ({
+        status: h.status,
+        failureReason: h.failureReason,
+        recordedAt: h.recordedAt.toISOString(),
+      })),
     });
   }
 

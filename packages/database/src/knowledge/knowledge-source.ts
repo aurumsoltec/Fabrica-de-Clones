@@ -114,7 +114,20 @@ export async function registerSource(
       input.uploadedBy,
     ],
   );
+  await recordStatusHistory(tx, { sourceId: id, status: 'received' });
   return { id };
+}
+
+/** ADR-0037 (P22.04 AC-4) — append-only alongside `updateSourceStatus`'s own write; never a second status-writing mechanism. */
+async function recordStatusHistory(
+  tx: TenantTransaction,
+  input: { sourceId: string; status: KnowledgeSourceStatus; failureReason?: KnowledgeFailureReason },
+): Promise<void> {
+  await tx.client.query(
+    `INSERT INTO knowledge_source_status_history (id, tenant_id, source_id, status, failure_reason)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [randomUUID(), tx.tenantId, input.sourceId, input.status, input.failureReason ?? null],
+  );
 }
 
 /**
@@ -197,6 +210,24 @@ export async function updateSourceStatus(
       WHERE id = $1 AND tenant_id = $2`,
     [input.id, tx.tenantId, input.status, input.failureReason ?? null],
   );
+  await recordStatusHistory(tx, { sourceId: input.id, status: input.status, failureReason: input.failureReason });
+}
+
+export interface SourceStatusHistoryEntry {
+  status: KnowledgeSourceStatus;
+  failureReason: KnowledgeFailureReason | null;
+  recordedAt: Date;
+}
+
+/** ADR-0037 (P22.04 AC-4) — the source drawer's processing history, oldest first. */
+export async function listStatusHistory(tx: TenantTransaction, sourceId: string): Promise<SourceStatusHistoryEntry[]> {
+  const result = await tx.client.query<{ status: KnowledgeSourceStatus; failure_reason: KnowledgeFailureReason | null; recorded_at: Date }>(
+    `SELECT status, failure_reason, recorded_at FROM knowledge_source_status_history
+      WHERE tenant_id = $1 AND source_id = $2
+      ORDER BY recorded_at ASC`,
+    [tx.tenantId, sourceId],
+  );
+  return result.rows.map((r) => ({ status: r.status, failureReason: r.failure_reason, recordedAt: r.recorded_at }));
 }
 
 /** Retire `oldId` in favour of `newId` — the one dedup/versioning primitive (I-KN2, P9.03 AC-2). */

@@ -94,9 +94,19 @@ export const studioSourceChunkViewSchema = z.object({
 });
 export type StudioSourceChunkView = z.infer<typeof studioSourceChunkViewSchema>;
 
+/** ADR-0037 (P22.04 AC-4) — one entry in the source's processing history, oldest first. */
+export const studioSourceHistoryEntrySchema = z.object({
+  status: knowledgeSourceStatusSchema,
+  failureReason: knowledgeFailureReasonSchema.nullable(),
+  recordedAt: z.string().datetime({ offset: true }),
+});
+export type StudioSourceHistoryEntry = z.infer<typeof studioSourceHistoryEntrySchema>;
+
 export const studioSourceChunksResponseSchema = z.object({
   data: z.array(studioSourceChunkViewSchema),
   /** The source's total chunk count — the preview above may be capped short of it (P22.04 AC-4's "coverage summary"). */
   totalChunks: z.number().int().nonnegative(),
+  /** AC-4's "processing history" — the append-only status log alongside the chunk preview. */
+  processingHistory: z.array(studioSourceHistoryEntrySchema),
 });
 export type StudioSourceChunksResponse = z.infer<typeof studioSourceChunksResponseSchema>;
