@@ -263,6 +263,7 @@ export {
   findSourceById,
   insertChunks,
   linkRetrievalTraceToContentItem,
+  listChunksForSource,
   listSourcesByTenant,
   reassignChunks,
   recordContentHash,

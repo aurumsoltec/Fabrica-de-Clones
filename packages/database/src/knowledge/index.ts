@@ -25,6 +25,7 @@ export {
   countChunksForSource,
   findChunksByIds,
   insertChunks,
+  listChunksForSource,
   reassignChunks,
   type ChunkRecord,
   type ChunkToInsert,

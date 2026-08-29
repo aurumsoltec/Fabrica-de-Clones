@@ -132,3 +132,17 @@ export async function findChunksByIds(tx: TenantTransaction, ids: readonly strin
   );
   return result.rows.map((r) => ({ id: r.id, sourceId: r.source_id, ordinal: r.ordinal, text: r.text }));
 }
+
+/** ADR-0037 (P22.04 AC-4) — the source drawer's chunk preview, ordered for reading, capped so a large source cannot flood the response. */
+export async function listChunksForSource(
+  tx: TenantTransaction,
+  sourceId: string,
+  limit = 50,
+): Promise<ChunkRecord[]> {
+  const result = await tx.client.query<{ id: string; source_id: string; ordinal: number; text: string }>(
+    `SELECT id, source_id, ordinal, text FROM knowledge_chunk
+      WHERE tenant_id = $1 AND source_id = $2 ORDER BY ordinal ASC LIMIT $3`,
+    [tx.tenantId, sourceId, limit],
+  );
+  return result.rows.map((r) => ({ id: r.id, sourceId: r.source_id, ordinal: r.ordinal, text: r.text }));
+}

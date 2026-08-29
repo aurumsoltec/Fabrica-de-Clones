@@ -78,6 +78,9 @@ export const studioQaQueueItemSchema = z.object({
   tenantId: z.string().uuid(),
   campaignId: z.string().uuid().nullable(),
   stateEnteredAt: z.string().datetime({ offset: true }),
+  /** ADR-0037 (P22.06 AC-6) — `null` when unclaimed; queue claiming is exclusive and audited. */
+  claimedBy: z.string().uuid().nullable(),
+  claimedAt: z.string().datetime({ offset: true }).nullable(),
 });
 export type StudioQaQueueItem = z.infer<typeof studioQaQueueItemSchema>;
 
@@ -207,5 +210,51 @@ export const studioVoiceClonesResponseSchema = z.object({
   data: z.array(studioVoiceCloneViewSchema),
 });
 export type StudioVoiceClonesResponse = z.infer<typeof studioVoiceClonesResponseSchema>;
+
+/**
+ * `GET /studio/queues/{queue}/dlq` — ADR-0037 (P22.05 AC-5). A safe,
+ * redacted per-message read: `bodyRedacted: true` on every row states the
+ * omission of the raw message body explicitly, never silently.
+ */
+export const STUDIO_QUEUE_NAMES = [
+  'knowledge-ingest', 'content-generate', 'voice-synthesize', 'video-render',
+  'media-ingest', 'publish', 'metrics-collect', 'webhook-process', 'notification-send',
+] as const;
+export const studioQueueNameSchema = z.enum(STUDIO_QUEUE_NAMES);
+export type StudioQueueName = z.infer<typeof studioQueueNameSchema>;
+
+export const studioDlqMessageSchema = z.object({
+  receiveCount: z.number().int().nonnegative(),
+  ageMs: z.number().int().nonnegative().nullable(),
+  errorClass: z.string().nullable(),
+  correlationId: z.string().nullable(),
+  bodyRedacted: z.literal(true),
+});
+export type StudioDlqMessage = z.infer<typeof studioDlqMessageSchema>;
+
+export const studioDlqMessagesResponseSchema = z.discriminatedUnion('available', [
+  z.object({ available: z.literal(true), data: z.array(studioDlqMessageSchema) }),
+  z.object({ available: z.literal(false), reason: z.string() }),
+]);
+export type StudioDlqMessagesResponse = z.infer<typeof studioDlqMessagesResponseSchema>;
+
+/**
+ * `GET /studio/unscheduled-items` — ADR-0037 (P22.08 AC-5). The
+ * cross-tenant `READY` fold `generationJobs()`'s own pattern already
+ * established, at the one state the bulk-scheduling rail needs — a
+ * thin projection, not a new entity.
+ */
+export const studioUnscheduledItemSchema = z.object({
+  id: z.string().uuid(),
+  tenantId: z.string().uuid(),
+  campaignId: z.string().uuid().nullable(),
+  stateEnteredAt: z.string().datetime({ offset: true }),
+});
+export type StudioUnscheduledItem = z.infer<typeof studioUnscheduledItemSchema>;
+
+export const studioUnscheduledItemsResponseSchema = z.object({
+  data: z.array(studioUnscheduledItemSchema),
+});
+export type StudioUnscheduledItemsResponse = z.infer<typeof studioUnscheduledItemsResponseSchema>;
 
 /** `GET /studio/tenants` already carries `id/name/slug/status` — the shared `Set as scope` action target (`P22.01`, `P22.09` AC-1) reuses `studioTenantViewSchema` above rather than a second client shape. */

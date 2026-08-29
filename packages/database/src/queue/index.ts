@@ -33,7 +33,10 @@ export { SqsOutboxPublisher } from './sqs-publisher';
 export {
   getAllQueueDepthMetrics,
   getQueueDepthMetrics,
+  peekDlqMessages,
   type QueueDepthMetrics,
   type QueueDepthResult,
   type QueueDepthUnavailable,
+  type DlqMessageSummary,
+  type DlqPeekResult,
 } from './observability';

@@ -168,6 +168,8 @@ export {
   createIdentityOwnerRequestSchema,
   grantConsentRequestSchema,
   revokeConsentRequestSchema,
+  studioListConsentsQuerySchema,
+  studioConsentsResponseSchema,
   type ConsentPropagationState,
   type ConsentProhibitedUses,
   type ConsentScope,
@@ -175,6 +177,8 @@ export {
   type CreateIdentityOwnerRequest,
   type GrantConsentRequest,
   type RevokeConsentRequest,
+  type StudioListConsentsQuery,
+  type StudioConsentsResponse,
 } from './governance/consent';
 
 export {
@@ -263,15 +267,21 @@ export {
 
 export {
   qaVerdictRequestSchema,
+  qaClaimRequestSchema,
+  qaClaimStateSchema,
   rejectRequestSchema,
   scheduleContentItemRequestSchema,
   studioScheduleContentItemRequestSchema,
   studioCancelScheduleQuerySchema,
+  studioRescheduleRequestSchema,
   type QaVerdictRequest,
+  type QaClaimRequest,
+  type QaClaimState,
   type RejectRequest,
   type ScheduleContentItemRequest,
   type StudioScheduleContentItemRequest,
   type StudioCancelScheduleQuery,
+  type StudioRescheduleRequest,
 } from './content/workflow-actions';
 
 export {
@@ -374,12 +384,22 @@ export {
   knowledgeSourceViewSchema,
   listKnowledgeSourcesQuerySchema,
   studioListKnowledgeSourcesQuerySchema,
+  studioUploadUrlRequestSchema,
+  studioRegisterKnowledgeSourceRequestSchema,
+  studioSourceChunksQuerySchema,
+  studioSourceChunkViewSchema,
+  studioSourceChunksResponseSchema,
   type UploadUrlRequest,
   type UploadUrlResponse,
   type RegisterKnowledgeSourceRequest,
   type KnowledgeSourceView,
   type ListKnowledgeSourcesQuery,
   type StudioListKnowledgeSourcesQuery,
+  type StudioUploadUrlRequest,
+  type StudioRegisterKnowledgeSourceRequest,
+  type StudioSourceChunksQuery,
+  type StudioSourceChunkView,
+  type StudioSourceChunksResponse,
 } from './knowledge/requests';
 
 // ADR-0036 — GET /studio/retrieval-traces/{id} (P15.12 dependency closure)
@@ -396,8 +416,10 @@ export {
 export {
   mediaAssetViewSchema,
   downloadUrlResponseSchema,
+  studioContentItemMediaQuerySchema,
   type MediaAssetView,
   type DownloadUrlResponse,
+  type StudioContentItemMediaQuery,
 } from './content/media';
 
 // P15 — commercial: plans, subscriptions, usage, provider costs (api-contracts.md §3.5/§5)
@@ -462,12 +484,23 @@ export {
   studioGenerationJobsResponseSchema,
   studioListContentRequestsQuerySchema,
   studioTenantScopeQuerySchema,
+  STUDIO_QUEUE_NAMES,
+  studioQueueNameSchema,
+  studioDlqMessageSchema,
+  studioDlqMessagesResponseSchema,
   studioDigitalTwinViewSchema,
   studioDigitalTwinsResponseSchema,
   studioVoiceCloneViewSchema,
   studioVoiceClonesResponseSchema,
+  studioUnscheduledItemSchema,
+  studioUnscheduledItemsResponseSchema,
+  type StudioUnscheduledItem,
+  type StudioUnscheduledItemsResponse,
   type StudioListContentRequestsQuery,
   type StudioTenantScopeQuery,
+  type StudioDlqMessage,
+  type StudioDlqMessagesResponse,
+  type StudioQueueName,
   type StudioDigitalTwinView,
   type StudioDigitalTwinsResponse,
   type StudioVoiceCloneView,
