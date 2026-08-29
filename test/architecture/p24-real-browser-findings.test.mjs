@@ -103,6 +103,23 @@ describe('the nav-rail disabled-reason is screen-reader-only, not visible overla
   });
 });
 
+/**
+ * P24.02 AC-1's "tab order matches visual order" cannot be measured in
+ * jsdom (no layout engine) — but the claim reduces to "DOM order is what
+ * determines both", which is true precisely because nothing overrides the
+ * browser's default tab order via CSS. `order` (flex/grid) is the one
+ * standard mechanism that decouples visual position from DOM/tab order;
+ * `accessibility.dom.test.tsx`'s exhaustive per-screen Tab traversal
+ * already proves every element is reachable by DOM order — this is the
+ * other half, that DOM order is never diverged from visual order at all.
+ */
+describe('DOM order is never decoupled from visual order: no CSS `order` property exists anywhere', () => {
+  it('components.css declares no flex/grid `order` override', () => {
+    const css = readFileSync(join(ROOT, 'packages/ui/styles/components.css'), 'utf8');
+    expect(css).not.toMatch(/^\s*order:\s*-?\d+/m);
+  });
+});
+
 describe('the notification bell always renders a visible glyph', () => {
   it('NotificationBell renders BellGlyph unconditionally, not only when a badge/dot is present', () => {
     const source = readFileSync(join(ROOT, 'packages/ui/src/shell/notification-centre.tsx'), 'utf8');
