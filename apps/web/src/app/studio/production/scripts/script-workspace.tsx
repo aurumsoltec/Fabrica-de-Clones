@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   ScriptEditor,
   Button,
@@ -11,7 +12,7 @@ import {
   countSpokenWords,
   CONTENT_ITEM_STATE,
 } from '@vyra/ui';
-import { updateStudioScriptAction } from '../../../actions/studio-actions';
+import { updateStudioScriptAction, takeOverScriptAction, releaseScriptAction } from '../../../actions/studio-actions';
 import { toPlainText, toVyraDocument } from '../../../../lib/script-document-bridge';
 import { VersionRail, type ScriptRevisionSummary } from './version-rail';
 
@@ -36,6 +37,8 @@ export interface ScriptWorkspaceProps {
   readOnly: boolean;
   revisions: readonly ScriptRevisionSummary[];
   maxScriptRevisions: number;
+  /** P22.02 AC-6 — the single-writer lock's current holder; `null` means unlocked, present only when `readOnly` was forced by someone else holding it. */
+  lockedBy: string | null;
 }
 
 const EDITABLE_STATES: ReadonlySet<string> = new Set([
@@ -46,13 +49,32 @@ const EDITABLE_STATES: ReadonlySet<string> = new Set([
 
 export function ScriptWorkspace({
   tenantId, contentItemId, initialBody, initialWordCount, initialEstimatedDurationSeconds,
-  wordsPerMinute, versionNumber, contentItemState, provenance, readOnly, revisions, maxScriptRevisions,
+  wordsPerMinute, versionNumber, contentItemState, provenance, readOnly, revisions, maxScriptRevisions, lockedBy,
 }: ScriptWorkspaceProps) {
+  const router = useRouter();
   const [spokenWords, setSpokenWords] = useState(initialWordCount);
   const [estimatedSeconds, setEstimatedSeconds] = useState(initialEstimatedDurationSeconds);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [lockActionError, setLockActionError] = useState<string | null>(null);
+  const [lockActionPending, setLockActionPending] = useState(false);
 
   const editable = !readOnly && EDITABLE_STATES.has(contentItemState);
+
+  async function handleTakeOver() {
+    setLockActionPending(true);
+    const result = await takeOverScriptAction(tenantId, contentItemId);
+    setLockActionPending(false);
+    if (result.error) { setLockActionError(result.error); return; }
+    router.refresh();
+  }
+
+  async function handleRelease() {
+    setLockActionPending(true);
+    const result = await releaseScriptAction(tenantId, contentItemId);
+    setLockActionPending(false);
+    if (result.error) { setLockActionError(result.error); return; }
+    router.refresh();
+  }
 
   async function handleSave(document: unknown): Promise<void> {
     // AC-3 — the schema-aware spoken-word count (excludes `direction`/`broll`),
@@ -98,8 +120,23 @@ export function ScriptWorkspace({
       </aside>
 
       <div className="vyra-script-workspace-canvas">
-        {!editable && (
-          <Banner scope="region" tone="warning" message={translate('scriptWorkspace.readOnlyReason', undefined, { state: contentItemState })} />
+        {lockActionError && <Banner scope="region" tone="error" message={lockActionError} />}
+        {readOnly && lockedBy ? (
+          <Banner
+            scope="region"
+            tone="warning"
+            message={translate('scriptWorkspace.lockedByOther', undefined, { holder: lockedBy })}
+            action={{ label: translate('scriptWorkspace.takeOver'), onAction: () => void handleTakeOver() }}
+          />
+        ) : (
+          !editable && (
+            <Banner scope="region" tone="warning" message={translate('scriptWorkspace.readOnlyReason', undefined, { state: contentItemState })} />
+          )
+        )}
+        {editable && (
+          <Button variant="secondary" disabled={lockActionPending} onClick={() => void handleRelease()}>
+            {translate('scriptWorkspace.releaseLock')}
+          </Button>
         )}
         {saveError && <Banner scope="region" tone="error" message={translate('scriptWorkspace.saveErrorBanner')} />}
         <ScriptEditor

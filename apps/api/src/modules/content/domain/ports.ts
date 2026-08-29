@@ -118,6 +118,15 @@ export interface ContentItemReadRepository {
     wordCount: number,
     estimatedDurationSeconds: number,
   ): Promise<ScriptDetail>;
+  /** ADR-0037 (P22.02 AC-6) — the single-writer script lock; `null` fields mean unlocked. */
+  getScriptLock(tenantId: string, contentItemId: string): Promise<ScriptLock | null>;
+  /** Sets or clears (`userId: null`) the lock unconditionally — the caller has already decided the transition is legal. */
+  setScriptLock(tenantId: string, contentItemId: string, userId: string | null): Promise<ScriptLock>;
+}
+
+export interface ScriptLock {
+  lockedBy: string | null;
+  lockedAt: Date | null;
 }
 
 /** P15.06 AC-3 — the tenant's own script/video acceptance-step configuration (P8.09, migration 0021). */

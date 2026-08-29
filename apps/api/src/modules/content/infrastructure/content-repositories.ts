@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ContentItemBlockedReason, ContentItemState } from '@vyra/contracts';
 import type { PoolClient } from '@vyra/database';
-import { ScriptNotFoundError } from '../domain/errors';
+import { ContentItemNotFoundError, ScriptNotFoundError } from '../domain/errors';
 import type {
   ContentAuditWriter,
   ContentItemReadRepository,
@@ -11,6 +11,7 @@ import type {
   GenerationAttemptSummary,
   Page,
   ScriptDetail,
+  ScriptLock,
   ScriptSummary,
 } from '../domain/ports';
 
@@ -294,6 +295,27 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
     const updated = await this.findCurrentScript(tenantId, contentItemId);
     if (!updated) throw new ScriptNotFoundError(contentItemId);
     return updated;
+  }
+
+  async getScriptLock(tenantId: string, contentItemId: string): Promise<ScriptLock | null> {
+    const result = await this.client.query<{ script_locked_by: string | null; script_locked_at: Date | null }>(
+      'SELECT script_locked_by, script_locked_at FROM content_item WHERE tenant_id = $1 AND id = $2',
+      [tenantId, contentItemId],
+    );
+    const row = result.rows[0];
+    return row ? { lockedBy: row.script_locked_by, lockedAt: row.script_locked_at } : null;
+  }
+
+  async setScriptLock(tenantId: string, contentItemId: string, userId: string | null): Promise<ScriptLock> {
+    const result = await this.client.query<{ script_locked_by: string | null; script_locked_at: Date | null }>(
+      `UPDATE content_item SET script_locked_by = $3, script_locked_at = ${userId ? 'now()' : 'NULL'}
+         WHERE tenant_id = $1 AND id = $2
+       RETURNING script_locked_by, script_locked_at`,
+      [tenantId, contentItemId, userId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new ContentItemNotFoundError(contentItemId);
+    return { lockedBy: row.script_locked_by, lockedAt: row.script_locked_at };
   }
 }
 

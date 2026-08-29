@@ -11,8 +11,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { translate } from '@vyra/ui';
 
 vi.mock('server-only', () => ({}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../src/app/actions/studio-actions', () => ({
   updateStudioScriptAction: vi.fn().mockResolvedValue({ error: null, wordCount: 2, estimatedDurationSeconds: 1 }),
+  takeOverScriptAction: vi.fn().mockResolvedValue({ error: null }),
+  releaseScriptAction: vi.fn().mockResolvedValue({ error: null }),
 }));
 
 import { ScriptWorkspace } from '../src/app/studio/production/scripts/script-workspace';
@@ -30,6 +33,7 @@ function renderWorkspace(overrides: Partial<Parameters<typeof ScriptWorkspace>[0
       contentItemState="SCRIPT_REVIEW"
       provenance={null}
       readOnly={false}
+      lockedBy={null}
       revisions={[
         { id: 'v1', versionNumber: 1, status: 'rejected', wordCount: 5, createdAt: '2026-01-01T00:00:00Z', body: 'Old body.' },
         { id: 'v2', versionNumber: 2, status: 'current', wordCount: 8, createdAt: '2026-01-02T00:00:00Z', body: 'Hello world. This is the rest of the script.' },
@@ -77,5 +81,21 @@ describe('P22.02 AC-4 — knowledge provenance is visible or honestly absent', (
   it('states there is none rather than a broken link when the script has no trace', () => {
     renderWorkspace({ provenance: null });
     expect(screen.getByText(translate('scriptWorkspace.noKnowledgeUsed'))).toBeInTheDocument();
+  });
+});
+
+describe('P22.02 AC-6 — single-writer script lock', () => {
+  it('renders read-only with the holder named and a Take over action when locked by someone else', () => {
+    renderWorkspace({ readOnly: true, lockedBy: '44444444-4444-4444-4444-444444444444' });
+    expect(
+      screen.getByText(translate('scriptWorkspace.lockedByOther', undefined, { holder: '44444444-4444-4444-4444-444444444444' })),
+    ).toBeInTheDocument();
+    expect(screen.getByText(translate('scriptWorkspace.takeOver'))).toBeInTheDocument();
+  });
+
+  it('offers Release editing when this operator holds the lock (editable)', () => {
+    renderWorkspace({ readOnly: false, lockedBy: null });
+    expect(screen.getByText(translate('scriptWorkspace.releaseLock'))).toBeInTheDocument();
+    expect(screen.queryByText(translate('scriptWorkspace.takeOver'))).not.toBeInTheDocument();
   });
 });

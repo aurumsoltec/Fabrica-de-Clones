@@ -52,8 +52,25 @@ export const scriptDetailSchema = z.object({
   wordsPerMinute: z.number().int().positive(),
   /** T07 (P22.03 AC-4) — `config.MAX_SCRIPT_REVISIONS`, so `Revisions n / m` is never a client-side literal. */
   maxScriptRevisions: z.number().int().positive(),
+  /** ADR-0037 (P22.02 AC-6) — the single-writer lock; both null when unlocked. */
+  scriptLockedBy: z.string().uuid().nullable(),
+  scriptLockedAt: z.string().datetime({ offset: true }).nullable(),
 });
 export type ScriptDetailView = z.infer<typeof scriptDetailSchema>;
+
+/** `POST /studio/content-items/{id}/script/lock` and `.../take-over` and `.../release` — ADR-0037 (P22.02 AC-6). */
+export const scriptLockRequestSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+  })
+  .strict();
+export type ScriptLockRequest = z.infer<typeof scriptLockRequestSchema>;
+
+export const scriptLockStateSchema = z.object({
+  lockedBy: z.string().uuid().nullable(),
+  lockedAt: z.string().datetime({ offset: true }).nullable(),
+});
+export type ScriptLockState = z.infer<typeof scriptLockStateSchema>;
 
 /**
  * `PATCH /studio/content-items/{id}/script` — ADR-0037 (P22.02). Edits the

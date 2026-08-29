@@ -4,7 +4,8 @@ import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
 import { resolveStudioTenantId } from '../../../../lib/studio-scope';
-import { readStudioClientScope } from '../../../../lib/session';
+import { readStudioClientScope, getSession } from '../../../../lib/session';
+import { lockScriptAction } from '../../../actions/studio-actions';
 import { ScriptWorkspace } from './script-workspace';
 import type { ScriptRevisionSummary } from './version-rail';
 
@@ -28,6 +29,8 @@ interface ScriptDetail {
   maxScriptRevisions: number;
   revisions: ScriptRevisionSummary[];
   provenance: { retrievalTraceId: string | null } | null;
+  scriptLockedBy: string | null;
+  scriptLockedAt: string | null;
 }
 
 /**
@@ -68,6 +71,7 @@ export default async function StudioScriptsPage({
   let script: ScriptDetail | null = null;
   let selectedItemState: string | null = null;
   let scriptError: string | null = null;
+  let workspaceReadOnly = false;
   if (tenantId && params.scriptItemId) {
     selectedItemState = items.find((i) => i.id === params.scriptItemId)?.state ?? null;
     try {
@@ -78,6 +82,19 @@ export default async function StudioScriptsPage({
         { cookieHeader: cookieHdr },
       );
       script = result.body;
+
+      // P22.02 AC-6 — opening an unlocked (or already-self-held) script
+      // implies "I want to edit it": acquire the lock so a second operator
+      // opening it a moment later correctly sees it as held. A script
+      // locked by someone else is never attempted — that operator's own
+      // "Take over" is the only way to cross it.
+      const session = await getSession();
+      if (session && (script.scriptLockedBy === null || script.scriptLockedBy === session.userId)) {
+        const lockResult = await lockScriptAction(tenantId, script.contentItemId);
+        workspaceReadOnly = lockResult.error !== null;
+      } else {
+        workspaceReadOnly = true;
+      }
     } catch {
       scriptError = translate('studioScripts.scriptLoadError');
     }
@@ -139,7 +156,8 @@ export default async function StudioScriptsPage({
                 versionNumber={script.versionNumber}
                 contentItemState={selectedItemState ?? CONTENT_ITEM_STATE.scriptReview}
                 provenance={script.provenance}
-                readOnly={false}
+                readOnly={workspaceReadOnly}
+                lockedBy={script.scriptLockedBy}
               />
             )
           )}

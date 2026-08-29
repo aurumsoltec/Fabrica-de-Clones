@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Param, Patch } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import {
   API_BASE_PATH,
   contentItemDetailSchema,
@@ -7,9 +7,12 @@ import {
   cursorPaginationQuerySchema,
   listContentItemsQuerySchema,
   scriptDetailSchema,
+  scriptLockRequestSchema,
+  scriptLockStateSchema,
   studioScriptQuerySchema,
   studioUpdateScriptRequestSchema,
   studioListContentRequestsQuerySchema,
+  type ScriptLockRequest,
   type StudioScriptQuery,
   type StudioUpdateScriptRequest,
   type StudioListContentRequestsQuery,
@@ -190,11 +193,68 @@ export class ContentController {
     }
   }
 
+  /**
+   * `POST /studio/content-items/{id}/script/lock` — ADR-0037 (P22.02 AC-6).
+   * Acquires if free or already held by this operator; refuses with
+   * `conflict` (naming the holder) otherwise — the workspace then renders
+   * read-only rather than ever attempting to write.
+   */
+  @Post('studio/content-items/:id/script/lock')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — single-writer script lock, explicit tenantId.' }))
+  async lockScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(scriptLockRequestSchema) body: ScriptLockRequest,
+  ) {
+    try {
+      const lock = await this.content.acquireScriptLock(body.tenantId, id, { userId: actor.userId, type: actor.type }, currentCorrelationId() ?? null);
+      return scriptLockStateSchema.parse({ lockedBy: lock.lockedBy, lockedAt: lock.lockedAt?.toISOString() ?? null });
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  /** `POST /studio/content-items/{id}/script/take-over` — ASM-P22-03: force-transfers the lock, always audited with the previous holder. */
+  @Post('studio/content-items/:id/script/take-over')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — audited lock take-over, explicit tenantId.' }))
+  async takeOverScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(scriptLockRequestSchema) body: ScriptLockRequest,
+  ) {
+    try {
+      const lock = await this.content.takeOverScriptLock(body.tenantId, id, { userId: actor.userId, type: actor.type }, currentCorrelationId() ?? null);
+      return scriptLockStateSchema.parse({ lockedBy: lock.lockedBy, lockedAt: lock.lockedAt?.toISOString() ?? null });
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
+  /** `POST /studio/content-items/{id}/script/release` — ADR-0037 (P22.02 AC-6): only the current holder may release explicitly. */
+  @Post('studio/content-items/:id/script/release')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — release the script lock, explicit tenantId.' }))
+  async releaseScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(scriptLockRequestSchema) body: ScriptLockRequest,
+  ) {
+    try {
+      await this.content.releaseScriptLock(body.tenantId, id, { userId: actor.userId, type: actor.type }, currentCorrelationId() ?? null);
+      return scriptLockStateSchema.parse({ lockedBy: null, lockedAt: null });
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
   private async loadScriptDetail(tenantId: string, id: string) {
-    const [script, revisions, tenantScriptApprovalMode] = await Promise.all([
+    const [script, revisions, tenantScriptApprovalMode, lock] = await Promise.all([
       this.content.getCurrentScript(tenantId, id),
       this.content.listScriptVersions(tenantId, id),
       this.content.getScriptApprovalMode(tenantId),
+      this.content.getScriptLock(tenantId, id),
     ]);
     return scriptDetailSchema.parse({
       id: script.id,
@@ -218,6 +278,8 @@ export class ContentController {
       tenantScriptApprovalMode,
       wordsPerMinute: this.scriptWordsPerMinute,
       maxScriptRevisions: this.maxScriptRevisions,
+      scriptLockedBy: lock.lockedBy,
+      scriptLockedAt: lock.lockedAt?.toISOString() ?? null,
     });
   }
 }

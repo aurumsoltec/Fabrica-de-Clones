@@ -258,11 +258,15 @@ export {
   scriptDetailSchema,
   studioScriptQuerySchema,
   studioUpdateScriptRequestSchema,
+  scriptLockRequestSchema,
+  scriptLockStateSchema,
   type ScriptProvenance,
   type ScriptRevisionSummary,
   type ScriptDetailView,
   type StudioScriptQuery,
   type StudioUpdateScriptRequest,
+  type ScriptLockRequest,
+  type ScriptLockState,
 } from './content/script';
 
 export {

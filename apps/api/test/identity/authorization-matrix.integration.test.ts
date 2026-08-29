@@ -712,6 +712,21 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/studio/audit':
       return request(t.server).get('/api/v1/studio/audit').query({ tenantId: randomUUID() }).set(cookie);
 
+    case 'POST /api/v1/studio/content-items/:id/script/lock':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/script/lock`)
+        .set(cookie).set(csrf).send({ tenantId: randomUUID() });
+
+    case 'POST /api/v1/studio/content-items/:id/script/take-over':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/script/take-over`)
+        .set(cookie).set(csrf).send({ tenantId: randomUUID() });
+
+    case 'POST /api/v1/studio/content-items/:id/script/release':
+      return request(t.server)
+        .post(`/api/v1/studio/content-items/${randomUUID()}/script/release`)
+        .set(cookie).set(csrf).send({ tenantId: randomUUID() });
+
     default:
       throw new Error(`authorization-matrix: no request builder registered for "${routeKey}"`);
   }
@@ -861,6 +876,9 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'GET /api/v1/studio/unscheduled-items': onlyFor(['PUBLISHER', 'OPERATIONS_MANAGER']),
   'GET /api/v1/studio/identity-versions': onlyFor(['OPERATIONS_MANAGER']),
   'GET /api/v1/studio/audit': onlyFor(['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN']),
+  'POST /api/v1/studio/content-items/:id/script/lock': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/content-items/:id/script/take-over': onlyFor(['OPERATIONS_MANAGER']),
+  'POST /api/v1/studio/content-items/:id/script/release': onlyFor(['OPERATIONS_MANAGER']),
 };
 
 interface ManifestRoute {

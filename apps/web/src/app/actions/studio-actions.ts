@@ -246,6 +246,48 @@ export async function studioRegisterKnowledgeSourceAction(
   return { error: null };
 }
 
+/** `POST /studio/content-items/{id}/script/lock` — ADR-0037 (P22.02 AC-6): acquires if free or already held by this operator. */
+export async function lockScriptAction(tenantId: string, contentItemId: string): Promise<FormActionState> {
+  try {
+    await apiCall('POST', `/studio/content-items/${contentItemId}/script/lock`, {
+      body: { tenantId },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
+/** `POST /studio/content-items/{id}/script/take-over` — ASM-P22-03: force-transfers the lock, audited. */
+export async function takeOverScriptAction(tenantId: string, contentItemId: string): Promise<FormActionState> {
+  try {
+    await apiCall('POST', `/studio/content-items/${contentItemId}/script/take-over`, {
+      body: { tenantId },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
+/** `POST /studio/content-items/{id}/script/release` — ADR-0037 (P22.02 AC-6): only the current holder may release. */
+export async function releaseScriptAction(tenantId: string, contentItemId: string): Promise<FormActionState> {
+  try {
+    await apiCall('POST', `/studio/content-items/${contentItemId}/script/release`, {
+      body: { tenantId },
+      cookieHeader: await cookieHeader(),
+      csrfToken: await csrfToken(),
+    });
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+  return { error: null };
+}
+
 /** `GET /studio/queues/{queue}/dlq` — ADR-0037 (P22.05 AC-5): the queue console's DLQ detail, safe/redacted rows only. */
 export async function studioDlqMessagesAction(
   queue: StudioQueueName,
