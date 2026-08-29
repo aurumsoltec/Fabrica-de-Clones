@@ -279,6 +279,15 @@ export {
 } from './content/generation-attempt';
 
 export {
+  studioQaChecklistItemSchema,
+  studioQaChecklistQuerySchema,
+  studioQaChecklistResponseSchema,
+  type StudioQaChecklistItem,
+  type StudioQaChecklistQuery,
+  type StudioQaChecklistResponse,
+} from './content/qa-checklist';
+
+export {
   qaVerdictRequestSchema,
   qaClaimRequestSchema,
   qaClaimStateSchema,

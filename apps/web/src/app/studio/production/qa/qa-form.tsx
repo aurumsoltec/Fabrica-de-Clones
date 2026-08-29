@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { Button, TextInput, RadioGroup, TextArea, Banner, translate, type MediaAnnotation } from '@vyra/ui';
+import { Button, TextInput, RadioGroup, TextArea, Banner, Checkbox, translate, type MediaAnnotation } from '@vyra/ui';
 import { submitQaVerdictAction, type FormActionState } from '../../../actions/studio-actions';
 import { errorPresentation } from '../../../../lib/error-presentation';
 
@@ -19,17 +19,41 @@ const INITIAL_STATE: FormActionState = { error: null };
  * verdict control cannot submit one by simply reaching the submit button,
  * because the button itself stays disabled until an explicit choice exists.
  */
+
+export interface QaChecklistItemRef {
+  id: string;
+  label: string;
+  /**
+   * P22.06 AC-3 — reserved for a future `AI_ASSISTED` pre-population source;
+   * no such source is built (ADR-0033 refuses QA automation at MVP), so this
+   * is always `undefined` today. When present, the item renders as a
+   * suggestion, starts unconfirmed regardless, and still requires the
+   * reviewer's own explicit confirm — never pre-selects, never widens the
+   * form-level submit into a per-item bypass.
+   */
+  aiSuggested?: boolean;
+}
+
 export function QaForm(
   {
-    contentItemId, tenantId, marks = [], onSubmitted,
-  }: { contentItemId?: string; tenantId?: string; marks?: readonly MediaAnnotation[]; onSubmitted?: () => void } = {},
+    contentItemId, tenantId, marks = [], checklistItems = [], onSubmitted,
+  }: {
+    contentItemId?: string;
+    tenantId?: string;
+    marks?: readonly MediaAnnotation[];
+    checklistItems?: readonly QaChecklistItemRef[];
+    onSubmitted?: () => void;
+  } = {},
 ) {
   const [state, formAction, pending] = useActionState(submitQaVerdictAction, INITIAL_STATE);
   const [verdict, setVerdict] = useState<'pass' | 'fail' | null>(null);
+  // P22.06 AC-3 — every item starts unconfirmed, suggestion or not.
+  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const error = errorPresentation(state.error);
   const lastHandledState = useRef(state);
   const onSubmittedRef = useRef(onSubmitted);
   onSubmittedRef.current = onSubmitted;
+  const allChecklistConfirmed = checklistItems.every((item) => confirmed[item.id] === true);
 
   // Fires once per genuinely new action-state object (a real submission),
   // never on the initial render and never twice for the same result — a
@@ -71,7 +95,44 @@ export function QaForm(
         <input type="hidden" name="marks" value={JSON.stringify(marks.map((m) => ({ atSeconds: m.atSeconds, note: m.note })))} />
       )}
 
-      <Button type="submit" loading={pending} disabled={verdict === null} disabledReason={verdict === null ? translate('studioQa.verdictRequiredReason') : undefined}>
+      {/* P22.06 AC-3 — each configured item is its own checkbox, unchecked by
+          default even when `aiSuggested`: confirming the form as a whole is
+          never a substitute for confirming each item. */}
+      {checklistItems.length > 0 && (
+        <fieldset className="vyra-qa-checklist">
+          <legend className="vyra-type-label-md">{translate('studioQa.checklistLegend')}</legend>
+          {checklistItems.map((item) => (
+            <div key={item.id} className="vyra-qa-checklist-row">
+              <Checkbox
+                label={item.label}
+                checked={confirmed[item.id] === true}
+                onChange={(event) => setConfirmed((prev) => ({ ...prev, [item.id]: event.target.checked }))}
+              />
+              {item.aiSuggested && (
+                <span className="vyra-type-body-sm vyra-tone-info">{translate('studioQa.checklistAiSuggested')}</span>
+              )}
+            </div>
+          ))}
+          <input
+            type="hidden"
+            name="checklistAnswers"
+            value={JSON.stringify(checklistItems.map((item) => ({ itemId: item.id, confirmed: confirmed[item.id] === true })))}
+          />
+        </fieldset>
+      )}
+
+      <Button
+        type="submit"
+        loading={pending}
+        disabled={verdict === null || !allChecklistConfirmed}
+        disabledReason={
+          verdict === null
+            ? translate('studioQa.verdictRequiredReason')
+            : !allChecklistConfirmed
+              ? translate('studioQa.checklistRequiredReason')
+              : undefined
+        }
+      >
         {translate('studioQa.submit')}
       </Button>
     </form>

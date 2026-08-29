@@ -592,6 +592,10 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/studio/qa-queue':
       return request(t.server).get('/api/v1/studio/qa-queue').set(cookie);
 
+    // ADR-0037 — P22.06 AC-3 tenant QA checklist configuration.
+    case 'GET /api/v1/studio/qa-checklist':
+      return request(t.server).get('/api/v1/studio/qa-checklist').query({ tenantId: randomUUID() }).set(cookie);
+
     case 'GET /api/v1/studio/retrieval-traces/:id':
       return request(t.server)
         .get(`/api/v1/studio/retrieval-traces/${randomUUID()}`)
@@ -866,6 +870,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'GET /api/v1/studio/content-items/:id/script': onlyFor(['OPERATIONS_MANAGER']),
   'GET /api/v1/consents/:id': allFor('deny'),
   'GET /api/v1/studio/qa-queue': onlyFor(['QA_REVIEWER']),
+  'GET /api/v1/studio/qa-checklist': onlyFor(['QA_REVIEWER']),
   'GET /api/v1/studio/retrieval-traces/:id': onlyFor(['CONTENT_STRATEGIST']),
   'POST /api/v1/studio/generation-attempts/:id/reconcile': onlyFor(['OPERATIONS_MANAGER']),
 

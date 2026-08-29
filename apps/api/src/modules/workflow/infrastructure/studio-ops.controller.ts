@@ -5,6 +5,8 @@ import {
   contentItemSchema,
   studioListContentItemsQuerySchema,
   studioQaQueueResponseSchema,
+  studioQaChecklistQuerySchema,
+  studioQaChecklistResponseSchema,
   studioQueuesResponseSchema,
   studioGenerationJobsResponseSchema,
   STUDIO_GENERATION_JOB_STATES,
@@ -21,6 +23,8 @@ import {
   type ContentItemView,
   type StudioListContentItemsQuery,
   type StudioQaQueueResponse,
+  type StudioQaChecklistQuery,
+  type StudioQaChecklistResponse,
   type StudioQueuesResponse,
   type StudioReconcileGenerationAttemptRequest,
   type StudioReconcileResponse,
@@ -286,6 +290,27 @@ export class StudioOpsController {
     items.sort((a, b) => a.stateEnteredAt.localeCompare(b.stateEnteredAt));
 
     return studioQaQueueResponseSchema.parse({ data: items });
+  }
+
+  /**
+   * `GET /studio/qa-checklist` — ADR-0037 (P22.06 AC-3). A tenant-configured,
+   * generic checklist: `qa_checklist_item` (migration 0036) carries whatever
+   * criteria the tenant configures, active-only, in `sort_order`. No catalog
+   * is fixed here — a tenant with none configured returns an empty list,
+   * which `QaForm` states plainly rather than inventing criteria. `QA_REVIEWER`,
+   * matching this controller's other QA routes.
+   */
+  @Get('qa-checklist')
+  @Guard(authenticatedRoute(['QA_REVIEWER'], { note: 'ADR-0037 (P22.06 AC-3) — tenant QA checklist configuration.' }))
+  async qaChecklist(@ContractQuery(studioQaChecklistQuerySchema) query: StudioQaChecklistQuery): Promise<StudioQaChecklistResponse> {
+    const items = await withTenant(this.database, { tenantId: query.tenantId }, async (tx) => {
+      const result = await tx.client.query<{ id: string; label: string }>(
+        `SELECT id, label FROM qa_checklist_item WHERE tenant_id = $1 AND active = true ORDER BY sort_order, id`,
+        [query.tenantId],
+      );
+      return result.rows;
+    });
+    return studioQaChecklistResponseSchema.parse({ data: items });
   }
 
   /**

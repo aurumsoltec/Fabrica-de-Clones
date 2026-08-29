@@ -207,6 +207,16 @@ export async function requestStudioSignedMediaUrl(tenantId: string, itemId: stri
   return result.body;
 }
 
+/** `GET /studio/qa-checklist?tenantId=` — ADR-0037 (P22.06 AC-3): the tenant's configured QA checklist items, active-only. An empty list means the tenant has none configured — never a fabricated default. */
+export async function requestStudioQaChecklist(tenantId: string): Promise<{ id: string; label: string }[]> {
+  const result = await apiCall<{ data: { id: string; label: string }[] }>(
+    'GET',
+    `/studio/qa-checklist?tenantId=${tenantId}`,
+    { cookieHeader: await cookieHeader() },
+  );
+  return result.body.data;
+}
+
 /** `POST /studio/knowledge-sources/upload-url` — ADR-0037 (P22.04 AC-3): reuses P9's own presigned-upload target contract, explicit `tenantId`. No parsing happens here or in the browser — the returned URL is a raw S3 `PUT` target; P9's real ingestion pipeline parses the object once uploaded and registered. */
 export async function studioKnowledgeUploadUrlAction(
   tenantId: string,
@@ -376,8 +386,13 @@ export async function submitQaVerdictAction(_prev: FormActionState, formData: Fo
   const verdict = String(formData.get('verdict') ?? '');
   const reason = String(formData.get('reason') ?? '').trim();
   const marksRaw = formData.get('marks');
+  const checklistAnswersRaw = formData.get('checklistAnswers');
 
-  const findings: { reason?: string; marks?: Array<{ atSeconds: number; note: string }> } = {};
+  const findings: {
+    reason?: string;
+    marks?: Array<{ atSeconds: number; note: string }>;
+    checklistAnswers?: Array<{ itemId: string; confirmed: boolean }>;
+  } = {};
   if (verdict === 'fail') findings.reason = reason;
   // P22.06 AC-4/AC-5 — marks travel with the QA record either way, so the
   // client's own downstream surface (P21.09, out of P22's scope) has them
@@ -387,6 +402,15 @@ export async function submitQaVerdictAction(_prev: FormActionState, formData: Fo
       findings.marks = JSON.parse(marksRaw);
     } catch {
       // Malformed client-side JSON is dropped, never sent raw — the verdict itself still submits.
+    }
+  }
+  // P22.06 AC-3 — per-item confirmation, re-enforced server-side
+  // (`assertChecklistConfirmed`) regardless of what this client sends.
+  if (typeof checklistAnswersRaw === 'string' && checklistAnswersRaw.length > 0) {
+    try {
+      findings.checklistAnswers = JSON.parse(checklistAnswersRaw);
+    } catch {
+      // Malformed client-side JSON is dropped; the server-side gate still enforces confirmation.
     }
   }
 

@@ -16,7 +16,7 @@ vi.mock('../src/app/actions/studio-actions', () => ({
   submitQaVerdictAction: vi.fn().mockResolvedValue({ error: null }),
 }));
 
-import { QaForm } from '../src/app/studio/production/qa/qa-form';
+import { QaForm, type QaChecklistItemRef } from '../src/app/studio/production/qa/qa-form';
 
 describe('P22.06 AC-2 — no automatic verdict path', () => {
   it('the submit button is disabled with a stated reason before any verdict is chosen', () => {
@@ -39,5 +39,38 @@ describe('P22.06 AC-2 — no automatic verdict path', () => {
     await user.click(screen.getByLabelText(translate('studioQa.verdictPass')));
     const submit = screen.getByText(translate('studioQa.submit')).closest('button')!;
     expect(submit).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('P22.06 AC-3 — submitting requires confirming each checklist item, not the form as a whole', () => {
+  const ITEMS: QaChecklistItemRef[] = [
+    { id: 'item-1', label: 'Audio matches script' },
+    { id: 'item-2', label: 'No prohibited claim', aiSuggested: true },
+  ];
+
+  it('starts every item unconfirmed, including an AI-suggested one, and blocks submit until all are confirmed', async () => {
+    const user = userEvent.setup();
+    render(<QaForm checklistItems={ITEMS} />);
+
+    for (const checkbox of screen.getAllByRole('checkbox')) {
+      expect(checkbox).not.toBeChecked();
+    }
+    expect(screen.getByText(translate('studioQa.checklistAiSuggested'))).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(translate('studioQa.verdictPass')));
+    const submit = screen.getByText(translate('studioQa.submit')).closest('button')!;
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveAccessibleDescription(translate('studioQa.checklistRequiredReason'));
+
+    await user.click(screen.getByLabelText('Audio matches script'));
+    expect(submit).toHaveAttribute('aria-disabled', 'true'); // one of two still unconfirmed
+
+    await user.click(screen.getByLabelText('No prohibited claim'));
+    expect(submit).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('renders no checklist gate when the tenant has no configured items', () => {
+    render(<QaForm checklistItems={[]} />);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 });

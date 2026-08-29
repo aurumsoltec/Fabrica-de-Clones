@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Banner, Button, MediaPlayer, TextInput, translate, type MediaAnnotation, type SignedMediaSource } from '@vyra/ui';
-import { claimQaAction, releaseQaAction, requestStudioSignedMediaUrl } from '../../../actions/studio-actions';
-import { QaForm } from './qa-form';
+import { claimQaAction, releaseQaAction, requestStudioSignedMediaUrl, requestStudioQaChecklist } from '../../../actions/studio-actions';
+import { QaForm, type QaChecklistItemRef } from './qa-form';
 
 export interface QaQueueItem {
   id: string;
@@ -32,12 +32,15 @@ function elapsedSince(iso: string): string {
  * implementation, matching the existing precedent rather than inventing one
  * here).
  *
- * AC-3's `QaChecklist`/`AiAssistedPrefill` are not built: no closed set of
- * checklist criteria is specified anywhere in the architecture or product
- * docs, and no AI-assisted-suggestion service exists to pre-populate one —
- * inventing arbitrary checklist items here would be new product semantics
- * this pass has no authority to define. Disclosed in the pane itself
- * (`studioQa.checklistUndefinedNote`), never hidden or faked.
+ * AC-3 — `GET /studio/qa-checklist?tenantId=` (`qa_checklist_item`,
+ * migration 0036) returns whatever items the tenant has configured; there is
+ * no fixed catalog anywhere in the product (a tenant with none configured
+ * sees `studioQa.checklistUndefinedNote` rather than a fabricated list).
+ * `QaForm` requires every returned item confirmed, server-enforced, before
+ * a verdict can submit. `AI_ASSISTED` pre-population itself (an actual
+ * per-item suggested answer) is not built — ADR-0033 refuses QA automation
+ * at MVP — so `aiSuggested` is always absent today; the confirmation
+ * mechanism exists ready for it regardless.
  *
  * AC-6 (claim/release) and AC-8 (media playback) — each queue row carries
  * its own claim state (`GET /studio/qa-queue`'s `claimedBy`/`claimedAt`);
@@ -50,6 +53,7 @@ export function QaQueueList({ items, currentUserId }: { items: readonly QaQueueI
   const [error, setError] = useState<string | null>(null);
   const [sources, setSources] = useState<Record<string, SignedMediaSource>>({});
   const [marksByItem, setMarksByItem] = useState<Record<string, MediaAnnotation[]>>({});
+  const [checklistByItem, setChecklistByItem] = useState<Record<string, QaChecklistItemRef[]>>({});
 
   async function claim(item: QaQueueItem) {
     setBusyId(item.id);
@@ -58,8 +62,12 @@ export function QaQueueList({ items, currentUserId }: { items: readonly QaQueueI
     setBusyId(null);
     if (result.error) { setError(result.error); return; }
     setActiveId(item.id);
-    const media = await requestStudioSignedMediaUrl(item.tenantId, item.id);
+    const [media, checklist] = await Promise.all([
+      requestStudioSignedMediaUrl(item.tenantId, item.id),
+      requestStudioQaChecklist(item.tenantId),
+    ]);
     setSources((prev) => ({ ...prev, [item.id]: media }));
+    setChecklistByItem((prev) => ({ ...prev, [item.id]: checklist }));
     router.refresh();
   }
 
@@ -75,6 +83,7 @@ export function QaQueueList({ items, currentUserId }: { items: readonly QaQueueI
 
   const active = items.find((i) => i.id === activeId && i.claimedBy === currentUserId) ?? null;
   const activeMarks = active ? marksByItem[active.id] ?? [] : [];
+  const activeChecklist = active ? checklistByItem[active.id] ?? [] : [];
 
   return (
     <div className="vyra-qa-workspace" data-layout="L-workspace">
@@ -151,7 +160,9 @@ export function QaQueueList({ items, currentUserId }: { items: readonly QaQueueI
           <p className="vyra-type-body-md">{translate('studioQa.noActiveItem')}</p>
         ) : (
           <>
-            <p className="vyra-type-body-sm">{translate('studioQa.checklistUndefinedNote')}</p>
+            {activeChecklist.length === 0 && (
+              <p className="vyra-type-body-sm">{translate('studioQa.checklistUndefinedNote')}</p>
+            )}
 
             {activeMarks.length > 0 && (
               <ul className="vyra-qa-marks-list" aria-label={translate('studioQa.marksListLabel')}>
@@ -178,6 +189,7 @@ export function QaQueueList({ items, currentUserId }: { items: readonly QaQueueI
               contentItemId={active.id}
               tenantId={active.tenantId}
               marks={activeMarks}
+              checklistItems={activeChecklist}
               onSubmitted={() => {
                 setActiveId(null);
                 router.refresh();

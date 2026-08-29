@@ -496,6 +496,7 @@ export class WorkflowController {
     @Param('id') id: string,
     @ContractBody(qaVerdictRequestSchema) body: QaVerdictRequest,
   ): Promise<ContentItemView> {
+    await this.assertChecklistConfirmed(body.tenantId, body.findings);
     const attemptId = await this.currentVideoAttemptId(body.tenantId, id);
     try {
       if (body.verdict === 'pass') {
@@ -522,6 +523,42 @@ export class WorkflowController {
       return contentItemSchema.parse(toItemView(item));
     } catch (error) {
       mapWorkflowError(error);
+    }
+  }
+
+  /**
+   * ADR-0037 (P22.06 AC-3) — "submitting requires the reviewer to confirm
+   * each [checklist] item rather than the form as a whole": server-side, not
+   * merely a disabled button — a client that skips the checklist UI entirely
+   * still cannot record a verdict once the tenant has configured items. A
+   * tenant with none configured (the shipped default — no seeded catalog)
+   * imposes no gate at all.
+   */
+  private async assertChecklistConfirmed(tenantId: string, findings: Record<string, unknown> | undefined): Promise<void> {
+    const activeIds = await withTenant(this.database, { tenantId }, async (tx) => {
+      const result = await tx.client.query<{ id: string }>(
+        `SELECT id FROM qa_checklist_item WHERE tenant_id = $1 AND active = true`,
+        [tenantId],
+      );
+      return result.rows.map((r) => r.id);
+    });
+    if (activeIds.length === 0) return;
+
+    const rawAnswers = findings?.checklistAnswers;
+    const answers = Array.isArray(rawAnswers) ? rawAnswers : [];
+    const confirmedIds = new Set(
+      answers
+        .filter(
+          (a): a is { itemId: string; confirmed: boolean } =>
+            typeof a === 'object' && a !== null && typeof (a as { itemId?: unknown }).itemId === 'string' && (a as { confirmed?: unknown }).confirmed === true,
+        )
+        .map((a) => a.itemId),
+    );
+    const missing = activeIds.filter((itemId) => !confirmedIds.has(itemId));
+    if (missing.length > 0) {
+      throw AppError.validationFailed(
+        missing.map((itemId) => ({ pointer: `/findings/checklistAnswers/${itemId}`, reason: 'checklist_item_not_confirmed' })),
+      );
     }
   }
 
