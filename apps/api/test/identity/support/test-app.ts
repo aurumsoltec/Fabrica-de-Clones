@@ -180,6 +180,7 @@ export async function bootTestApp(options: TestAppOptions = {}): Promise<TestApp
         },
       },
       performance: { database },
+      notifications: { database },
       commercial: { database },
       knowledge: {
         database,

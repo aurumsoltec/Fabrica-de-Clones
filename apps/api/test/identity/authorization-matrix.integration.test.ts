@@ -337,6 +337,10 @@ async function callAs(role: RoleToken, routeKey: string) {
     case 'GET /api/v1/digital-twin/status':
       return request(t.server).get('/api/v1/digital-twin/status').set(cookie);
 
+    // P16.06, OQ-P16-02 — in-app notification read path.
+    case 'GET /api/v1/notifications':
+      return request(t.server).get('/api/v1/notifications').set(cookie);
+
     // ── P8 — content requests/items, workflow transitions ──────────────────
     case 'GET /api/v1/content-requests':
       return request(t.server).get('/api/v1/content-requests').set(cookie);
@@ -790,6 +794,7 @@ const EXPECTATIONS: Record<string, Partial<Record<RoleToken, Verdict>>> = {
   'POST /api/v1/consents/:id/revoke': allFor('deny'),
 
   // ── P8 — content requests/items, workflow transitions ──────────────────
+  'GET /api/v1/notifications': onlyFor(['portal_user']),
   'GET /api/v1/content-requests': onlyFor(['portal_user']),
   'GET /api/v1/content-requests/:id': onlyFor(['portal_user']),
   'GET /api/v1/content-items': onlyFor(['portal_user']),

@@ -73,6 +73,14 @@ describe('Digital Twin lifecycle (P5.04)', () => {
     const row = await t.admin.query('SELECT provider_ref, engine FROM digital_twin WHERE id = $1', [twinId]);
     expect(row.rows[0].provider_ref.vendor).toBe('mock');
     expect(row.rows[0].engine).toBeTruthy();
+
+    // FR-NT01 "Digital Twin active" (P16.06 AC-1).
+    const notification = await t.admin.query(
+      "SELECT recipient_ref, payload FROM notification WHERE tenant_id = $1 AND kind = 'digital_twin_active'",
+      [tenantId],
+    );
+    expect(notification.rowCount).toBe(1);
+    expect(notification.rows[0].payload.twinId).toBe(twinId);
   });
 
   it('is idempotent — provisioning an already-active twin again is a no-op returning the current state', async () => {

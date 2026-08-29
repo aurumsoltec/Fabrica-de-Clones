@@ -117,6 +117,7 @@ async function runPipeline(sourceId: string, overrides: Partial<Parameters<typeo
       intelligenceProvider,
       objectReader: objectReaderReturning(Buffer.from('placeholder')),
       correlationId: randomUUID(),
+      metricNamespace: 'Vyra/Test',
       ...overrides,
     }),
   );
@@ -222,6 +223,7 @@ describe('P9.03 AC-3, I-KN2 — duplicate content is not embedded twice', () => 
         intelligenceProvider: wrapped,
         objectReader: objectReaderReturning(Buffer.from(text)),
         correlationId: randomUUID(),
+        metricNamespace: 'Vyra/Test',
       }),
     );
 

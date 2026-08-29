@@ -416,6 +416,17 @@ describe('token-refresh — hourly reconciler (P13.03 AC-1/AC-2/AC-3)', () => {
     expect(mine?.result).toBe('invalid');
     const row = await admin.query('SELECT status FROM social_connection WHERE id = $1', [channelId]);
     expect(row.rows[0]!.status).toBe('invalid');
+
+    // FR-NT01 "social integration expiring" (P16.06 AC-1) — the tenant's
+    // portal user is notified when a connection needs reconnecting. Scoped
+    // to this test's own connection: the shared tenant fixture can carry
+    // other tests' `social_integration_expiring` rows too.
+    const notification = await admin.query(
+      "SELECT recipient_ref, payload FROM notification WHERE tenant_id = $1 AND kind = 'social_integration_expiring' AND payload->>'connectionId' = $2",
+      [TENANT, channelId],
+    );
+    expect(notification.rowCount).toBe(1);
+    expect(notification.rows[0].recipient_ref).toBe(USER);
   });
 
   it('AC-2 — a non-authentication refresh failure (e.g. rate limit) marks the connection expiring, not invalid', async () => {

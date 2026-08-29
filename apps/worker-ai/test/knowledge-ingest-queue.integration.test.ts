@@ -139,6 +139,7 @@ describe('KnowledgeSourceReceived: outbox → relay → SQS → handler → pipe
       config,
       intelligenceProvider: new MockIntelligenceProvider(),
       objectReader,
+      metricNamespace: 'Vyra/Test',
     });
 
     let iterations = 0;

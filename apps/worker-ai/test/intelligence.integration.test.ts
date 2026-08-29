@@ -52,6 +52,7 @@ const CONFIG: IntelligenceConfig = {
   retrievalLimit: 8,
   embeddingModel: 'mock-embedding-v1',
   scriptWordsPerMinute: 150,
+  metricNamespace: 'Vyra/Test',
 };
 
 beforeAll(async () => {

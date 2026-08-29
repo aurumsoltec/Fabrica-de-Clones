@@ -69,6 +69,14 @@ describe('Voice Clone lifecycle (P5.05)', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ready');
     expect(res.body.verificationState).toBe('not_required');
+
+    // FR-NT01 "Voice Clone ready" (P16.06 AC-1).
+    const notification = await t.admin.query(
+      "SELECT payload FROM notification WHERE tenant_id = $1 AND kind = 'voice_clone_ready'",
+      [tenantId],
+    );
+    expect(notification.rowCount).toBe(1);
+    expect(notification.rows[0].payload.cloneId).toBe(cloneId);
   });
 
   it('AC-3 — PROFESSIONAL never reaches ready/verified while the provider reports pending (voice-captcha not yet confirmed)', async () => {

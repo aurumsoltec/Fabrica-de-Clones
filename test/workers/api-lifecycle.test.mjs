@@ -322,6 +322,8 @@ describe('AC-2 — the module layout has a single, still-honoured registration p
     // already-built repository layer.
     expect(appModule).toContain('CommercialModule');
     expect(appModule).toContain('KnowledgeModule');
+    // P16.06 — the in-app notification read path (OQ-P16-02).
+    expect(appModule).toContain('NotificationsModule');
 
     const modules = readdirSync(join(API, 'src', 'modules'), { withFileTypes: true })
       .filter((e) => e.isDirectory())
@@ -329,7 +331,7 @@ describe('AC-2 — the module layout has a single, still-honoured registration p
       .sort();
     expect(modules).toEqual([
       'calendar', 'commercial', 'content', 'digital-identity', 'digital-twin', 'governance', 'identity',
-      'knowledge', 'performance', 'social-connections', 'voice-identity', 'workflow',
+      'knowledge', 'notifications', 'performance', 'social-connections', 'voice-identity', 'workflow',
     ]);
   });
 });
