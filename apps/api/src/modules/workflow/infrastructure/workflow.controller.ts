@@ -30,6 +30,7 @@ import {
   type StudioScheduleContentItemRequest,
   type StudioCancelScheduleQuery,
   type StudioRescheduleRequest,
+  type ErrorCode,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
@@ -50,6 +51,11 @@ import type { TransitionActor } from '../domain/actor';
 import type { ContentItemRow } from '../domain/content-item';
 import { AppError } from '../../../common/errors/app-error';
 import { mapWorkflowError } from './error-mapping';
+
+/** Every literal error code below is typo-checked against the canonical set (`packages/contracts/test/error-codes.test.ts` AC-2). */
+const CONFLICT: ErrorCode = 'conflict';
+const FORBIDDEN: ErrorCode = 'forbidden';
+const STATE_TRANSITION_NOT_ALLOWED: ErrorCode = 'state_transition_not_allowed';
 
 /**
  * `api-contracts.md` §3.1/§3.2 — the resource sub-action routes. Each maps to
@@ -296,7 +302,7 @@ export class WorkflowController {
       if (!existing) throw AppError.notFound();
       const updated = await repo.reschedule(body.tenantId, id, new Date(body.scheduledFor));
       if (!updated) {
-        throw new AppError('state_transition_not_allowed', { detail: `publication is ${existing.status}, not reschedulable` });
+        throw new AppError(STATE_TRANSITION_NOT_ALLOWED, { detail: `publication is ${existing.status}, not reschedulable` });
       }
       return { id: updated.id, scheduledFor: updated.scheduledFor.toISOString(), status: updated.status };
     });
@@ -543,10 +549,10 @@ export class WorkflowController {
       const row = existing.rows[0];
       if (!row) throw AppError.notFound();
       if (row.state !== 'QA') {
-        throw new AppError('state_transition_not_allowed', { detail: `content_item is in ${row.state}, not QA` });
+        throw new AppError(STATE_TRANSITION_NOT_ALLOWED, { detail: `content_item is in ${row.state}, not QA` });
       }
       if (row.qa_claimed_by && row.qa_claimed_by !== actor.userId) {
-        throw new AppError('conflict', { detail: 'already claimed by another reviewer' });
+        throw new AppError(CONFLICT, { detail: 'already claimed by another reviewer' });
       }
       const result = await tx.client.query<{ qa_claimed_by: string; qa_claimed_at: Date }>(
         `UPDATE content_item SET qa_claimed_by = $3, qa_claimed_at = now()
@@ -583,7 +589,7 @@ export class WorkflowController {
       const row = existing.rows[0];
       if (!row) throw AppError.notFound();
       if (row.qa_claimed_by !== actor.userId) {
-        throw new AppError('forbidden', { detail: 'not held by this reviewer' });
+        throw new AppError(FORBIDDEN, { detail: 'not held by this reviewer' });
       }
       await tx.client.query(
         `UPDATE content_item SET qa_claimed_by = NULL, qa_claimed_at = NULL WHERE tenant_id = $1 AND id = $2`,
@@ -621,7 +627,7 @@ export class WorkflowController {
     });
     if (!item) throw AppError.notFound();
     if (item.state !== 'BLOCKED' || item.blocked_reason_code !== 'ingestion_failed') {
-      throw new AppError('state_transition_not_allowed', {
+      throw new AppError(STATE_TRANSITION_NOT_ALLOWED, {
         detail: 'requeue only dispatches the ingestion-retry recovery path (T11c); no other recovery transition exists yet for this item’s state/reason.',
       });
     }
