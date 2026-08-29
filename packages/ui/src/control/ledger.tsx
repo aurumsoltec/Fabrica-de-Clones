@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import { Button, TextInput, RadioGroup } from '../primitives/controls';
 import { StatusChip } from '../status/status-chip';

@@ -65,7 +65,7 @@ describe('AC-5/AC-7 — the integration grid never renders a token value', () =>
     render(
       <table>
         <tbody>
-          <ConnectionRow connection={{ ...CONNECTION, status: 'connected' }} onReconnect={() => {}} />
+          <ConnectionRow connection={{ ...CONNECTION, status: 'active' }} onReconnect={() => {}} />
         </tbody>
       </table>,
     );

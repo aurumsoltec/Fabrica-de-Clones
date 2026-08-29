@@ -1,3 +1,5 @@
+'use client';
+
 import { EmptyState } from '../states/states';
 import { Meter } from '../charts/chart';
 import { StatusChip } from '../status/status-chip';
@@ -113,13 +115,14 @@ export interface SocialConnectionRow {
 
 /**
  * AC-5/AC-7 — tenant × channel × state × expiry, with reconnect offered for
- * `expiring`/`expired`/`connection_invalid`. **No token value is rendered,
+ * `expiring`/`revoked`/`invalid` (`SOCIAL_CONNECTION_STATUSES`'s three
+ * states that need operator attention). **No token value is rendered,
  * copyable or partially revealed** — `SocialConnectionRow` above has no
  * token field at all to render (`socialConnectionViewSchema` never exposes
  * one), which is what `token-display-assertion.ts` proves stays true.
  */
 export function ConnectionRow({ connection, onReconnect }: { connection: SocialConnectionRow; onReconnect?: () => void }) {
-  const canReconnect = ['expiring', 'expired', 'connection_invalid'].includes(connection.status);
+  const canReconnect = ['expiring', 'revoked', 'invalid'].includes(connection.status);
   return (
     <tr data-connection-status={connection.status}>
       <td>{connection.platform}</td>

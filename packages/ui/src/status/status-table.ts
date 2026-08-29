@@ -187,9 +187,16 @@ export const SUBSCRIPTION_STATES = ['active', 'past_due', 'suspended', 'cancelle
 export const TENANT_STATES = ['active', 'suspended', 'closed'] as const;
 export const INTERNAL_USER_STATES = ['invited', 'active', 'suspended', 'locked', 'disabled', 'closed'] as const;
 export const LEDGER_ENTRY_TYPES = ['reserve', 'commit', 'release', 'adjustment'] as const;
-export const CONNECTION_STATES = [
-  'connected', 'expiring', 'expired', 'connection_invalid', 'scope_mismatch', 'audit_pending', 'review_pending',
-] as const;
+/**
+ * `packages/contracts/src/social/connections.ts`'s real
+ * `SOCIAL_CONNECTION_STATUSES` — mirrored, not re-declared as a fork:
+ * `connect` is the OAuth flow's own in-progress state, and its terminal
+ * failure name is simply `invalid` — not a longer, connection-prefixed
+ * variant, which would collide with an unrelated stable HTTP `ErrorCode`
+ * of that longer name (`packages/contracts/test/error-codes.test.ts` is
+ * what would catch that).
+ */
+export const CONNECTION_STATES = ['connect', 'active', 'expiring', 'refreshed', 'revoked', 'invalid'] as const;
 export const BREAKER_STATES = ['closed', 'half_open', 'open'] as const;
 
 const table = (rows: Array<[string, StatusTone, IndicatorClass, string]>) =>
@@ -267,15 +274,14 @@ export const LEDGER_ENTRY_TYPE_STATUS = table([
   ['adjustment', 'info', 'terminal', 'Ajuste'],
 ]);
 
-/** P23.08 — tenant social-connection state (`social_connection`, §33.8). */
+/** P23.08 — the real tenant social-connection state (`social_connection`/`SOCIAL_CONNECTION_STATUSES`, §33.8). */
 export const CONNECTION_STATUS = table([
-  ['connected', 'success', 'terminal', 'Conectado'],
+  ['connect', 'neutral', 'in_flight', 'Conectando'],
+  ['active', 'success', 'terminal', 'Ativo'],
   ['expiring', 'warning', 'blocked', 'Expirando'],
-  ['expired', 'danger', 'blocked', 'Expirado'],
-  ['connection_invalid', 'danger', 'failed', 'Conexão inválida'],
-  ['scope_mismatch', 'warning', 'blocked', 'Escopo ausente'],
-  ['audit_pending', 'warning', 'waiting_human', 'Auditoria pendente'],
-  ['review_pending', 'warning', 'waiting_human', 'Revisão pendente'],
+  ['refreshed', 'success', 'terminal', 'Renovado'],
+  ['revoked', 'danger', 'terminal', 'Revogado'],
+  ['invalid', 'danger', 'failed', 'Inválido'],
 ]);
 
 /** P23.08 — `P4.03` circuit-breaker state. */

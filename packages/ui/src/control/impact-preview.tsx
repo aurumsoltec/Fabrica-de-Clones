@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import { Checkbox } from '../primitives/controls';
 import { translate } from '../i18n/strings';
