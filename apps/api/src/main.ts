@@ -116,7 +116,7 @@ export async function startApi(options: StartApiOptions = {}): Promise<ApiHandle
       commitSha: config.COMMIT_SHA,
       identity: { database, config, secrets: identitySecrets },
       governance: { database, avatarProvider, voiceProvider },
-      content: { database, scriptWordsPerMinute: config.SCRIPT_WORDS_PER_MINUTE },
+      content: { database, scriptWordsPerMinute: config.SCRIPT_WORDS_PER_MINUTE, maxScriptRevisions: config.MAX_SCRIPT_REVISIONS },
       calendar: { database },
       socialConnections: {
         database,

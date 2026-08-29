@@ -3,6 +3,9 @@ import { Card, Banner, StatusChip, translate, CONTENT_ITEM_STATE } from '@vyra/u
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
+import { resolveStudioTenantId } from '../../../../lib/studio-scope';
+import { readStudioClientScope } from '../../../../lib/session';
+import { ScriptWorkspace } from './script-workspace';
 
 /** P15.22/FF-17 — `GET /studio/content-items` is `OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-script` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'] };
@@ -15,16 +18,20 @@ interface StudioContentItemView {
 }
 
 interface ScriptDetail {
+  contentItemId: string;
   versionNumber: number;
   body: string;
   wordCount: number;
+  estimatedDurationSeconds: number;
+  wordsPerMinute: number;
+  provenance: { retrievalTraceId: string | null } | null;
 }
 
 /**
- * P15.15 — real. Which items sit in `SCRIPT_REVIEW` binds to `GET /studio/
- * content-items?tenantId=&state=` (`api-contracts.md` §4); selecting one
- * reads its script text via `GET /studio/content-items/{id}/script?tenantId=`
- * (ADR-0036) — the Studio-side counterpart of the Portal script read.
+ * P22.02 — the script workspace (§25.3). Which items sit in `SCRIPT_REVIEW`
+ * binds to `GET /studio/content-items?tenantId=&state=` (`api-contracts.md`
+ * §4); selecting one loads the full workspace over `GET /studio/
+ * content-items/{id}/script?tenantId=` (ADR-0036/0037).
  */
 export default async function StudioScriptsPage({
   searchParams,
@@ -37,13 +44,14 @@ export default async function StudioScriptsPage({
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
+  const tenantId = resolveStudioTenantId(params.tenantId, await readStudioClientScope());
 
   const tenantOptions = await TenantOptions(cookieHdr);
 
   let items: StudioContentItemView[] = [];
   let loadError: string | null = null;
-  if (params.tenantId) {
-    const query = new URLSearchParams({ tenantId: params.tenantId, state: CONTENT_ITEM_STATE.scriptReview });
+  if (tenantId) {
+    const query = new URLSearchParams({ tenantId, state: CONTENT_ITEM_STATE.scriptReview });
     try {
       const result = await apiCall<{ data: StudioContentItemView[] }>('GET', `/studio/content-items?${query.toString()}`, {
         cookieHeader: cookieHdr,
@@ -55,10 +63,12 @@ export default async function StudioScriptsPage({
   }
 
   let script: ScriptDetail | null = null;
+  let selectedItemState: string | null = null;
   let scriptError: string | null = null;
-  if (params.tenantId && params.scriptItemId) {
+  if (tenantId && params.scriptItemId) {
+    selectedItemState = items.find((i) => i.id === params.scriptItemId)?.state ?? null;
     try {
-      const query = new URLSearchParams({ tenantId: params.tenantId });
+      const query = new URLSearchParams({ tenantId });
       const result = await apiCall<ScriptDetail>(
         'GET',
         `/studio/content-items/${params.scriptItemId}/script?${query.toString()}`,
@@ -74,7 +84,7 @@ export default async function StudioScriptsPage({
     <div>
       <Card variant="object" title={translate('studioScripts.title')}>
         <form method="get" className="vyra-content-filter-form">
-          <TenantSelect options={tenantOptions} defaultValue={params.tenantId} />
+          <TenantSelect options={tenantOptions} defaultValue={tenantId} />
           <button type="submit" className="vyra-button vyra-button-secondary">
             {translate('contentTracking.applyFilter')}
           </button>
@@ -87,7 +97,7 @@ export default async function StudioScriptsPage({
           </div>
         )}
 
-        {!params.tenantId ? (
+        {!tenantId ? (
           <p className="vyra-type-body-md">{translate('studioRequests.selectTenant')}</p>
         ) : items.length === 0 ? (
           <p className="vyra-type-body-md">{translate('studioScripts.empty')}</p>
@@ -98,7 +108,7 @@ export default async function StudioScriptsPage({
                 <StatusChip vocabulary="contentItem" state={item.state} />
                 <a
                   className="vyra-type-body-sm"
-                  href={`?${new URLSearchParams({ tenantId: params.tenantId!, scriptItemId: item.id }).toString()}`}
+                  href={`?${new URLSearchParams({ tenantId, scriptItemId: item.id }).toString()}`}
                 >
                   {translate('studioScripts.viewScript')}
                 </a>
@@ -114,15 +124,18 @@ export default async function StudioScriptsPage({
             <Banner scope="region" tone="error" message={scriptError} />
           ) : (
             script && (
-              <>
-                <p className="vyra-type-body-sm">
-                  {translate('studioScripts.versionLabel', undefined, {
-                    version: script.versionNumber,
-                    wordCount: script.wordCount,
-                  })}
-                </p>
-                <p className="vyra-type-body-md vyra-script-body">{script.body}</p>
-              </>
+              <ScriptWorkspace
+                tenantId={tenantId!}
+                contentItemId={script.contentItemId}
+                initialBody={script.body}
+                initialWordCount={script.wordCount}
+                initialEstimatedDurationSeconds={script.estimatedDurationSeconds}
+                wordsPerMinute={script.wordsPerMinute}
+                versionNumber={script.versionNumber}
+                contentItemState={selectedItemState ?? CONTENT_ITEM_STATE.scriptReview}
+                provenance={script.provenance}
+                readOnly={false}
+              />
             )
           )}
         </Card>

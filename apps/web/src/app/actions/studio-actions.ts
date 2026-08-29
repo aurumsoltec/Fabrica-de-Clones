@@ -117,6 +117,30 @@ export async function reconcileAttemptAction(_prev: FormActionState, formData: F
   return { error: null };
 }
 
+export interface UpdateScriptResult {
+  error: string | null;
+  wordCount?: number;
+  estimatedDurationSeconds?: number;
+}
+
+/** `PATCH /studio/content-items/{id}/script` — ADR-0037 (P22.02 AC-2). Called directly from the client editor's `onSave`, not via a `<form>` action. */
+export async function updateStudioScriptAction(
+  tenantId: string,
+  contentItemId: string,
+  body: string,
+): Promise<UpdateScriptResult> {
+  try {
+    const result = await apiCall<{ wordCount: number; estimatedDurationSeconds: number }>(
+      'PATCH',
+      `/studio/content-items/${contentItemId}/script`,
+      { body: { tenantId, body }, cookieHeader: await cookieHeader(), csrfToken: await csrfToken() },
+    );
+    return { error: null, wordCount: result.body.wordCount, estimatedDurationSeconds: result.body.estimatedDurationSeconds };
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.problem.code : 'internal_error' };
+  }
+}
+
 /** T13/T14 — `findings.reason` is T14's mandatory-reason precondition when `verdict` is `fail`. */
 export async function submitQaVerdictAction(_prev: FormActionState, formData: FormData): Promise<FormActionState> {
   const contentItemId = String(formData.get('contentItemId') ?? '');

@@ -24,6 +24,8 @@ import { mapContentError } from './error-mapping';
 
 /** OQ-PX-02/ASM-P22-02 — `config.SCRIPT_WORDS_PER_MINUTE` (P22.02 AC-3). */
 export const SCRIPT_WORDS_PER_MINUTE = Symbol('SCRIPT_WORDS_PER_MINUTE');
+/** T07/`config.MAX_SCRIPT_REVISIONS` — read-only for the version rail (P22.03 AC-4). */
+export const MAX_SCRIPT_REVISIONS = Symbol('MAX_SCRIPT_REVISIONS');
 
 /**
  * `api-contracts.md` §3.1/§3.2 — read routes only. `POST /content-requests`
@@ -36,6 +38,7 @@ export class ContentController {
   constructor(
     @Inject(ContentService) private readonly content: ContentService,
     @Inject(SCRIPT_WORDS_PER_MINUTE) private readonly scriptWordsPerMinute: number,
+    @Inject(MAX_SCRIPT_REVISIONS) private readonly maxScriptRevisions: number,
   ) {}
 
   @Get('content-requests')
@@ -213,6 +216,8 @@ export class ContentController {
         body: r.body,
       })),
       tenantScriptApprovalMode,
+      wordsPerMinute: this.scriptWordsPerMinute,
+      maxScriptRevisions: this.maxScriptRevisions,
     });
   }
 }

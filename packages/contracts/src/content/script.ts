@@ -48,6 +48,10 @@ export const scriptDetailSchema = z.object({
   revisions: z.array(scriptRevisionSummarySchema),
   /** P15.06 AC-3 — the tenant's own script acceptance-step configuration (P8.09). */
   tenantScriptApprovalMode: z.enum(['MANUAL', 'AUTO']),
+  /** ASM-P22-02/OQ-PX-02 (P22.02 AC-3) — `config.SCRIPT_WORDS_PER_MINUTE`, so the live runtime estimate is never a client-side literal. */
+  wordsPerMinute: z.number().int().positive(),
+  /** T07 (P22.03 AC-4) — `config.MAX_SCRIPT_REVISIONS`, so `Revisions n / m` is never a client-side literal. */
+  maxScriptRevisions: z.number().int().positive(),
 });
 export type ScriptDetailView = z.infer<typeof scriptDetailSchema>;
 

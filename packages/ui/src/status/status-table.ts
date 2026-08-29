@@ -26,7 +26,9 @@ export type ContentItemState = (typeof CONTENT_ITEM_STATES)[number];
  */
 export const CONTENT_ITEM_STATE = {
   requested: 'REQUESTED',
+  scripting: 'SCRIPTING',
   scriptReview: 'SCRIPT_REVIEW',
+  revisionRequested: 'REVISION_REQUESTED',
   qa: 'QA',
 } as const satisfies Record<string, ContentItemState>;
 
