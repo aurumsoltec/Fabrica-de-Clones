@@ -62,7 +62,12 @@ if (!worker.config.DATABASE_URL) {
       sqsClient,
       queueUrl,
       dlqUrl,
-      handler: createKnowledgeIngestHandler({ config: knowledgeConfig, intelligenceProvider, objectReader }),
+      handler: createKnowledgeIngestHandler({
+        config: knowledgeConfig,
+        intelligenceProvider,
+        objectReader,
+        metricNamespace: worker.config.METRIC_NAMESPACE,
+      }),
       logger,
     });
   }

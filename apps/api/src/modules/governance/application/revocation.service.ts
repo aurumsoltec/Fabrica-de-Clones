@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConsentPropagationState } from '@vyra/contracts';
+import { emitMetric } from '@vyra/observability';
+import { METRIC_NAMESPACE } from '../../../common/metrics/metrics.tokens';
 import { DigitalIdentityService } from '../../digital-identity/application/digital-identity.service';
 import { DigitalTwinService } from '../../digital-twin/application/digital-twin.service';
 import { VoiceCloneService } from '../../voice-identity/application/voice-clone.service';
@@ -34,6 +36,7 @@ export class RevocationService {
     @Inject(DigitalIdentityService) private readonly digitalIdentity: DigitalIdentityService,
     @Inject(DigitalTwinService) private readonly digitalTwin: DigitalTwinService,
     @Inject(VoiceCloneService) private readonly voiceClone: VoiceCloneService,
+    @Inject(METRIC_NAMESPACE) private readonly metricNamespace: string,
   ) {}
 
   async revoke(
@@ -84,11 +87,23 @@ export class RevocationService {
       return this.currentPropagationView(tenantId, consent);
     }
 
+    // observability.md §3 "identity" domain — exactly once, on the call that
+    // actually performed the revocation (the idempotent re-call above never
+    // reaches here).
+    emitMetric('identity.revocation.count', 1, { tenantId, subjectType: 'consent' }, { namespace: this.metricNamespace });
+
     const twinActor = { userId: actor.userId, type: actor.type };
     const [twin, voice] = await Promise.all([
       this.digitalTwin.markRevokedByConsent(tenantId, consentId, twinActor, correlationId),
       this.voiceClone.markRevokedByConsent(tenantId, consentId, twinActor, correlationId),
     ]);
+
+    if (twin.propagationState === 'failed') {
+      emitMetric('identity.propagation_failure.count', 1, { tenantId, provider: 'heygen' }, { namespace: this.metricNamespace });
+    }
+    if (voice.propagationState === 'failed') {
+      emitMetric('identity.propagation_failure.count', 1, { tenantId, provider: 'elevenlabs' }, { namespace: this.metricNamespace });
+    }
 
     const aggregate = aggregatePropagation(twin.propagationState, voice.propagationState);
     await this.uow.run(tenantId, (repos) => repos.consents.applyPropagationState(tenantId, consentId, aggregate));

@@ -1,6 +1,6 @@
 import { GetQueueUrlCommand, type SQSClient } from '@aws-sdk/client-sqs';
 import { dlqNameFor, type QueueName } from './config';
-import { getQueueAttributes, receiveMessages } from './messages';
+import { getQueueAttributes, queueAgeMs, receiveMessages } from './messages';
 
 /**
  * Read-only queue depth/in-flight/DLQ-depth (ADR-0036, P15.13 dependency
@@ -29,6 +29,8 @@ export interface QueueDepthMetrics {
   depth: number;
   inFlight: number;
   dlqDepth: number;
+  /** `observability.md` §3's "oldest-message age" — `null` when the queue is empty (P16.01 AC-1). */
+  oldestMessageAgeMs: number | null;
 }
 
 export interface QueueDepthUnavailable {
@@ -55,12 +57,14 @@ export async function getQueueDepthMetrics(client: SQSClient, queue: QueueName):
     const dlqAttrs = dlqUrl
       ? await getQueueAttributes(client, dlqUrl, ['ApproximateNumberOfMessages'])
       : null;
+    const oldestMessageAgeMs = await queueAgeMs(client, queueUrl);
     return {
       queue,
       available: true,
       depth: Number(attrs.ApproximateNumberOfMessages ?? '0'),
       inFlight: Number(attrs.ApproximateNumberOfMessagesNotVisible ?? '0'),
       dlqDepth: dlqAttrs ? Number(dlqAttrs.ApproximateNumberOfMessages ?? '0') : 0,
+      oldestMessageAgeMs,
     };
   } catch (error) {
     return { queue, available: false, reason: error instanceof Error ? error.message : 'SQS request failed' };

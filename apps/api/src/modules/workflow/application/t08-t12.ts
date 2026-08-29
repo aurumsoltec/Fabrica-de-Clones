@@ -297,14 +297,20 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
 
       const reservationId = await findHeldReservation(ctx.tx, ctx.item!.id);
       const cycleId = (await findActiveCycleId(ctx.tx)) ?? (await currentReservationCycle(ctx.tx, reservationId));
+      // P16.01 AC-1 — `created` distinguishes a fresh commit from the
+      // `usage_commit_once` unique index absorbing a repeat trigger/racer
+      // (ADR-0030); `observability.md` §4's "usage commit constraint
+      // violation rate" alarm is exactly `created === false`.
+      let usageCommitCreated: boolean | null = null;
       if (reservationId && cycleId) {
-        await commitReservedUsage(ctx.tx, {
+        const commitResult = await commitReservedUsage(ctx.tx, {
           reservationId,
           generationAttemptId: attempt.id,
           cycleId,
           producedDurationSeconds: ctx.input.producedDurationSeconds,
           createdBy: 'system',
         });
+        usageCommitCreated = commitResult.created;
       }
 
       const costInput =
@@ -333,7 +339,16 @@ export function buildT08ToT12(options: BuildT08ToT12Options): TransitionDeclarat
       // A domain event payload is JSON (writeDomainEvent stringifies it) —
       // a raw `bigint` (what `recordTenantProviderCost` returns) throws
       // there, so it is carried through as a decimal string instead.
-      return { item, data: { reservationId, amountMicros: cost.entry.amountMicros?.toString() ?? null, currency: cost.entry.currency } };
+      return {
+        item,
+        data: {
+          reservationId,
+          amountMicros: cost.entry.amountMicros?.toString() ?? null,
+          currency: cost.entry.currency,
+          provider: ctx.input.provider,
+          usageCommitCreated,
+        },
+      };
     },
     events: (ctx, result) => [
       { type: 'RenderCompleted', payload: { contentItemId: ctx.item!.id, attemptId: ctx.input.attemptId, producedDurationSeconds: ctx.input.producedDurationSeconds } },

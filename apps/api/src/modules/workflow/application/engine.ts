@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { createNotification, writeDomainEvent, withIdempotencyKey, type TenantTransaction } from '@vyra/database';
+import { emitMetric } from '@vyra/observability';
+import { METRIC_NAMESPACE } from '../../../common/metrics/metrics.tokens';
 import type { TransitionActor } from '../domain/actor';
 import type { ContentItemRow } from '../domain/content-item';
 import {
@@ -45,7 +47,10 @@ export interface TriggerParams<TInput> {
 
 @Injectable()
 export class WorkflowEngine {
-  constructor(@Inject(WORKFLOW_UNIT_OF_WORK) private readonly uow: WorkflowUnitOfWorkWithTx) {}
+  constructor(
+    @Inject(WORKFLOW_UNIT_OF_WORK) private readonly uow: WorkflowUnitOfWorkWithTx,
+    @Inject(METRIC_NAMESPACE) private readonly metricNamespace: string,
+  ) {}
 
   async trigger<TInput>(
     declaration: TransitionDeclaration<TInput>,
@@ -128,6 +133,16 @@ export class WorkflowEngine {
             }
           }
 
+          // P16.01 AC-1/AC-2 — every content-item transition is the one
+          // choke point every generation/ingestion/QA/publication/usage
+          // signal in `observability.md` §3 actually passes through; a
+          // per-transition emitter here is real emission under exercise,
+          // not a catalog entry nobody calls.
+          const metricEmitter = TRANSITION_METRICS[declaration.id];
+          if (metricEmitter) {
+            await metricEmitter(ctx, result, this.metricNamespace);
+          }
+
           return result.item;
         },
       );
@@ -175,6 +190,123 @@ async function resolveContentRequester(tx: TenantTransaction, requestId: string)
   );
   return result.rows[0]?.requested_by ?? null;
 }
+
+/**
+ * `publication`'s metric dimension is `platform` (`observability.md` §3),
+ * which lives on the channel (`social_connection.platform`), not on
+ * `scheduled_publication` itself — the same join `T17`'s own connectivity
+ * check implies but does not need to materialize.
+ */
+async function resolvePlatform(tx: TenantTransaction, channelId: string | null): Promise<string> {
+  if (!channelId) return 'unknown';
+  const result = await tx.client.query<{ platform: string }>(
+    'SELECT platform FROM social_connection WHERE id = $1',
+    [channelId],
+  );
+  return result.rows[0]?.platform ?? 'unknown';
+}
+
+/**
+ * P16.01 AC-1/AC-2 — the `generation`, `ingestion`, `qa`, `usage`, `cost`
+ * and `publication` metric domains (`observability.md` §3), emitted at the
+ * one place every transition already passes through, exactly like
+ * `NOTIFICATION_TRIGGERS` above. Each entry reads only `ctx`/`result`, never
+ * a new query the transition itself did not already need — except the two
+ * genuinely metric-only reads (`resolvePlatform`), which cost one SELECT on
+ * the publication path only.
+ */
+const TRANSITION_METRICS: Partial<
+  Record<string, (ctx: TransitionContext<unknown>, result: TransitionEffectResult, namespace: string) => Promise<void>>
+> = {
+  T08: async (ctx, _result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    emitMetric('usage.reservation.held.count', 1, { tenantId }, { namespace });
+    emitMetric('generation.attempt.started.count', 1, { tenantId, kind: 'voice' }, { namespace });
+  },
+  T09: async (ctx, _result, namespace) => {
+    emitMetric('generation.attempt.started.count', 1, { tenantId: ctx.tx.tenantId, kind: 'video' }, { namespace });
+  },
+  T11: async (ctx, result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    const data = result.data as { amountMicros: string | null; provider?: string; usageCommitCreated: boolean | null } | undefined;
+    emitMetric('generation.attempt.succeeded.count', 1, { tenantId, kind: 'video' }, { namespace });
+    // `ctx.item` is the row as read *before* this effect applied T11 — its
+    // `stateEnteredAt` is therefore when T10 moved the item to RENDERING,
+    // i.e. submission time (observability.md §3 "duration").
+    if (ctx.item) {
+      emitMetric('generation.attempt.duration_ms', Date.now() - ctx.item.stateEnteredAt.getTime(), { tenantId, kind: 'video' }, { namespace });
+    }
+    if (data?.usageCommitCreated === true) {
+      emitMetric('usage.commit.count', 1, { tenantId }, { namespace });
+    } else if (data?.usageCommitCreated === false) {
+      // `usage_commit_once` absorbed a repeat trigger/racer (ADR-0030) —
+      // exactly the "usage commit constraint violation rate" alarm signal.
+      emitMetric('usage.commit_violation.count', 1, {}, { namespace });
+    }
+    if (data?.amountMicros != null && data.provider) {
+      const amount = Number(data.amountMicros);
+      if (Number.isFinite(amount)) {
+        emitMetric('cost.provider.amount_micros', amount, { provider: data.provider, costType: 'generation', tenantId, source: 'provider_api' }, { namespace });
+      }
+    }
+  },
+  T11a: async (ctx, _result, namespace) => {
+    emitMetric('ingestion.succeeded.count', 1, { tenantId: ctx.tx.tenantId }, { namespace });
+  },
+  T11b: async (ctx, _result, namespace) => {
+    emitMetric('ingestion.failed.count', 1, { tenantId: ctx.tx.tenantId }, { namespace });
+  },
+  T11c: async (ctx, _result, namespace) => {
+    emitMetric('ingestion.retrying.count', 1, { tenantId: ctx.tx.tenantId }, { namespace });
+  },
+  T12: async (ctx, result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    const input = ctx.input as { failureClass: string };
+    const data = result.data as { released: boolean } | undefined;
+    emitMetric('generation.attempt.failed.count', 1, { tenantId, kind: 'video', failureClass: input.failureClass }, { namespace });
+    if (ctx.item) {
+      emitMetric('generation.attempt.duration_ms', Date.now() - ctx.item.stateEnteredAt.getTime(), { tenantId, kind: 'video' }, { namespace });
+    }
+    if (data?.released) {
+      emitMetric('usage.release.count', 1, { tenantId }, { namespace });
+    }
+  },
+  T13: async (ctx, result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    const data = result.data as { reviewerId: string } | undefined;
+    emitMetric('qa.verdict.count', 1, { tenantId, verdict: 'pass' }, { namespace });
+    if (data?.reviewerId) {
+      emitMetric('qa.reviewer_throughput.count', 1, { tenantId, reviewerId: data.reviewerId }, { namespace });
+    }
+  },
+  T14: async (ctx, result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    const data = result.data as { reviewerId: string } | undefined;
+    emitMetric('qa.verdict.count', 1, { tenantId, verdict: 'fail' }, { namespace });
+    if (data?.reviewerId) {
+      emitMetric('qa.reviewer_throughput.count', 1, { tenantId, reviewerId: data.reviewerId }, { namespace });
+    }
+  },
+  T17: async (ctx, _result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    const input = ctx.input as { channelId: string };
+    const platform = await resolvePlatform(ctx.tx, input.channelId);
+    emitMetric('publication.scheduled.count', 1, { tenantId, platform }, { namespace });
+  },
+  T19: async (ctx, result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    const data = result.data as { channelId: string | null } | undefined;
+    const platform = await resolvePlatform(ctx.tx, data?.channelId ?? null);
+    emitMetric('publication.published.count', 1, { tenantId, platform }, { namespace });
+  },
+  T20: async (ctx, result, namespace) => {
+    const tenantId = ctx.tx.tenantId;
+    const input = ctx.input as { errorClass: string };
+    const data = result.data as { channelId: string | null } | undefined;
+    const platform = await resolvePlatform(ctx.tx, data?.channelId ?? null);
+    emitMetric('publication.failed.count', 1, { tenantId, platform, errorClass: input.errorClass }, { namespace });
+  },
+};
 
 function assertFromStateEligible(
   declaration: Pick<TransitionDeclaration<unknown>, 'id' | 'from'>,

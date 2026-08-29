@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { TenantTransaction } from '@vyra/database';
 import type { IntelligenceProvider } from '@vyra/providers';
 import type { TaskName } from '@vyra/contracts';
+import { emitMetric } from '@vyra/observability';
 import { assembleContext } from './context-builder';
 import { findActivePromptVersion } from './prompt-versioning';
 import { resolveModelPolicy, routeAndComplete } from './model-router';
@@ -42,6 +43,8 @@ export interface RunTaskParams {
   currency: string;
   /** Set only for a task that retrieved knowledge for this generation (P9.05, P10.05 AC-4). */
   retrieval?: { query: string; embedding: number[]; limit: number };
+  /** P16.01 AC-2 — the deferred `routing.decision.count` signal (P10.03 AC-5). */
+  metricNamespace: string;
 }
 
 export async function runTask(params: RunTaskParams): Promise<TaskRunResult> {
@@ -85,6 +88,9 @@ export async function runTask(params: RunTaskParams): Promise<TaskRunResult> {
     provider: params.provider,
     request: { input: assembled.input, instructions: assembled.instructions },
   });
+  // observability.md §3's deferred routing signal (P10.03 AC-5) — dimensioned
+  // by the configured policy id, never the raw resolved model ref (FF-09).
+  emitMetric('routing.decision.count', 1, { tenantId: tx.tenantId, modelPolicyId: policy.id }, { namespace: params.metricNamespace });
 
   const contextSnapshotId = randomUUID();
   await tx.client.query(

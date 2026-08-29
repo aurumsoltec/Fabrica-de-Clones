@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IntelligenceProvider } from '@vyra/providers';
 import type { KnowledgeFailureReason } from '@vyra/contracts';
+import { emitMetric } from '@vyra/observability';
 import {
   countActiveSources,
   findActiveSourceByHash,
@@ -46,6 +47,8 @@ export interface RunIngestionPipelineOptions {
   objectReader: ObjectReader;
   correlationId: string;
   causationId?: string | null;
+  /** P16.01 AC-1 — the `knowledge` metric domain (observability.md §3). */
+  metricNamespace: string;
 }
 
 async function fail(
@@ -62,6 +65,14 @@ async function fail(
     causationId: options.causationId ?? null,
     schemaVersion: 1,
   });
+  // observability.md §3 "failures by stage" — `reason` is the real stage this
+  // failure occurred at (limit/parse/upload/egress/embedding), never invented.
+  emitMetric(
+    'knowledge.ingestion.failed.count',
+    1,
+    { tenantId: tx.tenantId, stage: reason },
+    { namespace: options.metricNamespace },
+  );
 }
 
 async function succeed(
@@ -77,6 +88,7 @@ async function succeed(
     causationId: options.causationId ?? null,
     schemaVersion: 1,
   });
+  emitMetric('knowledge.ingestion.throughput.count', 1, { tenantId: tx.tenantId }, { namespace: options.metricNamespace });
 }
 
 /** P9.09 AC-4 — enforced from configuration, before any byte is fetched. */
@@ -214,6 +226,7 @@ export async function runIngestionPipeline(
   await updateSourceStatus(tx, { id: source.id, status: 'embedding' });
 
   let vectors: number[][];
+  const embeddingStartedAt = Date.now();
   try {
     vectors = await embedChunks({
       provider: options.intelligenceProvider,
@@ -221,6 +234,12 @@ export async function runIngestionPipeline(
       texts: chunks.map((c) => c.text),
       expectedDimensions: options.config.embeddingDimensions,
     });
+    emitMetric(
+      'knowledge.embedding.duration_ms',
+      Date.now() - embeddingStartedAt,
+      { tenantId: tx.tenantId },
+      { namespace: options.metricNamespace },
+    );
   } catch (error) {
     if (error instanceof EmbeddingFailedError) {
       if (error.retryable) throw error; // P9.04 AC-3 — let the queue retry policy govern redelivery.

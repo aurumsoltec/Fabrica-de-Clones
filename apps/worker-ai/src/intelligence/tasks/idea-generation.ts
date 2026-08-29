@@ -33,6 +33,7 @@ export async function runIdeaGeneration(params: {
     identityVersionRefs: identity.refs.map((r) => ({ element: r.element, versionId: r.versionId })),
     maxDataRegionChars: params.config.maxDataRegionChars,
     currency: params.config.currency,
+    metricNamespace: params.config.metricNamespace,
     validationRules: {
       minChars: 20,
       maxChars: 4_000,

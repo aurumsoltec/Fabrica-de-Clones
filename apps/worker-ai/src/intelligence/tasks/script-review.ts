@@ -44,6 +44,7 @@ export async function runScriptReview(params: {
     identityVersionRefs: [],
     maxDataRegionChars: params.config.maxDataRegionChars,
     currency: params.config.currency,
+    metricNamespace: params.config.metricNamespace,
     validationRules: {
       minChars: 20,
       maxChars: 6_000,

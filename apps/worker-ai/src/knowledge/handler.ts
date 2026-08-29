@@ -19,6 +19,7 @@ export interface CreateKnowledgeIngestHandlerOptions {
   config: KnowledgeConfig;
   intelligenceProvider: IntelligenceProvider;
   objectReader: ObjectReader;
+  metricNamespace: string;
 }
 
 function sourceIdFrom(event: PublishableDomainEvent): string {
@@ -44,6 +45,7 @@ export function createKnowledgeIngestHandler(options: CreateKnowledgeIngestHandl
       objectReader: options.objectReader,
       correlationId: event.correlationId,
       causationId: event.causationId,
+      metricNamespace: options.metricNamespace,
     });
   };
 }

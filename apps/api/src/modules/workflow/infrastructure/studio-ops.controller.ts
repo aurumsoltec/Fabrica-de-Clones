@@ -31,13 +31,14 @@ import {
   type StudioTenantView,
   type StudioGenerationJobsResponse,
 } from '@vyra/contracts';
-import { currentCorrelationId } from '@vyra/observability';
+import { currentCorrelationId, emitMetric } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
 import { queue, reconcileOneAttempt, withClient, withTenant, type VyraDatabase } from '@vyra/database';
 import type { VideoProvider } from '@vyra/providers';
 import { ContractBody, ContractParam, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { DATABASE } from '../../../common/database/database.tokens';
+import { METRIC_NAMESPACE } from '../../../common/metrics/metrics.tokens';
 import { AppError } from '../../../common/errors/app-error';
 import { WorkflowEngine } from '../application/engine';
 import { WorkflowCatalog } from '../application/catalog';
@@ -133,6 +134,7 @@ export class StudioOpsController {
     @Inject(VIDEO_PROVIDER) private readonly videoProvider: VideoProvider,
     @Inject(WorkflowEngine) private readonly engine: WorkflowEngine,
     @Inject(WorkflowCatalog) private readonly catalog: WorkflowCatalog,
+    @Inject(METRIC_NAMESPACE) private readonly metricNamespace: string,
   ) {}
 
   @Get('tenants')
@@ -218,6 +220,23 @@ export class StudioOpsController {
     }
 
     const sqsQueues = await queue.getAllQueueDepthMetrics(this.sqs, queue.QUEUE_NAMES);
+    // P16.01 AC-1/AC-2 — the `queues` metric domain, emitted with the exact
+    // numbers this same read already computed for the Studio queue view
+    // (P7.03 AC-4's oldest-message-age deferral, closed via `queueAgeMs`).
+    for (const result of sqsQueues) {
+      if (!result.available) continue;
+      emitMetric('queue.depth', result.depth, { queue: result.queue }, { namespace: this.metricNamespace });
+      emitMetric('queue.in_flight', result.inFlight, { queue: result.queue }, { namespace: this.metricNamespace });
+      emitMetric('queue.dlq_depth', result.dlqDepth, { queue: result.queue }, { namespace: this.metricNamespace });
+      if (result.oldestMessageAgeMs !== null) {
+        emitMetric(
+          'queue.oldest_message_age_seconds',
+          result.oldestMessageAgeMs / 1000,
+          { queue: result.queue },
+          { namespace: this.metricNamespace },
+        );
+      }
+    }
 
     return studioQueuesResponseSchema.parse({
       data: CONTENT_ITEM_STATES.map((state) => ({
@@ -240,6 +259,14 @@ export class StudioOpsController {
   @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — DLQ message-level read, redacted.' }))
   async dlqMessages(@ContractParam('queue', studioQueueNameSchema) queueName: StudioQueueName) {
     const result = await queue.peekDlqMessages(this.sqs, queueName);
+    if (result.available) {
+      // `observability.md` §3's "receive count distribution" — per-message,
+      // so this DLQ peek (the one place individual messages are read) is
+      // where a real distribution point actually exists.
+      for (const message of result.messages) {
+        emitMetric('queue.receive_count', message.receiveCount, { queue: queueName }, { namespace: this.metricNamespace });
+      }
+    }
     return studioDlqMessagesResponseSchema.parse(
       result.available
         ? { available: true, data: result.messages }
@@ -284,6 +311,22 @@ export class StudioOpsController {
             claimedBy: row.qa_claimed_by,
             claimedAt: row.qa_claimed_at?.toISOString() ?? null,
           });
+        }
+        // P16.01 AC-1 — the `qa` domain's queue depth/oldest-age gauges
+        // (RISK-18), emitted with the exact rows this same read already
+        // fetched, per tenant (the catalog's own dimension).
+        emitMetric('qa.queue_depth', result.rows.length, { tenantId }, { namespace: this.metricNamespace });
+        const oldestRow = result.rows.reduce<Date | null>(
+          (oldest, row) => (!oldest || row.state_entered_at < oldest ? row.state_entered_at : oldest),
+          null,
+        );
+        if (oldestRow) {
+          emitMetric(
+            'qa.queue_oldest_age_seconds',
+            (Date.now() - oldestRow.getTime()) / 1000,
+            { tenantId },
+            { namespace: this.metricNamespace },
+          );
         }
       });
     }

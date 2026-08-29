@@ -34,6 +34,7 @@ export async function runCaptionGeneration(params: {
     identityVersionRefs: [],
     maxDataRegionChars: params.config.maxDataRegionChars,
     currency: params.config.currency,
+    metricNamespace: params.config.metricNamespace,
     validationRules: {
       minChars: 5,
       maxChars: 2_200, // Instagram-order-of-magnitude caption ceiling; still a config-eligible bound, not vendor-specific behaviour.

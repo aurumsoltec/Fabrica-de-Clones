@@ -144,7 +144,10 @@ const T19: TransitionDeclaration<T19Input> = {
     await ctx.repos.publication.markPublished(ctx.tx.tenantId, ctx.input.publicationId, ctx.input.externalPostId);
     // "schedule metric windows" — P14 performance module (out of scope here).
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'PUBLISHED' });
-    return { item };
+    // P16.01 — the `publication` metric domain is dimensioned by platform
+    // (`observability.md` §3), which lives on the channel, not the item.
+    const publication = await ctx.repos.publication.findById(ctx.tx.tenantId, ctx.input.publicationId);
+    return { item, data: { channelId: publication?.channelId ?? null } };
   },
   events: (ctx) => [
     { type: 'PublicationCompleted', payload: { contentItemId: ctx.item!.id, publicationId: ctx.input.publicationId, externalPostId: ctx.input.externalPostId } },
@@ -167,7 +170,8 @@ const T20: TransitionDeclaration<T20Input> = {
   effect: async (ctx) => {
     await ctx.repos.publication.markFailed(ctx.tx.tenantId, ctx.input.publicationId, ctx.input.errorClass);
     const item = await ctx.repos.items.applyTransition(ctx.tx.tenantId, ctx.item!.id, { state: 'FAILED' });
-    return { item };
+    const publication = await ctx.repos.publication.findById(ctx.tx.tenantId, ctx.input.publicationId);
+    return { item, data: { channelId: publication?.channelId ?? null } };
   },
   events: (ctx) => [
     { type: 'PublicationFailed', payload: { contentItemId: ctx.item!.id, publicationId: ctx.input.publicationId, errorClass: ctx.input.errorClass } },

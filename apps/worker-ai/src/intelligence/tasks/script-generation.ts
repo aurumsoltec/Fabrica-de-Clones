@@ -42,6 +42,7 @@ export async function runScriptGeneration(params: {
     identityVersionRefs: identity.refs.map((r) => ({ element: r.element, versionId: r.versionId })),
     maxDataRegionChars: params.config.maxDataRegionChars,
     currency: params.config.currency,
+    metricNamespace: params.config.metricNamespace,
     retrieval: embedding ? { query: queryText, embedding, limit: params.config.retrievalLimit } : undefined,
     validationRules: {
       minChars: 20,

@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { CAPABILITY_UNSUPPORTED_REASON, type AvatarProvider } from '@vyra/providers';
+import { emitMetric } from '@vyra/observability';
 import type { DigitalTwinStatus } from '@vyra/contracts';
+import { METRIC_NAMESPACE } from '../../../common/metrics/metrics.tokens';
+import { withProviderCallMetrics } from '../../../common/metrics/provider-call-metrics';
 import {
   ConsentNotActiveError,
   InvalidTwinTransitionError,
@@ -35,6 +38,7 @@ export class DigitalTwinService {
   constructor(
     @Inject(DIGITAL_TWIN_UNIT_OF_WORK) private readonly uow: DigitalTwinUnitOfWork,
     @Inject(AVATAR_PROVIDER) private readonly avatarProvider: AvatarProvider,
+    @Inject(METRIC_NAMESPACE) private readonly metricNamespace: string,
   ) {}
 
   /**
@@ -109,10 +113,12 @@ export class DigitalTwinService {
         if (!consentActive) throw new ConsentNotActiveError();
         this.assertTransition(created.status, 'provisioning');
 
-        const providerRef = await this.avatarProvider.provision({
-          displayName: params.displayName,
-          consentRecordedAt: new Date().toISOString(),
-        });
+        const providerRef = await withProviderCallMetrics('heygen', this.metricNamespace, () =>
+          this.avatarProvider.provision({
+            displayName: params.displayName,
+            consentRecordedAt: new Date().toISOString(),
+          }),
+        );
         await repos.twins.applyProvisioning(tenantId, created.id, {
           providerRef,
           status: 'provisioning',
@@ -122,7 +128,9 @@ export class DigitalTwinService {
         // provider ready AND capability snapshot stored." Folded into this call:
         // the mock resolves synchronously, so there is no async gap to poll.
         this.assertTransition('provisioning', 'active');
-        const capabilitySet = await this.avatarProvider.getCapabilities(providerRef);
+        const capabilitySet = await withProviderCallMetrics('heygen', this.metricNamespace, () =>
+          this.avatarProvider.getCapabilities(providerRef),
+        );
         const snapshotId = randomUUID();
         await repos.snapshots.insert({
           id: snapshotId,
@@ -141,6 +149,12 @@ export class DigitalTwinService {
           correlationId,
           metadata: { engine, capabilitySnapshotId: snapshotId },
         });
+        // FR-NT01 "Digital Twin active" (P16.06 AC-1).
+        await repos.notifications.notifyActive({ tenantId, twinId: created.id, correlationId });
+        // observability.md §3 "active twins" — NG3 caps a tenant at one live
+        // twin, so this gauge is exactly 0 or 1, accurate at the instant it
+        // is emitted without a polling reconciler.
+        emitMetric('identity.twin.active.count', 1, { tenantId }, { namespace: this.metricNamespace });
 
         const result = await repos.twins.findById(tenantId, created.id);
         if (!result) throw new TwinNotFoundError();
@@ -194,6 +208,7 @@ export class DigitalTwinService {
         correlationId,
         metadata: {},
       });
+      emitMetric('identity.twin.active.count', suspended ? 0 : 1, { tenantId }, { namespace: this.metricNamespace });
     });
   }
 
@@ -236,6 +251,9 @@ export class DigitalTwinService {
       return refreshed;
     });
 
+    if (twin) {
+      emitMetric('identity.twin.active.count', 0, { tenantId }, { namespace: this.metricNamespace });
+    }
     if (!twin) return { bound: false, propagationState: null };
     if (!twin.providerRef) {
       // Never provisioned with a provider — nothing external to propagate to.

@@ -16,6 +16,8 @@ export interface IntelligenceConfig {
   retrievalLimit: number;
   embeddingModel: string;
   scriptWordsPerMinute: number;
+  /** P16.01 AC-2 — the deferred `routing.decision.count` signal (P10.03 AC-5). */
+  metricNamespace: string;
 }
 
 export function buildIntelligenceConfig(config: WorkerConfig): IntelligenceConfig {
@@ -28,5 +30,6 @@ export function buildIntelligenceConfig(config: WorkerConfig): IntelligenceConfi
     retrievalLimit: config.KNOWLEDGE_RETRIEVAL_DEFAULT_LIMIT,
     embeddingModel: config.KNOWLEDGE_EMBEDDING_MODEL,
     scriptWordsPerMinute: config.SCRIPT_WORDS_PER_MINUTE,
+    metricNamespace: config.METRIC_NAMESPACE,
   };
 }

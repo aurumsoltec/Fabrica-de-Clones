@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { VoiceProvider } from '@vyra/providers';
 import type { VoiceCloneKind, VoiceCloneStatus } from '@vyra/contracts';
+import { METRIC_NAMESPACE } from '../../../common/metrics/metrics.tokens';
+import { withProviderCallMetrics } from '../../../common/metrics/provider-call-metrics';
 import {
   ConsentNotActiveError,
   InvalidVoiceCloneTransitionError,
@@ -34,6 +36,7 @@ export class VoiceCloneService {
   constructor(
     @Inject(VOICE_CLONE_UNIT_OF_WORK) private readonly uow: VoiceCloneUnitOfWork,
     @Inject(VOICE_PROVIDER) private readonly voiceProvider: VoiceProvider,
+    @Inject(METRIC_NAMESPACE) private readonly metricNamespace: string,
   ) {}
 
   /** `GET /studio/voice-clones?tenantId=` — ADR-0037 (P22.09). Same zero-or-one-element shape as `DigitalTwinService.list` — see its own doc comment. */
@@ -86,11 +89,13 @@ export class VoiceCloneService {
       );
       if (!consentActive) throw new ConsentNotActiveError();
 
-      const providerRef = await this.voiceProvider.createClone({
-        displayName: params.displayName,
-        consentRecordedAt: new Date().toISOString(),
-        sampleAssets: params.sampleAssetRefs.map((externalId) => ({ vendor: 'mock' as const, externalId })),
-      });
+      const providerRef = await withProviderCallMetrics('elevenlabs', this.metricNamespace, () =>
+        this.voiceProvider.createClone({
+          displayName: params.displayName,
+          consentRecordedAt: new Date().toISOString(),
+          sampleAssets: params.sampleAssetRefs.map((externalId) => ({ vendor: 'mock' as const, externalId })),
+        }),
+      );
       clone = await this.uow.run(tenantId, async (repos) => {
         await repos.clones.applyProviderRef(tenantId, clone.id, providerRef);
         await repos.clones.setStatus(tenantId, clone.id, 'awaiting_verification');
@@ -111,7 +116,9 @@ export class VoiceCloneService {
     correlationId: string | null,
   ): Promise<VoiceCloneRecord> {
     if (!clone.providerRef) return clone; // nothing to sync yet
-    const providerState = await this.voiceProvider.getCloneState(clone.providerRef);
+    const providerState = await withProviderCallMetrics('elevenlabs', this.metricNamespace, () =>
+      this.voiceProvider.getCloneState(clone.providerRef!),
+    );
     const mapped = mapCloneState(clone.kind, providerState);
 
     if (mapped.status !== clone.status && !isVoiceCloneTransitionAllowed(clone.status, mapped.status)) {
@@ -130,6 +137,11 @@ export class VoiceCloneService {
           correlationId,
           metadata: { from: clone.status, to: mapped.status, verificationState: mapped.verificationState },
         });
+        // FR-NT01 "Voice Clone ready" (P16.06 AC-1) — only on the transition
+        // into `ready`, never on a later poll that finds it still ready.
+        if (mapped.status === 'ready') {
+          await repos.notifications.notifyReady({ tenantId, cloneId: clone.id, correlationId });
+        }
       }
       const refreshed = await repos.clones.findById(tenantId, clone.id);
       if (!refreshed) throw new VoiceCloneNotFoundError();
