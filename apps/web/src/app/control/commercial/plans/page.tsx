@@ -58,26 +58,28 @@ export default async function ControlPlansPage() {
         ) : plans.length === 0 ? (
           <EmptyState kind="first-run" title={translate('controlPlans.emptyTitle')} body={translate('controlPlans.emptyBody')} primaryAction={null} />
         ) : (
-          <table className="vyra-plan-table">
-            <thead>
-              <tr>
-                <th scope="col">{translate('controlPlans.title')}</th>
-                <th scope="col">{translate('controlPlans.entitlementColumn')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plans.map((plan) => (
-                <tr key={plan.id}>
-                  <td>{plan.name} ({plan.code})</td>
-                  <td>
-                    {plan.minutesPerCycle === null
-                      ? translate('controlPlans.customMinutes')
-                      : translate('controlPlans.minutesPerCycle', undefined, { minutes: plan.minutesPerCycle })}
-                  </td>
+          <div className="vyra-table-scroll">
+            <table className="vyra-plan-table">
+              <thead>
+                <tr>
+                  <th scope="col">{translate('controlPlans.title')}</th>
+                  <th scope="col">{translate('controlPlans.entitlementColumn')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {plans.map((plan) => (
+                  <tr key={plan.id}>
+                    <td>{plan.name} ({plan.code})</td>
+                    <td>
+                      {plan.minutesPerCycle === null
+                        ? translate('controlPlans.customMinutes')
+                        : translate('controlPlans.minutesPerCycle', undefined, { minutes: plan.minutesPerCycle })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
 

@@ -58,28 +58,30 @@ export function checkRoleChange(
 export function RoleMatrix() {
   const roles = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'CONTENT_STRATEGIST', 'QA_REVIEWER', 'PUBLISHER'] as const;
   return (
-    <table className="vyra-role-matrix" aria-label={translate('controlUsers.roleMatrixTitle')}>
-      <caption className="vyra-type-body-sm">{translate('controlUsers.roleMatrixCaption')}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{translate('controlUsers.capabilityColumn')}</th>
-          {roles.map((role) => (
-            <th key={role} scope="col" data-mono="true">{role}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {ROLE_CAPABILITY_MATRIX.map((entry) => (
-          <tr key={entry.capability}>
-            <td>{entry.capability}</td>
+    <div className="vyra-table-scroll">
+      <table className="vyra-role-matrix" aria-label={translate('controlUsers.roleMatrixTitle')}>
+        <caption className="vyra-type-body-sm">{translate('controlUsers.roleMatrixCaption')}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{translate('controlUsers.capabilityColumn')}</th>
             {roles.map((role) => (
-              <td key={role} data-granted={entry.roles.includes(role) || undefined}>
-                {entry.roles.includes(role) ? '✓' : ''}
-              </td>
+              <th key={role} scope="col" data-mono="true">{role}</th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {ROLE_CAPABILITY_MATRIX.map((entry) => (
+            <tr key={entry.capability}>
+              <td>{entry.capability}</td>
+              {roles.map((role) => (
+                <td key={role} data-granted={entry.roles.includes(role) || undefined}>
+                  {entry.roles.includes(role) ? '✓' : ''}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

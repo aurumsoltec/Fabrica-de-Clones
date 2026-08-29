@@ -66,25 +66,27 @@ export function CostGrid({ entries }: { entries: readonly ProviderCostEntry[] })
       {entries.length === 0 ? (
         <p className="vyra-type-body-md">{translate('controlCosts.empty')}</p>
       ) : (
-        <table className="vyra-cost-table">
-          <thead>
-            <tr>
-              <th scope="col">{translate('controlCosts.title')}</th>
-              <th scope="col" />
-              <th scope="col" />
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry) => (
-              <ProviderCostRow
-                key={entry.id}
-                entry={entry}
-                formatted={entry.amountMicros !== null ? formatMicros(entry.amountMicros, entry.currency) : '—'}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="vyra-table-scroll">
+          <table className="vyra-cost-table">
+            <thead>
+              <tr>
+                <th scope="col">{translate('controlCosts.title')}</th>
+                <th scope="col" />
+                <th scope="col" />
+                <th scope="col" />
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <ProviderCostRow
+                  key={entry.id}
+                  entry={entry}
+                  formatted={entry.amountMicros !== null ? formatMicros(entry.amountMicros, entry.currency) : '—'}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <button

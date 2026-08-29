@@ -150,30 +150,32 @@ export interface GateRegisterTableProps {
 /** ASM-P23-03 — twelve gates open at MVP is the expected state, stated as such, not rendered as a defect list. */
 export function GateRegisterTable({ gates = GATE_REGISTER }: GateRegisterTableProps) {
   return (
-    <table className="vyra-gate-register" aria-label={translate('controlStatus.gateRegisterRow')}>
-      <caption className="vyra-type-body-sm">{translate('controlStatus.gateRegisterCaption')}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{translate('controlStatus.gateColumn')}</th>
-          <th scope="col">{translate('controlStatus.gateBlocksColumn')}</th>
-          <th scope="col">{translate('controlStatus.gateOwnerColumn')}</th>
-          <th scope="col">{translate('controlStatus.gateStateColumn')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {gates.map((g) => (
-          <tr key={g.gate}>
-            <td data-mono="true">{g.gate}</td>
-            <td>{g.blocks}</td>
-            <td>{g.owner}</td>
-            <td>
-              <span className="vyra-type-label-sm" data-gate-state={g.state}>
-                {g.state === 'open' ? translate('controlStatus.gateOpen') : translate('controlStatus.gateClosed')}
-              </span>
-            </td>
+    <div className="vyra-table-scroll">
+      <table className="vyra-gate-register" aria-label={translate('controlStatus.gateRegisterRow')}>
+        <caption className="vyra-type-body-sm">{translate('controlStatus.gateRegisterCaption')}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{translate('controlStatus.gateColumn')}</th>
+            <th scope="col">{translate('controlStatus.gateBlocksColumn')}</th>
+            <th scope="col">{translate('controlStatus.gateOwnerColumn')}</th>
+            <th scope="col">{translate('controlStatus.gateStateColumn')}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {gates.map((g) => (
+            <tr key={g.gate}>
+              <td data-mono="true">{g.gate}</td>
+              <td>{g.blocks}</td>
+              <td>{g.owner}</td>
+              <td>
+                <span className="vyra-type-label-sm" data-gate-state={g.state}>
+                  {g.state === 'open' ? translate('controlStatus.gateOpen') : translate('controlStatus.gateClosed')}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

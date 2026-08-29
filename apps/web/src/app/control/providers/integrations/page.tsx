@@ -86,21 +86,23 @@ export default async function ControlIntegrationsPage({
             ) : data.tenantSocialConnections && data.tenantSocialConnections.length === 0 ? (
               <p className="vyra-type-body-md">{translate('controlIntegrations.tenantSectionEmpty')}</p>
             ) : (
-              <table className="vyra-connection-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{translate('controlIntegrations.tenantSectionTitle')}</th>
-                    <th scope="col" />
-                    <th scope="col" />
-                    <th scope="col" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.tenantSocialConnections ?? []).map((conn) => (
-                    <ConnectionRow key={conn.id} connection={conn} />
-                  ))}
-                </tbody>
-              </table>
+              <div className="vyra-table-scroll">
+                <table className="vyra-connection-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{translate('controlIntegrations.tenantSectionTitle')}</th>
+                      <th scope="col" />
+                      <th scope="col" />
+                      <th scope="col" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.tenantSocialConnections ?? []).map((conn) => (
+                      <ConnectionRow key={conn.id} connection={conn} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             <p className="vyra-type-body-sm">{translate('controlIntegrations.reconnectUnavailable')}</p>
           </Card>

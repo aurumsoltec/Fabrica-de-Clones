@@ -25,6 +25,14 @@
 html {
   background: var(--vyra-bg-base);
   color: var(--vyra-text-primary);
+  /* §8.4 / P24.01 AC-2 — the page body never scrolls horizontally, at any
+     breakpoint or screen. Wide content scrolls inside its own container
+     instead (`.vyra-table-frame`, `.vyra-grid-scroll`, `.vyra-scroll-region`
+     below) — this is the site-wide backstop, not a per-page opt-in; only 2 of
+     43 pages composed a `LAYOUT_COMPONENTS` wrapper, so the per-element
+     `[data-overflow-x="hidden"]` marker alone left every other page
+     unguarded at the real viewport/body level. */
+  overflow-x: hidden;
 }
 
 body {
@@ -32,6 +40,7 @@ body {
   color: var(--vyra-text-primary);
   font-family: var(--vyra-font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 * {
@@ -415,6 +424,12 @@ body {
   background: var(--vyra-surface-1);
   overflow-x: auto; /* §8.4.1 — wide content scrolls in its own region */
 }
+
+/* §8.4.1 — the same scroll-in-place guarantee, for the handful of ad hoc
+   `<table>` markups (audit diff, role matrix, gate register, cost/plan/
+   connection tables) that predate the shared `Table`/`DataGrid` primitives
+   and render their own bespoke columns rather than a generic grid. */
+.vyra-table-scroll { overflow-x: auto; }
 .vyra-table, .vyra-data-grid-table {
   width: 100%;
   border-collapse: collapse;

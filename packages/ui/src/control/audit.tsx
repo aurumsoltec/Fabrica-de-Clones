@@ -72,29 +72,31 @@ export function AuditDiffViewer({ before, after }: { before: Record<string, unkn
   if (keys.size === 0) return <p className="vyra-type-body-sm">{translate('controlAudit.noDiff')}</p>;
 
   return (
-    <table className="vyra-audit-diff">
-      <thead>
-        <tr>
-          <th scope="col">{translate('controlAudit.fieldColumn')}</th>
-          <th scope="col">{translate('controlAudit.beforeColumn')}</th>
-          <th scope="col">{translate('controlAudit.afterColumn')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[...keys].map((key) => {
-          const beforeValue = formatAuditMetadataValue(key, before?.[key]);
-          const afterValue = formatAuditMetadataValue(key, after?.[key]);
-          const redacted = beforeValue === REDACTED_DISPLAY_VALUE || afterValue === REDACTED_DISPLAY_VALUE;
-          return (
-            <tr key={key}>
-              <td data-mono="true">{key}</td>
-              <td data-redacted={redacted || undefined} data-field={key}>{beforeValue}</td>
-              <td data-redacted={redacted || undefined} data-field={key}>{afterValue}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="vyra-table-scroll">
+      <table className="vyra-audit-diff">
+        <thead>
+          <tr>
+            <th scope="col">{translate('controlAudit.fieldColumn')}</th>
+            <th scope="col">{translate('controlAudit.beforeColumn')}</th>
+            <th scope="col">{translate('controlAudit.afterColumn')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...keys].map((key) => {
+            const beforeValue = formatAuditMetadataValue(key, before?.[key]);
+            const afterValue = formatAuditMetadataValue(key, after?.[key]);
+            const redacted = beforeValue === REDACTED_DISPLAY_VALUE || afterValue === REDACTED_DISPLAY_VALUE;
+            return (
+              <tr key={key}>
+                <td data-mono="true">{key}</td>
+                <td data-redacted={redacted || undefined} data-field={key}>{beforeValue}</td>
+                <td data-redacted={redacted || undefined} data-field={key}>{afterValue}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
