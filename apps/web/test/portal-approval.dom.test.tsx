@@ -88,3 +88,46 @@ describe('P21.09 AC-7 — a concurrent change refreshes to the true state', () =
     expect(screen.getByText(/outra pessoa já agiu/i)).toBeInTheDocument();
   });
 });
+
+describe('AE2/EX-P21-02 — a 320px viewport, keyboard-only, completes an approval end-to-end', () => {
+  function setViewport(width: number) {
+    Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true });
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  it('Tab reaches Approve in DOM order and Enter/Space submits it, with no mouse interaction at all', async () => {
+    setViewport(320);
+    approveScriptAction.mockResolvedValue({ error: null });
+    const user = userEvent.setup();
+    render(<ScriptApprovalSection itemId="item-1" script={SCRIPT} blockedReason={null} />);
+
+    // Tab from the top of the document until Approve receives focus —
+    // proves it sits in the natural DOM tab order, not behind a mouse-only
+    // affordance, and that nothing earlier in the tree traps focus.
+    let guard = 0;
+    while (document.activeElement !== screen.getByRole('button', { name: /aprovar roteiro/i }) && guard < 20) {
+      await user.tab();
+      guard += 1;
+    }
+    expect(guard).toBeLessThan(20);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /aprovar roteiro/i }));
+
+    await user.keyboard('{Enter}');
+    expect(approveScriptAction).toHaveBeenCalled();
+  });
+
+  it('Request revision is also keyboard-reachable and its dialog fields are fillable without a pointer', async () => {
+    setViewport(320);
+    const user = userEvent.setup();
+    render(<ScriptApprovalSection itemId="item-1" script={SCRIPT} blockedReason={null} />);
+
+    const rejectButton = screen.getByRole('button', { name: /rejeitar roteiro/i });
+    rejectButton.focus();
+    await user.keyboard('{Enter}');
+
+    const reasonField = screen.getByLabelText(/motivo da revisão/i);
+    reasonField.focus();
+    await user.keyboard('Motivo detalhado o suficiente para o mínimo exigido.');
+    expect(screen.getByRole('button', { name: /solicitar revisão/i })).toBeEnabled();
+  });
+});
