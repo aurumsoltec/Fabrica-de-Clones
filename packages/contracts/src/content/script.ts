@@ -24,6 +24,8 @@ export const scriptRevisionSummarySchema = z.object({
   wordCount: z.number().int(),
   estimatedDurationSeconds: z.number().int(),
   createdAt: z.string().datetime({ offset: true }),
+  /** ADR-0037 (P22.03) — added to the same existing `script` read so the version rail can diff without a new route. */
+  body: z.string(),
 });
 export type ScriptRevisionSummary = z.infer<typeof scriptRevisionSummarySchema>;
 
@@ -48,3 +50,19 @@ export const scriptDetailSchema = z.object({
   tenantScriptApprovalMode: z.enum(['MANUAL', 'AUTO']),
 });
 export type ScriptDetailView = z.infer<typeof scriptDetailSchema>;
+
+/**
+ * `PATCH /studio/content-items/{id}/script` — ADR-0037 (P22.02). Edits the
+ * *current* script version's `body` in place; `word_count`/
+ * `estimated_duration_seconds` are always recomputed server-side from the
+ * new `body` — never accepted from the caller (AC-3's live runtime estimate
+ * would otherwise be trivially spoofable). Not a state transition: FF-06's
+ * target (`content_item.state`) is untouched.
+ */
+export const studioUpdateScriptRequestSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    body: z.string().min(1),
+  })
+  .strict();
+export type StudioUpdateScriptRequest = z.infer<typeof studioUpdateScriptRequestSchema>;

@@ -6,6 +6,9 @@ import {
   studioListContentItemsQuerySchema,
   studioQaQueueResponseSchema,
   studioQueuesResponseSchema,
+  studioGenerationJobsResponseSchema,
+  STUDIO_GENERATION_JOB_STATES,
+  type StudioGenerationJobLegalAction,
   studioReconcileGenerationAttemptRequestSchema,
   studioReconcileResponseSchema,
   studioTenantViewSchema,
@@ -17,6 +20,7 @@ import {
   type StudioReconcileGenerationAttemptRequest,
   type StudioReconcileResponse,
   type StudioTenantView,
+  type StudioGenerationJobsResponse,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
@@ -80,6 +84,24 @@ function toItemView(r: ContentItemRow): ContentItemView {
     createdAt: r.created_at.toISOString(),
     updatedAt: r.updated_at.toISOString(),
   });
+}
+
+/**
+ * ADR-0037 (P22.05, AE3, FF-32, G-5) — the single, exhaustive mapping from
+ * `(state, blockedReasonCode)` to the *only* legal next actions. `BLOCKED`
+ * with any reason other than `ingestion_failed` (consent/twin/voice
+ * revocation, subscription suspension — T22's other reasons) offers no
+ * action at all: those require the underlying condition to clear, not an
+ * operator retry. No branch here can ever return an action that creates a
+ * new `GenerationAttempt`.
+ */
+function legalActionsFor(
+  state: (typeof STUDIO_GENERATION_JOB_STATES)[number],
+  blockedReasonCode: string | null,
+): StudioGenerationJobLegalAction[] {
+  if (state === 'BLOCKED' && blockedReasonCode === 'ingestion_failed') return ['retry_ingestion'];
+  if (state === 'FAILED') return ['requeue'];
+  return [];
 }
 
 /**
@@ -227,6 +249,60 @@ export class StudioOpsController {
     items.sort((a, b) => a.stateEnteredAt.localeCompare(b.stateEnteredAt));
 
     return studioQaQueueResponseSchema.parse({ data: items });
+  }
+
+  /**
+   * `GET /studio/generation-jobs` — ADR-0037 (P22.05). Row-grain sibling of
+   * `queues()` above: same cross-tenant fold, but content-item rows rather
+   * than per-state counts, and `legalActions` computed here from `state` +
+   * `blocked_reason_code` — the one place `AE3`/`FF-32`'s no-rerender
+   * guarantee is enforced for this route. `BLOCKED`/`ingestion_failed` maps
+   * to `'retry_ingestion'` alone; nothing in this function can ever produce
+   * a render-creating action for that case (guard G-5).
+   */
+  @Get('generation-jobs')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — cross-tenant job grid.' }))
+  async generationJobs(): Promise<StudioGenerationJobsResponse> {
+    const tenantIds = await withClient(this.database, async (client) => {
+      const result = await client.query<{ id: string }>('SELECT id FROM tenant');
+      return result.rows.map((r) => r.id);
+    });
+
+    const rows: Array<{
+      id: string;
+      tenantId: string;
+      state: (typeof STUDIO_GENERATION_JOB_STATES)[number];
+      blockedReasonCode: string | null;
+      stateEnteredAt: string;
+    }> = [];
+    for (const tenantId of tenantIds) {
+      await withTenant(this.database, { tenantId }, async (tx) => {
+        const result = await tx.client.query<{
+          id: string;
+          state: ContentItemState;
+          blocked_reason_code: string | null;
+          state_entered_at: Date;
+        }>(
+          `SELECT id, state, blocked_reason_code, state_entered_at FROM content_item
+            WHERE state = ANY($1::text[])`,
+          [STUDIO_GENERATION_JOB_STATES],
+        );
+        for (const row of result.rows) {
+          rows.push({
+            id: row.id,
+            tenantId,
+            state: row.state as (typeof STUDIO_GENERATION_JOB_STATES)[number],
+            blockedReasonCode: row.blocked_reason_code,
+            stateEnteredAt: row.state_entered_at.toISOString(),
+          });
+        }
+      });
+    }
+    rows.sort((a, b) => a.stateEnteredAt.localeCompare(b.stateEnteredAt));
+
+    return studioGenerationJobsResponseSchema.parse({
+      data: rows.map((r) => ({ ...r, legalActions: legalActionsFor(r.state, r.blockedReasonCode) })),
+    });
   }
 
   /**

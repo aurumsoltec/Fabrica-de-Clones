@@ -21,8 +21,9 @@ export type PerformanceQuery = z.infer<typeof performanceQuerySchema>;
  * `tenantId` a Studio operator names, matching `api-contracts.md` §4's
  * convention for every other cross-tenant Studio route.
  */
+/** ADR-0037 (P22.10) — `tenantId` optional: present, single-tenant as before; absent, folds cross-tenant per §32.14's Performance-is-cross-tenant-by-default rule. */
 export const studioPerformanceQuerySchema = performanceQuerySchema.extend({
-  tenantId: z.string().uuid(),
+  tenantId: z.string().uuid().optional(),
 });
 export type StudioPerformanceQuery = z.infer<typeof studioPerformanceQuerySchema>;
 
@@ -60,3 +61,14 @@ export const performanceResponseSchema = z.object({
   data: z.array(performanceEntrySchema),
 });
 export type PerformanceResponse = z.infer<typeof performanceResponseSchema>;
+
+/** ADR-0037 (P22.10) — the cross-tenant fold's own entry shape, `tenantId` added since `performance_snapshot` has no client dimension to reuse. */
+export const studioPerformanceEntrySchema = performanceEntrySchema.extend({
+  tenantId: z.string().uuid(),
+});
+export type StudioPerformanceEntry = z.infer<typeof studioPerformanceEntrySchema>;
+
+export const studioPerformanceResponseSchema = z.object({
+  data: z.array(studioPerformanceEntrySchema),
+});
+export type StudioPerformanceResponse = z.infer<typeof studioPerformanceResponseSchema>;

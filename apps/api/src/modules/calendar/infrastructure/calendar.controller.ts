@@ -5,6 +5,7 @@ import {
   studioCalendarQuerySchema,
   type CalendarResponse,
   type StudioCalendarQuery,
+  type StudioCalendarResponse,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
 import { ContractQuery } from '../../../common/pipes/contract';
@@ -37,20 +38,26 @@ export class CalendarController {
   }
 
   /**
-   * `GET /studio/calendar?tenantId=&from=&to=` — ADR-0036 (P15.16). The same
-   * `CalendarService.listInRange` as the Portal route above; `tenantId` is
-   * the explicit target an already-role-gated Studio operator names,
-   * `api-contracts.md` §4's convention (never the operator's own session
-   * tenant — an internal actor has none).
+   * `GET /studio/calendar?tenantId=&from=&to=` — ADR-0036 (P15.16), widened
+   * by ADR-0037 (P22.07/P22.08): `tenantId` is now optional, folding
+   * cross-tenant (§32.0's Distribution-is-cross-tenant-by-default) when
+   * absent; `PUBLISHER` added alongside `OPERATIONS_MANAGER` — Distribution
+   * is that role's own screen family, not just an operations one.
    */
   @Get('studio/calendar')
-  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0036 — thin Studio read over P13 calendar.' }))
-  async studioList(@ContractQuery(studioCalendarQuerySchema) query: StudioCalendarQuery): Promise<CalendarResponse> {
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER', 'PUBLISHER'], { note: 'ADR-0036/0037 — thin Studio read over P13 calendar, optionally cross-tenant.' }))
+  async studioList(
+    @ContractQuery(studioCalendarQuerySchema) query: StudioCalendarQuery,
+  ): Promise<CalendarResponse | StudioCalendarResponse> {
     const from = new Date(query.from);
     const to = new Date(query.to);
     if (to <= from) throw AppError.validationFailed([{ pointer: '/to', reason: 'range_not_increasing' }]);
 
-    const data = await this.calendar.listInRange(query.tenantId, from, to);
+    if (query.tenantId) {
+      const data = await this.calendar.listInRange(query.tenantId, from, to);
+      return { data };
+    }
+    const data = await this.calendar.listAcrossTenants(from, to);
     return { data };
   }
 }

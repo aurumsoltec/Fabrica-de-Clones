@@ -202,6 +202,11 @@ const authShape = {
   // literal in `packages/providers` or `modules/workflow`.
   MAX_SCRIPT_REVISIONS: z.coerce.number().int().min(1).default(5),
   CONTENT_ITEM_RETENTION_DAYS: z.coerce.number().int().min(1).default(90),
+  // OQ-PX-02/ASM-P22-02 — the runtime-estimate speaking pace (P22.02). 150
+  // wpm is a documented, commonly-cited average spoken-narration pace, not
+  // an architectural constant — it is this one env var, never a literal in
+  // `packages/ui` or `modules/content`.
+  SCRIPT_WORDS_PER_MINUTE: z.coerce.number().int().min(1).default(150),
 
   // media access (P11.07) — security-architecture.md §6: "Signed URL TTL is
   // configuration, measured in minutes."

@@ -1,8 +1,15 @@
-import { Controller, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { API_BASE_PATH, provisionDigitalTwinRequestSchema, type ProvisionDigitalTwinRequest } from '@vyra/contracts';
+import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import {
+  API_BASE_PATH,
+  provisionDigitalTwinRequestSchema,
+  studioDigitalTwinsResponseSchema,
+  studioTenantScopeQuerySchema,
+  type ProvisionDigitalTwinRequest,
+  type StudioTenantScopeQuery,
+} from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
-import { ContractBody } from '../../../common/pipes/contract';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
 import { DigitalTwinService } from '../application/digital-twin.service';
@@ -16,6 +23,22 @@ import { mapTwinError } from './error-mapping';
 @Controller(`${API_BASE_PATH}/studio/digital-twins`)
 export class DigitalTwinController {
   constructor(@Inject(DigitalTwinService) private readonly twins: DigitalTwinService) {}
+
+  /** `GET /studio/digital-twins?tenantId=` — ADR-0037 (P22.09). */
+  @Get()
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — identity-asset list, explicit tenantId.' }))
+  async list(@ContractQuery(studioTenantScopeQuerySchema) query: StudioTenantScopeQuery) {
+    const twins = await this.twins.list(query.tenantId);
+    return studioDigitalTwinsResponseSchema.parse({
+      data: twins.map((t) => ({
+        id: t.id,
+        status: t.status,
+        engine: t.engine ?? 'unresolved',
+        consentId: t.consentId,
+        createdAt: t.createdAt.toISOString(),
+      })),
+    });
+  }
 
   @Post(':id/provision')
   @HttpCode(200)

@@ -23,3 +23,14 @@ export class ScriptNotFoundError extends Error {
     this.name = 'ScriptNotFoundError';
   }
 }
+
+/** ADR-0037 (P22.02) — `PATCH /studio/content-items/{id}/script` outside the authoring window (`SCRIPTING`, `SCRIPT_REVIEW`, `REVISION_REQUESTED`). */
+export class ScriptNotEditableError extends Error {
+  constructor(
+    public readonly contentItemId: string,
+    public readonly state: string,
+  ) {
+    super(`content_item ${contentItemId} is in ${state}, which does not permit script authoring`);
+    this.name = 'ScriptNotEditableError';
+  }
+}

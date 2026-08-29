@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ContentItemNotFoundError, ContentRequestNotFoundError, ScriptNotFoundError } from '../domain/errors';
+import {
+  ContentItemNotFoundError,
+  ContentRequestNotFoundError,
+  ScriptNotEditableError,
+  ScriptNotFoundError,
+} from '../domain/errors';
 import {
   CONTENT_UNIT_OF_WORK,
   type ContentItemRecord,
@@ -10,6 +15,9 @@ import {
   type ScriptDetail,
   type ScriptSummary,
 } from '../domain/ports';
+
+/** ADR-0037 (P22.02) — `T04`/`T07`'s own authoring window: a script exists and has not yet been accepted (`workflows-state-machines.md` §2.1). */
+const SCRIPT_AUTHORING_STATES: ReadonlySet<string> = new Set(['SCRIPTING', 'SCRIPT_REVIEW', 'REVISION_REQUESTED']);
 
 /**
  * `content` (module 8) — the read side of the content aggregates for the
@@ -66,6 +74,43 @@ export class ContentService {
     const script = await this.uow.run(tenantId, (repos) => repos.items.findCurrentScript(tenantId, contentItemId));
     if (!script) throw new ScriptNotFoundError(contentItemId);
     return script;
+  }
+
+  /**
+   * ADR-0037 (P22.02 AC-2, AC-3) — in-place edit of the current script's
+   * `body`. `wordCount`/`estimatedDurationSeconds` are always recomputed
+   * here from `newBody` and the caller-supplied speaking pace — never
+   * accepted from the request (AC-3's runtime estimate would otherwise be
+   * trivially spoofable). Editable only in the authoring window; anything
+   * else (already `SCRIPT_APPROVED` onward, or no script yet) refuses.
+   */
+  async updateScriptBody(
+    tenantId: string,
+    contentItemId: string,
+    newBody: string,
+    wordsPerMinute: number,
+    actor: { userId: string; type: 'portal' | 'internal' },
+    correlationId: string | null,
+  ): Promise<ScriptDetail> {
+    return this.uow.run(tenantId, async (repos) => {
+      const item = await repos.items.findById(tenantId, contentItemId);
+      if (!item) throw new ContentItemNotFoundError(contentItemId);
+      if (!SCRIPT_AUTHORING_STATES.has(item.state)) throw new ScriptNotEditableError(contentItemId, item.state);
+
+      const wordCount = newBody.split(/\s+/).filter(Boolean).length;
+      const estimatedDurationSeconds = Math.round((wordCount / wordsPerMinute) * 60);
+      const updated = await repos.items.updateCurrentScriptBody(tenantId, contentItemId, newBody, wordCount, estimatedDurationSeconds);
+      await repos.audit.write({
+        tenantId,
+        actorUserId: actor.userId,
+        actorType: actor.type,
+        action: 'script_body_edited',
+        subjectId: contentItemId,
+        correlationId,
+        metadata: { scriptId: updated.id, versionNumber: updated.versionNumber, wordCount },
+      });
+      return updated;
+    });
   }
 
   /** P15.06 AC-3 — "the screen states that approval was applied by policy." */

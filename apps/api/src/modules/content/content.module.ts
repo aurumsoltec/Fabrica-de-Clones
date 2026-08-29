@@ -3,11 +3,13 @@ import type { VyraDatabase } from '@vyra/database';
 import { DATABASE } from '../../common/database/database.tokens';
 import { ContentService } from './application/content.service';
 import { CONTENT_UNIT_OF_WORK } from './domain/ports';
-import { ContentController } from './infrastructure/content.controller';
+import { ContentController, SCRIPT_WORDS_PER_MINUTE } from './infrastructure/content.controller';
 import { PgContentUnitOfWork } from './infrastructure/content-unit-of-work';
 
 export interface ContentModuleOptions {
   database: VyraDatabase;
+  /** OQ-PX-02/ASM-P22-02 — `config.SCRIPT_WORDS_PER_MINUTE`, never a literal (P22.02 AC-3). */
+  scriptWordsPerMinute: number;
 }
 
 /**
@@ -25,6 +27,7 @@ export class ContentModule {
       providers: [
         { provide: DATABASE, useValue: options.database },
         { provide: CONTENT_UNIT_OF_WORK, useClass: PgContentUnitOfWork },
+        { provide: SCRIPT_WORDS_PER_MINUTE, useValue: options.scriptWordsPerMinute },
         ContentService,
       ],
       exports: [ContentService],

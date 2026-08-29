@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { listPerformanceSnapshots, withTenant, type PerformanceQueryFilter, type VyraDatabase } from '@vyra/database';
-import type { PerformanceEntry } from '@vyra/contracts';
+import { listPerformanceSnapshots, withClient, withTenant, type PerformanceQueryFilter, type VyraDatabase } from '@vyra/database';
+import type { PerformanceEntry, StudioPerformanceEntry } from '@vyra/contracts';
 import { DATABASE } from '../../../common/database/database.tokens';
 
 /**
@@ -18,6 +18,20 @@ export class PerformanceService {
       listPerformanceSnapshots(tx.client, tenantId, filter),
     );
     return rows.map(toEntry);
+  }
+
+  /** ADR-0037 (P22.10) — the `queues()`-style cross-tenant fold; FF-16 holds unchanged (still `performance_snapshot` only, per tenant). */
+  async listAcrossTenants(filter: PerformanceQueryFilter): Promise<StudioPerformanceEntry[]> {
+    const tenantIds = await withClient(this.database, async (client) => {
+      const result = await client.query<{ id: string }>('SELECT id FROM tenant');
+      return result.rows.map((r) => r.id);
+    });
+    const out: StudioPerformanceEntry[] = [];
+    for (const tenantId of tenantIds) {
+      const entries = await this.list(tenantId, filter);
+      for (const entry of entries) out.push({ ...entry, tenantId });
+    }
+    return out;
   }
 }
 

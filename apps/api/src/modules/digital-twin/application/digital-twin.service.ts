@@ -37,6 +37,18 @@ export class DigitalTwinService {
     @Inject(AVATAR_PROVIDER) private readonly avatarProvider: AvatarProvider,
   ) {}
 
+  /**
+   * `GET /studio/digital-twins?tenantId=` — ADR-0037 (P22.09). NG3 fixes at
+   * most one *live* twin per tenant; this surfaces the tenant's most recent
+   * one regardless of status (so a `revoked`/`failed` twin's history is
+   * still visible), as a zero-or-one-element list rather than a bare
+   * nullable — the shape the identity screen's grid actually renders.
+   */
+  async list(tenantId: string): Promise<DigitalTwinRecord[]> {
+    const twin = await this.uow.run(tenantId, (repos) => repos.twins.findMostRecentForTenant(tenantId));
+    return twin ? [twin] : [];
+  }
+
   /** `POST /studio/digital-twins/{id}/provision` — OPERATIONS_MANAGER. */
   async provision(
     tenantId: string,

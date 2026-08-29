@@ -253,19 +253,25 @@ export {
   scriptRevisionSummarySchema,
   scriptDetailSchema,
   studioScriptQuerySchema,
+  studioUpdateScriptRequestSchema,
   type ScriptProvenance,
   type ScriptRevisionSummary,
   type ScriptDetailView,
   type StudioScriptQuery,
+  type StudioUpdateScriptRequest,
 } from './content/script';
 
 export {
   qaVerdictRequestSchema,
   rejectRequestSchema,
   scheduleContentItemRequestSchema,
+  studioScheduleContentItemRequestSchema,
+  studioCancelScheduleQuerySchema,
   type QaVerdictRequest,
   type RejectRequest,
   type ScheduleContentItemRequest,
+  type StudioScheduleContentItemRequest,
+  type StudioCancelScheduleQuery,
 } from './content/workflow-actions';
 
 export {
@@ -273,10 +279,14 @@ export {
   calendarQuerySchema,
   calendarResponseSchema,
   studioCalendarQuerySchema,
+  studioCalendarEntrySchema,
+  studioCalendarResponseSchema,
   type CalendarEntry,
   type CalendarQuery,
   type CalendarResponse,
   type StudioCalendarQuery,
+  type StudioCalendarEntry,
+  type StudioCalendarResponse,
 } from './content/calendar';
 
 // Social publishing — social-publishing.md, api-contracts.md §3.7 (P13)
@@ -289,12 +299,14 @@ export {
   socialConnectionViewSchema,
   socialPlatformSchema,
   startOAuthResponseSchema,
+  studioSocialConnectionsQuerySchema,
   type OAuthCallbackQuery,
   type SocialConnectionListResponse,
   type SocialConnectionStatus,
   type SocialConnectionView,
   type SocialPlatform,
   type StartOAuthResponse,
+  type StudioSocialConnectionsQuery,
 } from './social/connections';
 
 // Performance — performance.md, api-contracts.md §3.5 (P14)
@@ -303,10 +315,14 @@ export {
   performanceQuerySchema,
   performanceResponseSchema,
   studioPerformanceQuerySchema,
+  studioPerformanceEntrySchema,
+  studioPerformanceResponseSchema,
   type PerformanceEntry,
   type PerformanceQuery,
   type PerformanceResponse,
   type StudioPerformanceQuery,
+  type StudioPerformanceEntry,
+  type StudioPerformanceResponse,
 } from './content/performance';
 
 // Domain events — architecture.md §6
@@ -440,6 +456,22 @@ export {
   studioReconcileGenerationAttemptRequestSchema,
   studioReconcileOutcomeSchema,
   studioReconcileResponseSchema,
+  STUDIO_GENERATION_JOB_STATES,
+  studioGenerationJobLegalActionSchema,
+  studioGenerationJobSchema,
+  studioGenerationJobsResponseSchema,
+  studioListContentRequestsQuerySchema,
+  studioTenantScopeQuerySchema,
+  studioDigitalTwinViewSchema,
+  studioDigitalTwinsResponseSchema,
+  studioVoiceCloneViewSchema,
+  studioVoiceClonesResponseSchema,
+  type StudioListContentRequestsQuery,
+  type StudioTenantScopeQuery,
+  type StudioDigitalTwinView,
+  type StudioDigitalTwinsResponse,
+  type StudioVoiceCloneView,
+  type StudioVoiceClonesResponse,
   type StudioTenantView,
   type StudioListContentItemsQuery,
   type StudioQueueDepth,
@@ -451,6 +483,10 @@ export {
   type StudioReconcileGenerationAttemptRequest,
   type StudioReconcileOutcome,
   type StudioReconcileResponse,
+  type StudioGenerationJobState,
+  type StudioGenerationJobLegalAction,
+  type StudioGenerationJob,
+  type StudioGenerationJobsResponse,
 } from './studio/requests';
 
 // P15 — Control administration: tenants, audit (api-contracts.md §5)

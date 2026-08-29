@@ -36,3 +36,15 @@ export const scheduleContentItemRequestSchema = z.object({
   mode: z.enum(['auto', 'manual']).optional(),
 });
 export type ScheduleContentItemRequest = z.infer<typeof scheduleContentItemRequestSchema>;
+
+/** `POST /studio/content-items/{id}/schedule` — ADR-0037 (P22.08), T17. Same body, explicit `tenantId` (api-contracts.md §4's own convention). */
+export const studioScheduleContentItemRequestSchema = scheduleContentItemRequestSchema.extend({
+  tenantId: z.string().uuid(),
+});
+export type StudioScheduleContentItemRequest = z.infer<typeof studioScheduleContentItemRequestSchema>;
+
+/** `DELETE /studio/scheduled-publications/{id}?tenantId=` — ADR-0037 (P22.07/P22.08). */
+export const studioCancelScheduleQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+});
+export type StudioCancelScheduleQuery = z.infer<typeof studioCancelScheduleQuerySchema>;

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { contentItemStateSchema } from '../content/content-item';
+import { cursorPaginationQuerySchema } from '../http/pagination';
+import { digitalTwinStatusSchema } from '../governance/digital-twin';
+import { voiceCloneKindSchema, voiceCloneStatusSchema, voiceVerificationStateSchema } from '../governance/voice-clone';
 
 /**
  * `api-contracts.md` §4 — internal (Studio) resources. Every route here
@@ -126,3 +129,83 @@ export const studioIngestionRetryRequestSchema = z
   })
   .strict();
 export type StudioIngestionRetryRequest = z.infer<typeof studioIngestionRetryRequestSchema>;
+
+/**
+ * `GET /studio/generation-jobs` — ADR-0037 (P22.05). Cross-tenant projection
+ * over `content_item`'s in-flight/blocked/failed state family — the same
+ * `queues()`-style fold, at row grain instead of aggregate-count grain.
+ *
+ * `legalActions` is computed **server-side**, here, from `state` +
+ * `blockedReasonCode` against the transition table — never inferred by the
+ * screen (AE3, FF-32, G-5). `'retry_ingestion'` is the *only* action a
+ * `BLOCKED`/`ingestion_failed` row may ever carry: there is no code path
+ * that puts `'reconcile'` or any render-creating action into this array for
+ * that reason, which is exactly what the no-rerender assertion checks.
+ */
+export const STUDIO_GENERATION_JOB_STATES = [
+  'VOICE_GENERATION', 'RENDER_QUEUED', 'RENDERING', 'INGESTING', 'QA', 'BLOCKED', 'FAILED',
+] as const;
+export type StudioGenerationJobState = (typeof STUDIO_GENERATION_JOB_STATES)[number];
+
+export const studioGenerationJobLegalActionSchema = z.enum(['retry_ingestion', 'requeue']);
+export type StudioGenerationJobLegalAction = z.infer<typeof studioGenerationJobLegalActionSchema>;
+
+export const studioGenerationJobSchema = z.object({
+  id: z.string().uuid(),
+  tenantId: z.string().uuid(),
+  state: z.enum(STUDIO_GENERATION_JOB_STATES),
+  blockedReasonCode: z.string().nullable(),
+  stateEnteredAt: z.string().datetime({ offset: true }),
+  legalActions: z.array(studioGenerationJobLegalActionSchema),
+});
+export type StudioGenerationJob = z.infer<typeof studioGenerationJobSchema>;
+
+export const studioGenerationJobsResponseSchema = z.object({
+  data: z.array(studioGenerationJobSchema),
+});
+export type StudioGenerationJobsResponse = z.infer<typeof studioGenerationJobsResponseSchema>;
+
+/** `GET /studio/content-requests?tenantId=` — ADR-0037 (P22.09). Same read/shape as `GET /content-requests`, explicit `tenantId`. */
+export const studioListContentRequestsQuerySchema = cursorPaginationQuerySchema.extend({
+  tenantId: z.string().uuid(),
+});
+export type StudioListContentRequestsQuery = z.infer<typeof studioListContentRequestsQuerySchema>;
+
+/** ADR-0037 — the bare `?tenantId=` shape shared by every Studio list route that takes no other filter (`digital-twins`, `voice-clones`). */
+export const studioTenantScopeQuerySchema = z.object({
+  tenantId: z.string().uuid(),
+});
+export type StudioTenantScopeQuery = z.infer<typeof studioTenantScopeQuerySchema>;
+
+/** `GET /studio/digital-twins?tenantId=` — ADR-0037 (P22.09). Thin projection over `digital_twin`. */
+export const studioDigitalTwinViewSchema = z.object({
+  id: z.string().uuid(),
+  status: digitalTwinStatusSchema,
+  engine: z.string(),
+  consentId: z.string().uuid(),
+  createdAt: z.string().datetime({ offset: true }),
+});
+export type StudioDigitalTwinView = z.infer<typeof studioDigitalTwinViewSchema>;
+
+export const studioDigitalTwinsResponseSchema = z.object({
+  data: z.array(studioDigitalTwinViewSchema),
+});
+export type StudioDigitalTwinsResponse = z.infer<typeof studioDigitalTwinsResponseSchema>;
+
+/** `GET /studio/voice-clones?tenantId=` — ADR-0037 (P22.09). Thin projection over `voice_clone`. */
+export const studioVoiceCloneViewSchema = z.object({
+  id: z.string().uuid(),
+  kind: voiceCloneKindSchema,
+  status: voiceCloneStatusSchema,
+  verificationState: voiceVerificationStateSchema,
+  consentId: z.string().uuid(),
+  createdAt: z.string().datetime({ offset: true }),
+});
+export type StudioVoiceCloneView = z.infer<typeof studioVoiceCloneViewSchema>;
+
+export const studioVoiceClonesResponseSchema = z.object({
+  data: z.array(studioVoiceCloneViewSchema),
+});
+export type StudioVoiceClonesResponse = z.infer<typeof studioVoiceClonesResponseSchema>;
+
+/** `GET /studio/tenants` already carries `id/name/slug/status` — the shared `Set as scope` action target (`P22.01`, `P22.09` AC-1) reuses `studioTenantViewSchema` above rather than a second client shape. */

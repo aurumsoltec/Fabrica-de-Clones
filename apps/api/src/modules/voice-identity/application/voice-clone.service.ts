@@ -36,6 +36,12 @@ export class VoiceCloneService {
     @Inject(VOICE_PROVIDER) private readonly voiceProvider: VoiceProvider,
   ) {}
 
+  /** `GET /studio/voice-clones?tenantId=` — ADR-0037 (P22.09). Same zero-or-one-element shape as `DigitalTwinService.list` — see its own doc comment. */
+  async list(tenantId: string): Promise<VoiceCloneRecord[]> {
+    const clone = await this.uow.run(tenantId, (repos) => repos.clones.findMostRecentForTenant(tenantId));
+    return clone ? [clone] : [];
+  }
+
   /** `POST /studio/voice-clones/{id}/verify-start` — OPERATIONS_MANAGER. */
   async verifyStart(
     tenantId: string,

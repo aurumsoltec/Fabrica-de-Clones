@@ -138,8 +138,31 @@ POST   /studio/digital-twins/{id}/provision               OPERATIONS_MANAGER
 POST   /studio/voice-clones/{id}/verify-start             OPERATIONS_MANAGER
 GET    /studio/knowledge-sources?tenantId=                CONTENT_STRATEGIST
 GET    /studio/retrieval-traces/{id}?tenantId=            CONTENT_STRATEGIST   thin read over retrieval_trace + knowledge_chunk (ADR-0036, P15.12)
-GET    /studio/calendar?tenantId=&from=&to=               OPERATIONS_MANAGER   thin read over P13 calendar (ADR-0036, P15.16)
+GET    /studio/calendar?tenantId=&from=&to=               OPERATIONS_MANAGER, PUBLISHER   thin read over P13 calendar (ADR-0036, P15.16)
+       tenantId is optional — folds cross-tenant (one entry per tenant, each carrying its own tenantId) when
+       omitted, per-tenant when given (ADR-0037, P22.07/P22.08). Doubles as the publishing board's four lanes
+       (scheduled/publishing/published/failed = scheduled_publication.status); no separate /studio/publications route.
 GET    /studio/performance?tenantId=&...                  OPERATIONS_MANAGER   thin read over P14 performance, snapshot-only (ADR-0036, P15.16)
+       tenantId is optional — folds cross-tenant the same way (ADR-0037, P22.10)
+POST   /studio/content-items/{id}/schedule                PUBLISHER, OPERATIONS_MANAGER   T17
+       explicit tenantId; dispatches the same WorkflowEngine T17 trigger the Portal route uses (ADR-0037, P22.08)
+DELETE /studio/scheduled-publications/{id}?tenantId=      PUBLISHER, OPERATIONS_MANAGER
+       cancels the schedule row only, never the content item's state (ADR-0037, P22.07/P22.08)
+GET    /studio/social-connections?tenantId=               OPERATIONS_MANAGER, PUBLISHER
+       same projection as GET /social-connections; no token value (FF-10) (ADR-0037, P22.07)
+PATCH  /studio/content-items/{id}/script                  OPERATIONS_MANAGER
+       body: tenantId*, body*  -- edits the current script version in place while the item's state permits
+       authoring; not a state transition (FF-06 unaffected); word_count/estimated_duration_seconds recomputed
+       server-side (ADR-0037, P22.02)
+GET    /studio/generation-jobs                            OPERATIONS_MANAGER
+       cross-tenant projection over content_item's in-flight/blocked/failed state family; next-legal-action is
+       server-computed from state + blocked_reason_code, never inferred client-side (ADR-0037, P22.05, FF-32)
+GET    /studio/content-requests?tenantId=                 OPERATIONS_MANAGER
+       thin projection over content_request (ADR-0037, P22.09)
+GET    /studio/digital-twins?tenantId=                    OPERATIONS_MANAGER
+       thin projection over digital_twin (ADR-0037, P22.09)
+GET    /studio/voice-clones?tenantId=                     OPERATIONS_MANAGER
+       thin projection over voice_clone (ADR-0037, P22.09)
 ```
 
 Internal routes accept an explicit `tenantId` **and** require an internal role

@@ -10,6 +10,8 @@ import {
   rejectRequestSchema,
   scheduleContentItemRequestSchema,
   studioIngestionRetryRequestSchema,
+  studioScheduleContentItemRequestSchema,
+  studioCancelScheduleQuerySchema,
   type ContentItemView,
   type ContentRequestView,
   type CreateContentRequest,
@@ -19,12 +21,14 @@ import {
   type RejectRequest,
   type ScheduleContentItemRequest,
   type StudioIngestionRetryRequest,
+  type StudioScheduleContentItemRequest,
+  type StudioCancelScheduleQuery,
 } from '@vyra/contracts';
 import { currentCorrelationId } from '@vyra/observability';
 import { authenticatedRoute } from '@vyra/security';
 import { findSocialConnectionById, isConnectionHealthy, withTenant, type VyraDatabase } from '@vyra/database';
 import type { StorageProvider } from '@vyra/providers';
-import { ContractBody } from '../../../common/pipes/contract';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
 import { DATABASE } from '../../../common/database/database.tokens';
@@ -209,6 +213,60 @@ export class WorkflowController {
       const publication = await repo.findById(actor.tenantId!, id);
       if (!publication) throw AppError.notFound();
       await repo.cancel(actor.tenantId!, id);
+    });
+  }
+
+  /**
+   * `POST /studio/content-items/{id}/schedule` — ADR-0037 (P22.08). An
+   * internal actor's own session has `tenantId: null` (`ADR-0036`'s P15.15
+   * audit note), so `schedule` above is unusable from Studio despite its
+   * guard already naming `PUBLISHER` — this is the same T17 dispatch with
+   * the target named explicitly in the body instead.
+   */
+  @Post('studio/content-items/:id/schedule')
+  @HttpCode(200)
+  @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — T17, explicit tenantId.' }))
+  async studioSchedule(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(studioScheduleContentItemRequestSchema) body: StudioScheduleContentItemRequest,
+  ): Promise<ContentItemView> {
+    const channelConnected = await withTenant(this.database, { tenantId: body.tenantId }, async (tx) => {
+      const connection = await findSocialConnectionById(tx.client, body.tenantId, body.channelId);
+      return connection !== null && isConnectionHealthy(connection);
+    });
+    try {
+      const item = await this.engine.trigger<T17Input>(this.catalog.get('T17'), {
+        tenantId: body.tenantId,
+        actor: toTransitionActor(actor),
+        contentItemId: id,
+        correlationId: currentCorrelationId() ?? 'unknown',
+        input: {
+          channelId: body.channelId,
+          scheduledFor: body.scheduledFor,
+          mode: body.mode,
+          channelConnected,
+        },
+      });
+      return contentItemSchema.parse(toItemView(item));
+    } catch (error) {
+      mapWorkflowError(error);
+    }
+  }
+
+  /** `DELETE /studio/scheduled-publications/{id}?tenantId=` — ADR-0037 (P22.07/P22.08). Same as `cancelSchedule` above, explicit `tenantId`. */
+  @Delete('studio/scheduled-publications/:id')
+  @HttpCode(204)
+  @Guard(authenticatedRoute(['PUBLISHER', 'OPERATIONS_MANAGER'], { note: 'ADR-0037 — cancel schedule, explicit tenantId.' }))
+  async studioCancelSchedule(
+    @Param('id') id: string,
+    @ContractQuery(studioCancelScheduleQuerySchema) query: StudioCancelScheduleQuery,
+  ): Promise<void> {
+    await withTenant(this.database, { tenantId: query.tenantId }, async (tx) => {
+      const repo = new PgPublicationRepository(tx.client);
+      const publication = await repo.findById(query.tenantId, id);
+      if (!publication) throw AppError.notFound();
+      await repo.cancel(query.tenantId, id);
     });
   }
 

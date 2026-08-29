@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Param } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Patch } from '@nestjs/common';
 import {
   API_BASE_PATH,
   contentItemDetailSchema,
@@ -8,14 +8,22 @@ import {
   listContentItemsQuerySchema,
   scriptDetailSchema,
   studioScriptQuerySchema,
+  studioUpdateScriptRequestSchema,
+  studioListContentRequestsQuerySchema,
   type StudioScriptQuery,
+  type StudioUpdateScriptRequest,
+  type StudioListContentRequestsQuery,
 } from '@vyra/contracts';
 import { authenticatedRoute } from '@vyra/security';
-import { ContractQuery } from '../../../common/pipes/contract';
+import { currentCorrelationId } from '@vyra/observability';
+import { ContractBody, ContractQuery } from '../../../common/pipes/contract';
 import { Guard } from '../../../common/guards/route-guard.decorator';
 import { CurrentActor, type CurrentActor as CurrentActorType } from '../../../common/auth/current-actor.decorator';
 import { ContentService } from '../application/content.service';
 import { mapContentError } from './error-mapping';
+
+/** OQ-PX-02/ASM-P22-02 — `config.SCRIPT_WORDS_PER_MINUTE` (P22.02 AC-3). */
+export const SCRIPT_WORDS_PER_MINUTE = Symbol('SCRIPT_WORDS_PER_MINUTE');
 
 /**
  * `api-contracts.md` §3.1/§3.2 — read routes only. `POST /content-requests`
@@ -25,7 +33,10 @@ import { mapContentError } from './error-mapping';
  */
 @Controller(`${API_BASE_PATH}`)
 export class ContentController {
-  constructor(@Inject(ContentService) private readonly content: ContentService) {}
+  constructor(
+    @Inject(ContentService) private readonly content: ContentService,
+    @Inject(SCRIPT_WORDS_PER_MINUTE) private readonly scriptWordsPerMinute: number,
+  ) {}
 
   @Get('content-requests')
   @Guard(authenticatedRoute(['portal_user']))
@@ -34,6 +45,20 @@ export class ContentController {
     @ContractQuery(cursorPaginationQuerySchema) query: { cursor?: string; limit: number },
   ) {
     const page = await this.content.listRequests(actor.tenantId!, {
+      cursor: query.cursor ?? null,
+      limit: query.limit,
+    });
+    return {
+      data: page.items.map((r) => contentRequestSchema.parse(toRequestView(r))),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /** `GET /studio/content-requests?tenantId=` — ADR-0037 (P22.09). Same read/shape as `GET /content-requests` above, explicit `tenantId`. */
+  @Get('studio/content-requests')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — request list, explicit tenantId.' }))
+  async listStudioRequests(@ContractQuery(studioListContentRequestsQuerySchema) query: StudioListContentRequestsQuery) {
+    const page = await this.content.listRequests(query.tenantId, {
       cursor: query.cursor ?? null,
       limit: query.limit,
     });
@@ -131,6 +156,37 @@ export class ContentController {
     }
   }
 
+  /**
+   * `PATCH /studio/content-items/{id}/script` — ADR-0037 (P22.02 AC-2). Not
+   * a `WorkflowEngine` transition (FF-06's target, `content_item.state`, is
+   * untouched) — a plain, audited content update, so this file writes the
+   * `audit_record` itself rather than relying on a transition's own audit
+   * write (mirrors `control-admin.controller.ts`'s `updateTenantStatus`).
+   */
+  @Patch('studio/content-items/:id/script')
+  @Guard(authenticatedRoute(['OPERATIONS_MANAGER'], { note: 'ADR-0037 — script edit, explicit tenantId.' }))
+  async updateStudioScript(
+    @CurrentActor() actor: CurrentActorType,
+    @Param('id') id: string,
+    @ContractBody(studioUpdateScriptRequestSchema) body: StudioUpdateScriptRequest,
+  ) {
+    try {
+      const script = await this.content.updateScriptBody(
+        body.tenantId,
+        id,
+        body.body,
+        this.scriptWordsPerMinute,
+        { userId: actor.userId, type: actor.type },
+        currentCorrelationId() ?? null,
+      );
+      return scriptDetailSchema.pick({
+        id: true, contentItemId: true, versionNumber: true, body: true, wordCount: true, estimatedDurationSeconds: true,
+      }).parse(script);
+    } catch (error) {
+      mapContentError(error);
+    }
+  }
+
   private async loadScriptDetail(tenantId: string, id: string) {
     const [script, revisions, tenantScriptApprovalMode] = await Promise.all([
       this.content.getCurrentScript(tenantId, id),
@@ -154,6 +210,7 @@ export class ContentController {
         wordCount: r.wordCount,
         estimatedDurationSeconds: r.estimatedDurationSeconds,
         createdAt: r.createdAt.toISOString(),
+        body: r.body,
       })),
       tenantScriptApprovalMode,
     });

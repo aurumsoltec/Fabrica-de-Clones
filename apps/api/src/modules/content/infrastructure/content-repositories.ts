@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { ContentItemBlockedReason, ContentItemState } from '@vyra/contracts';
 import type { PoolClient } from '@vyra/database';
+import { ScriptNotFoundError } from '../domain/errors';
 import type {
+  ContentAuditWriter,
   ContentItemReadRepository,
   ContentItemRecord,
   ContentRequestRecord,
@@ -186,8 +189,9 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       word_count: number;
       estimated_duration_seconds: number;
       created_at: Date;
+      body: string;
     }>(
-      `SELECT id, content_item_id, version_number, status, word_count, estimated_duration_seconds, created_at
+      `SELECT id, content_item_id, version_number, status, word_count, estimated_duration_seconds, created_at, body
        FROM script WHERE tenant_id = $1 AND content_item_id = $2 ORDER BY version_number ASC`,
       [tenantId, contentItemId],
     );
@@ -199,6 +203,7 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
       wordCount: r.word_count,
       estimatedDurationSeconds: r.estimated_duration_seconds,
       createdAt: r.created_at,
+      body: r.body,
     }));
   }
 
@@ -272,5 +277,52 @@ export class PgContentItemReadRepository implements ContentItemReadRepository {
           }
         : null,
     };
+  }
+
+  async updateCurrentScriptBody(
+    tenantId: string,
+    contentItemId: string,
+    body: string,
+    wordCount: number,
+    estimatedDurationSeconds: number,
+  ): Promise<ScriptDetail> {
+    await this.client.query(
+      `UPDATE script SET body = $3, word_count = $4, estimated_duration_seconds = $5
+         WHERE tenant_id = $1 AND id = (SELECT current_script_id FROM content_item WHERE tenant_id = $1 AND id = $2)`,
+      [tenantId, contentItemId, body, wordCount, estimatedDurationSeconds],
+    );
+    const updated = await this.findCurrentScript(tenantId, contentItemId);
+    if (!updated) throw new ScriptNotFoundError(contentItemId);
+    return updated;
+  }
+}
+
+export class PgContentAuditWriter implements ContentAuditWriter {
+  constructor(private readonly client: PoolClient) {}
+
+  async write(entry: {
+    tenantId: string;
+    actorUserId: string | null;
+    actorType: 'portal' | 'internal';
+    action: string;
+    subjectId: string;
+    correlationId: string | null;
+    metadata: Record<string, unknown>;
+  }): Promise<void> {
+    await this.client.query(
+      `INSERT INTO audit_record
+         (id, tenant_id, actor_user_id, actor_type, action, subject_type, subject_id, correlation_id, metadata)
+       VALUES ($1, $2, $3, $4, $5, 'content_item', $6, $7, $8::jsonb)`,
+      [
+        randomUUID(),
+        entry.tenantId,
+        entry.actorUserId,
+        entry.actorType,
+        entry.action,
+        entry.subjectId,
+        entry.correlationId,
+        JSON.stringify(entry.metadata),
+      ],
+    );
   }
 }
