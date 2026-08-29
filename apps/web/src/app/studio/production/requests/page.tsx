@@ -1,17 +1,19 @@
 import { cookies } from 'next/headers';
-import { Card, Select, StatusChip, translate, CONTENT_ITEM_STATES, CONTENT_ITEM_STATE } from '@vyra/ui';
+import { Card, Select, translate, CONTENT_ITEM_STATES, CONTENT_ITEM_STATE } from '@vyra/ui';
 import { apiCall, ApiError } from '../../../../lib/api';
 import { errorPresentation } from '../../../../lib/error-presentation';
 import { TenantOptions, TenantSelect } from '../../../../components/tenant-picker';
 import { resolveStudioTenantId } from '../../../../lib/studio-scope';
 import { readStudioClientScope } from '../../../../lib/session';
 import { RetryIngestionForm } from './retry-ingestion-form';
+import { RequestsGrid, type RequestRow } from './requests-grid';
 
 /** P15.22/FF-17 — `GET /studio/content-items` and T11c are `OPERATIONS_MANAGER`-only server-side (`packages/ui/src/shell/route-manifest.ts`'s narrower `studio-requests` entry). */
 export const routeGuard = { access: 'authenticated', roles: ['OPERATIONS_MANAGER', 'ADMIN', 'SUPER_ADMIN'] };
 
 interface StudioContentItemView {
   id: string;
+  requestId: string;
   state: string;
   campaignId: string | null;
   updatedAt: string;
@@ -21,17 +23,22 @@ interface StudioContentRequestView {
   id: string;
   objective: string;
   channel: string;
+  subject: string | null;
+  campaignId: string | null;
+  references: readonly string[];
+  guidance: string | null;
+  format: string | null;
   priority: string | null;
   desiredDate: string | null;
   createdAt: string;
 }
 
 /**
- * P22.09 AC-3 — request/briefing oversight (§32.4). The content-item view
- * of `T01`'s pipeline stage stays real (`GET /studio/content-items?
- * tenantId=&state=`); the briefing panel below is new (ADR-0037's `GET
- * /studio/content-requests?tenantId=`), the same objective/channel/
- * priority fields the Portal's own intake already shows.
+ * P22.09 AC-3 — request/briefing oversight (§32.4), over the `P19.03`
+ * `DataGrid` + a drawer (`RequestsGrid`) rather than two disconnected flat
+ * lists. Each row merges `GET /studio/content-items`'s state (the pipeline
+ * stage, joined by `requestId`) with `GET /studio/content-requests`'s full
+ * briefing fields — both already real reads, just never combined before.
  */
 export default async function StudioRequestsPage({
   searchParams,
@@ -56,7 +63,7 @@ export default async function StudioRequestsPage({
     try {
       const [itemsResult, requestsResult] = await Promise.all([
         apiCall<{ data: StudioContentItemView[] }>('GET', `/studio/content-items?${query.toString()}`, { cookieHeader: cookieHdr }),
-        apiCall<{ data: StudioContentRequestView[] }>('GET', `/studio/content-requests?tenantId=${tenantId}&limit=20`, { cookieHeader: cookieHdr }),
+        apiCall<{ data: StudioContentRequestView[] }>('GET', `/studio/content-requests?tenantId=${tenantId}&limit=100`, { cookieHeader: cookieHdr }),
       ]);
       items = itemsResult.body.data;
       requests = requestsResult.body.data;
@@ -64,6 +71,28 @@ export default async function StudioRequestsPage({
       loadError = err instanceof ApiError ? err.problem.code : 'internal_error';
     }
   }
+
+  const requestById = new Map(requests.map((r) => [r.id, r]));
+  const rows: RequestRow[] = items
+    .map((item) => {
+      const request = requestById.get(item.requestId);
+      if (!request) return null;
+      return {
+        id: item.id,
+        state: item.state,
+        objective: request.objective,
+        channel: request.channel,
+        subject: request.subject,
+        campaignId: request.campaignId,
+        references: request.references,
+        guidance: request.guidance,
+        format: request.format,
+        priority: request.priority,
+        desiredDate: request.desiredDate,
+        createdAt: request.createdAt,
+      };
+    })
+    .filter((r): r is RequestRow => r !== null);
 
   return (
     <div>
@@ -93,35 +122,9 @@ export default async function StudioRequestsPage({
         ) : items.length === 0 ? (
           <p className="vyra-type-body-md">{translate('studioRequests.empty')}</p>
         ) : (
-          <ul className="vyra-content-list">
-            {items.map((item) => (
-              <li key={item.id} className="vyra-content-row">
-                <StatusChip vocabulary="contentItem" state={item.state} />
-                <span className="vyra-type-body-sm">{new Date(item.updatedAt).toLocaleString('pt-BR')}</span>
-              </li>
-            ))}
-          </ul>
+          <RequestsGrid rows={rows} />
         )}
       </Card>
-
-      {tenantId && (
-        <Card variant="panel" title={translate('studioRequests.briefingsTitle')}>
-          {requests.length === 0 ? (
-            <p className="vyra-type-body-md">{translate('studioRequests.noBriefings')}</p>
-          ) : (
-            <ul className="vyra-content-list">
-              {requests.map((req) => (
-                <li key={req.id} className="vyra-content-row">
-                  <span className="vyra-type-body-md">{req.objective}</span>
-                  <span className="vyra-type-body-sm">{req.channel}</span>
-                  <span className="vyra-type-body-sm">{req.priority}</span>
-                  <span className="vyra-type-body-sm">{new Date(req.createdAt).toLocaleDateString('pt-BR')}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      )}
 
       <Card variant="action" title={translate('studioRequests.retryIngestionTitle')}>
         <RetryIngestionForm />
