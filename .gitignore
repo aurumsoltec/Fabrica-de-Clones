@@ -32,6 +32,21 @@ logs/
 .neocortex/yoloop.lock
 .neocortex/state.json.backup-*
 
+# Terraform (infra/ — P17.01). State and plan output can carry values that
+# should never be committed even when they contain no secret; the lock file
+# (.terraform.lock.hcl) is deliberately NOT ignored — it is what pins provider
+# versions (ADR-0037) and must be reviewable in every PR.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
 # Temporary files
 *.tmp
 *.swp

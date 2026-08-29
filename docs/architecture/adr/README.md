@@ -1,6 +1,6 @@
 # VYRA — ADR Index
 
-35 ADRs. Every ADR records **one chosen option**; none leaves alternatives open.
+36 ADRs. Every ADR records **one chosen option**; none leaves alternatives open.
 Format: context · decision · alternatives rejected with reason · consequences.
 
 | ADR | Decision | Brief §47 requirement |
@@ -41,10 +41,12 @@ Format: context · decision · alternatives rejected with reason · consequences
 | [0034](0034-ingestion-decoupled-from-billing.md) | Ingestion decoupled from billability | (consumption, §19) |
 | [0035](0035-frontend-toolkit-boundaries.md) | Sanctioned frontend libraries and their boundaries | (design system, §6) |
 | [0036](0036-p15-dependency-closure.md) | P15 dependency closure: additive v1 read/observability surfaces | (P15 backend gap closure) |
+| [0037](0037-terraform-iac.md) | Terraform as the IaC tool | (infrastructure as code, epic P17) |
 
-All 23 §47-mandated topics are covered; 12 additional ADRs record decisions the
+All 23 §47-mandated topics are covered; 13 additional ADRs record decisions the
 brief required but did not enumerate. `ADR-0035` supersedes the "charting library
 chosen at implementation time" clause of `ADR-0003` and closes `OQ-P15-02`.
 `ADR-0036` records the owner decision authorizing P15 to add v1-additive read
 routes over already-existing P1–P14 domain objects, closing gaps P15's own
-screens revealed but earlier epics never contracted a route for.
+screens revealed but earlier epics never contracted a route for. `ADR-0037`
+records the IaC tool choice (Terraform) for epic P17.

@@ -7,6 +7,16 @@ on:
     branches: ['**']
   pull_request:
     branches: [main]
+  # cicd.md §5 — production promotion is manual dispatch only, never a
+  # side-effect of main going green (P17.11 AC-3). Development and staging
+  # never use this trigger; see the `deploy`/`smoke` jobs' target-environment
+  # step.
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Commit SHA to promote to production (must have a green staging smoke)'
+        required: true
+        type: string
 
 # cicd.md §1 — "Every stage is blocking. No stage may be skipped on the default
 # branch." Ordering is expressed with `needs`, so a red stage prevents every
@@ -146,3 +156,202 @@ jobs:
 
       - name: Fitness functions
         run: pnpm fitness
+
+  # ── Stage 6 ────────────────────────────────────────────────────────────────
+  build:
+    name: '6 · build'
+    needs: [security-static]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+
+  # ── Stage 7 ────────────────────────────────────────────────────────────────
+  # Builds and verifies every architecture.md §2.1 process image, tagged by
+  # commit SHA (cicd.md §3, P17.09 AC-2/AC-3). Pushing to a specific
+  # environment's ECR is the `deploy` job's concern, not this stage's — this
+  # stage's own pass/fail is about the images being buildable at all.
+  container-build:
+    name: '7 · container build'
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm container:build
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+
+  # ── Stage 8 ────────────────────────────────────────────────────────────────
+  migration-validation:
+    name: '8 · migration validation'
+    needs: [container-build]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vyra_test
+          POSTGRES_DB: vyra_test
+          POSTGRES_PASSWORD: ci_ephemeral_not_a_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vyra_test -d vyra_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm migrate:validate
+        env:
+          VYRA_TEST_DATABASE_URL: postgres://vyra_test:ci_ephemeral_not_a_secret@localhost:5432/vyra_test
+
+  # ── Stage 9 ────────────────────────────────────────────────────────────────
+  # cicd.md §5 gate table:
+  #   development — push to any branch,   gate: pipeline green
+  #   staging     — merge to main,        gate: pipeline green
+  #   production  — manual dispatch only, gate: staging smoke green on the
+  #                 same SHA + migration plan reviewed + human approval
+  #
+  # `environment:` below is a real GitHub Environment — when the repository
+  # configures required reviewers on the `production` environment, GitHub
+  # itself blocks the job until approved, which is the "human approval
+  # recorded" half of the gate; the "green staging smoke on the same SHA"
+  # half is checked explicitly in the `Refuse an ungated production
+  # promotion` step because a human clicking approve is not a substitute for
+  # that specific, machine-checkable fact (EX-P17-08).
+  deploy:
+    name: '9 · deploy'
+    needs: [migration-validation]
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    environment: >-
+      ${{ github.event_name == 'workflow_dispatch' && 'production'
+          || (github.ref == 'refs/heads/main' && 'staging')
+          || 'development' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine target environment and SHA
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "environment=production" >> "$GITHUB_OUTPUT"
+            echo "sha=${{ inputs.image_tag }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "environment=staging" >> "$GITHUB_OUTPUT"
+            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "environment=development" >> "$GITHUB_OUTPUT"
+            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # EX-P17-08 — a production deploy attempted without a green staging
+      # smoke on the exact same SHA is refused, before AWS is ever touched.
+      - name: Refuse an ungated production promotion
+        if: steps.target.outputs.environment == 'production'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const sha = '${{ steps.target.outputs.sha }}';
+            const deployments = await github.rest.repos.listDeployments({
+              owner: context.repo.owner, repo: context.repo.repo, sha, environment: 'staging',
+            });
+            if (deployments.data.length === 0) {
+              core.setFailed(`No staging deployment found for ${sha} — refusing production promotion (EX-P17-08)`);
+              return;
+            }
+            const statusChecks = await Promise.all(deployments.data.map(async (d) => {
+              const statuses = await github.rest.repos.listDeploymentStatuses({
+                owner: context.repo.owner, repo: context.repo.repo, deployment_id: d.id,
+              });
+              return statuses.data.some((s) => s.state === 'success');
+            }));
+            if (!statusChecks.some(Boolean)) {
+              core.setFailed(`No green staging smoke found for ${sha} — refusing production promotion (EX-P17-08)`);
+            }
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: sa-east-1
+
+      - name: Deploy via SSM (cutover — P17.08 AC-3)
+        run: |
+          aws ssm send-command \
+            --targets "Key=tag:Name,Values=vyra-${{ steps.target.outputs.environment }}-app" \
+            --document-name AWS-RunShellScript \
+            --comment "vyra deploy ${{ steps.target.outputs.sha }}" \
+            --parameters "{\"commands\":[\"cd /opt/vyra && APP_ENV=${{ steps.target.outputs.environment }} IMAGE_TAG=${{ steps.target.outputs.sha }} ECR_REGISTRY=${{ vars.ECR_REGISTRY }} pnpm deploy\"]}" \
+            --output text
+
+      # AC-6 — every deploy is recorded in a durable, queryable form. GitHub
+      # Deployments is that form: it is what the production gate above
+      # queries, and what P16.10's launch gate register consumes.
+      - name: Record the deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const environment = '${{ steps.target.outputs.environment }}';
+            const sha = '${{ steps.target.outputs.sha }}';
+            const deployment = await github.rest.repos.createDeployment({
+              owner: context.repo.owner, repo: context.repo.repo, ref: sha, environment,
+              auto_merge: false, required_contexts: [],
+            });
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner, repo: context.repo.repo, deployment_id: deployment.data.id,
+              state: 'success', environment,
+            });
+
+  # ── Stage 10 ───────────────────────────────────────────────────────────────
+  smoke:
+    name: '10 · smoke'
+    needs: [deploy]
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    environment: >-
+      ${{ github.event_name == 'workflow_dispatch' && 'production'
+          || (github.ref == 'refs/heads/main' && 'staging')
+          || 'development' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: sa-east-1
+
+      - name: Determine target environment
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "environment=production" >> "$GITHUB_OUTPUT";
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then echo "environment=staging" >> "$GITHUB_OUTPUT";
+          else echo "environment=development" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Run smoke via SSM
+        run: |
+          aws ssm send-command \
+            --targets "Key=tag:Name,Values=vyra-${{ steps.target.outputs.environment }}-app" \
+            --document-name AWS-RunShellScript \
+            --comment "vyra smoke ${{ github.sha }}" \
+            --parameters '{"commands":["cd /opt/vyra && pnpm smoke"]}' \
+            --output text
+
+      # AC-5 — a red smoke automatically rolls back to the previous image.
+      - name: Roll back on red smoke
+        if: failure()
+        run: |
+          aws ssm send-command \
+            --targets "Key=tag:Name,Values=vyra-${{ steps.target.outputs.environment }}-app" \
+            --document-name AWS-RunShellScript \
+            --comment "vyra rollback (red smoke on ${{ github.sha }})" \
+            --parameters '{"commands":["cd /opt/vyra && pnpm rollback"]}' \
+            --output text

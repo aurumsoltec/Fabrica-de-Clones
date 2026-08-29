@@ -7,8 +7,13 @@
  * of an earlier failure (P1.06 AC-1, EX-P1-06a).
  *
  * Usage:
- *   node scripts/ci/run-pipeline.mjs            # stages 1-5
+ *   node scripts/ci/run-pipeline.mjs            # stages 1-8 (everything that needs no live environment)
  *   node scripts/ci/run-pipeline.mjs --json     # machine-readable summary
+ *
+ * Stages 9 (`deploy`) and 10 (`smoke`) are environment-gated (P17.11,
+ * `cicd.md` §5) and excluded from this local runner — they target a real
+ * compute host via SSM, which only `.github/workflows/ci.yml`'s
+ * environment-scoped jobs are authorised to reach.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -44,10 +49,13 @@ export function runPipeline(stages, execute) {
   return { passed: !failed, failedStage: failed?.id ?? null, stages: results };
 }
 
+/** Stages runnable locally without a live target environment. */
+export const LOCAL_STAGES = STAGES.filter((s) => !s.environmentGated);
+
 function main() {
   const asJson = process.argv.includes('--json');
 
-  const summary = runPipeline(STAGES, (stage) => {
+  const summary = runPipeline(LOCAL_STAGES, (stage) => {
     if (!asJson) {
       process.stdout.write(`\n──── stage ${stage.order} ${stage.id} — ${stage.title}\n`);
     }
@@ -63,7 +71,7 @@ function main() {
   if (asJson) {
     process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
   } else {
-    process.stdout.write('\n════ pipeline summary (cicd.md §1 stages 1-5)\n');
+    process.stdout.write('\n════ pipeline summary (cicd.md §1 stages 1-8)\n');
     for (const r of summary.stages) {
       process.stdout.write(`  ${r.outcome.toUpperCase().padEnd(8)} ${r.order}. ${r.id}\n`);
     }

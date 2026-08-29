@@ -32,7 +32,17 @@ describe('every stage is blocking (cicd.md §1)', () => {
 
     const outcomes = Object.fromEntries(summary.stages.map((s) => [s.id, s.outcome]));
     expect(outcomes.lint).toBe('failed');
-    for (const later of ['typecheck', 'unit', 'integration', 'security-static']) {
+    for (const later of [
+      'typecheck',
+      'unit',
+      'integration',
+      'security-static',
+      'build',
+      'container-build',
+      'migration-validation',
+      'deploy',
+      'smoke',
+    ]) {
       expect(outcomes[later], `${later} must not report success`).toBe('skipped');
     }
     expect(summary.stages.some((s) => s.outcome === 'passed')).toBe(false);
@@ -59,6 +69,17 @@ describe('every stage is blocking (cicd.md §1)', () => {
       executed.push(stage.id);
       return 0;
     });
-    expect(executed).toEqual(['lint', 'typecheck', 'unit', 'integration', 'security-static']);
+    expect(executed).toEqual([
+      'lint',
+      'typecheck',
+      'unit',
+      'integration',
+      'security-static',
+      'build',
+      'container-build',
+      'migration-validation',
+      'deploy',
+      'smoke',
+    ]);
   });
 });

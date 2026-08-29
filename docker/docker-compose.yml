@@ -1,0 +1,109 @@
+# P17.08 AC-1 — the single compose definition every environment's EC2 host
+# runs the five architecture.md §2.1 processes from. `scripts/deploy/cutover.sh`
+# renders `.env` (image tags, environment) before `docker compose up`; nothing
+# here is environment-specific.
+#
+# `api` and `web` both default their own PORT to 3000 (packages/config); host
+# ports are disambiguated explicitly below to match
+# infra/modules/ec2 (web=3000, api=3001), which infra/modules/cloudfront's
+# path-routed origins expect.
+#
+# Workers declare no `healthcheck`: P1.09 AC-4 fixes their liveness signal as
+# "log stream and process exit code, never HTTP" — Docker's own container
+# state (running/exited) is the correct external signal for a process that
+# is architecturally forbidden from opening a port or writing a probe file.
+
+# Pinned so container names are deterministic (vyra-<service>-1) — read by
+# scripts/deploy/lib/smoke.mjs's worker liveness checks.
+name: vyra
+
+x-common-env: &common-env
+  PROVIDER_MODE: ${PROVIDER_MODE:-mock}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  COMMIT_SHA: ${IMAGE_TAG:?commit SHA required — set IMAGE_TAG before deploy}
+
+services:
+  web:
+    image: ${WEB_IMAGE:?}
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      <<: *common-env
+      APP_ENV: ${APP_ENV:?}
+      PORT: '3000'
+      HOST: '0.0.0.0'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    logging: &awslogs
+      driver: awslogs
+      options:
+        awslogs-region: sa-east-1
+        awslogs-group: /vyra/${APP_ENV:?}/web
+        awslogs-stream: ${IMAGE_TAG:?}
+
+  api:
+    image: ${API_IMAGE:?}
+    restart: unless-stopped
+    ports:
+      - '3001:3000'
+    environment:
+      <<: *common-env
+      APP_ENV: ${APP_ENV:?}
+      PORT: '3000'
+      HOST: '0.0.0.0'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: sa-east-1
+        awslogs-group: /vyra/${APP_ENV:?}/api
+        awslogs-stream: ${IMAGE_TAG:?}
+
+  worker-ai:
+    image: ${WORKER_AI_IMAGE:?}
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+      APP_ENV: ${APP_ENV:?}
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: sa-east-1
+        awslogs-group: /vyra/${APP_ENV:?}/worker-ai
+        awslogs-stream: ${IMAGE_TAG:?}
+
+  worker-media:
+    image: ${WORKER_MEDIA_IMAGE:?}
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+      APP_ENV: ${APP_ENV:?}
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: sa-east-1
+        awslogs-group: /vyra/${APP_ENV:?}/worker-media
+        awslogs-stream: ${IMAGE_TAG:?}
+
+  worker-social:
+    image: ${WORKER_SOCIAL_IMAGE:?}
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+      APP_ENV: ${APP_ENV:?}
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: sa-east-1
+        awslogs-group: /vyra/${APP_ENV:?}/worker-social
+        awslogs-stream: ${IMAGE_TAG:?}
