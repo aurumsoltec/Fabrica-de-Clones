@@ -24,9 +24,8 @@ export const DRAWER_WIDTHS = { sm: 480, md: 640, lg: 840 } as const;
 export const BOTTOM_SHEET_MAX_VH = 92;
 export const POPOVER_MAX_WIDTH = 360;
 
-/** §16.7 — the scrim. The colour is a design token; the cap is §9.5. */
+/** §16.7 — the scrim. The colour is a design token (see tokens/scales); the cap is §9.5. */
 export const SCRIM_BLUR_PX = 8;
-export { SCRIM_COLOUR };
 
 export type OverlayKind = 'dialog' | 'drawer' | 'bottom-sheet' | 'popover' | 'tooltip';
 
