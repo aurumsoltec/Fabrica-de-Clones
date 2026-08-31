@@ -130,6 +130,67 @@
   --vyra-viz-7: #4FDCA0;
   --vyra-viz-8: #94A3B8;
 
+  /* ── §31.1 Pre-auth palette — fixed dark, never theme-remapped ─── */
+  --vyra-auth-bg: #06090E;
+  --vyra-auth-bg-left: #080D14;
+  --vyra-auth-bg-right: #070A0F;
+  --vyra-auth-surface: #171B20;
+  --vyra-auth-surface-deep: #0C1114;
+  --vyra-auth-input-bg: #1C2024;
+  --vyra-auth-border: rgba(255,255,255,0.07);
+  --vyra-auth-border-strong: rgba(255,255,255,0.14);
+  --vyra-auth-input-border: rgba(255,255,255,0.08);
+  --vyra-auth-panel-border: rgba(255,255,255,0.09);
+  --vyra-auth-text: #FFFFFF;
+  --vyra-auth-text-muted: #AAADB2;
+  --vyra-auth-text-soft: #99A1A5;
+  --vyra-auth-text-subtle: #898E92;
+  --vyra-auth-on-accent: #FFFFFF;
+  --vyra-auth-accent: #55A04A;
+  --vyra-auth-accent-from: #5CA64A;
+  --vyra-auth-accent-to: #498D44;
+  --vyra-auth-accent-hover: #63B152;
+  --vyra-auth-accent-pressed: #43823C;
+  --vyra-auth-accent-text: #74C45B;
+  --vyra-auth-accent-muted: rgba(116,196,91,0.12);
+  --vyra-auth-danger-surface: rgba(244,81,78,0.12);
+  --vyra-auth-danger-border: rgba(244,81,78,0.45);
+  --vyra-auth-danger-text: #F8908E;
+  --vyra-auth-focus: #74C45B;
+  --vyra-auth-halo: rgba(120,140,160,0.10);
+  --vyra-auth-glow: rgba(116,196,91,0.13);
+  --vyra-auth-glow-strong: rgba(116,196,91,0.34);
+  --vyra-auth-glow-faint: rgba(116,196,91,0.05);
+
+  /* ── §31.1 Pre-auth chrome dimensions — furniture, not spacing ─── */
+  --vyra-auth-panel-max: 647px;
+  --vyra-auth-panel-radius: 30px;
+  --vyra-auth-panel-pad-x: 90px;
+  --vyra-auth-panel-pad-top: 77px;
+  --vyra-auth-panel-pad-bottom: 56px;
+  --vyra-auth-input-h: 52px;
+  --vyra-auth-cta-h: 54px;
+  --vyra-auth-field-pitch: 100px;
+  --vyra-auth-headline-size: 44px;
+  --vyra-auth-headline-line: 52px;
+  --vyra-auth-title-size: 38px;
+  --vyra-auth-logo-mark-h: 36px;
+  --vyra-auth-logo-word-size: 30px;
+  --vyra-auth-panel-logo-mark-h: 38px;
+  --vyra-auth-panel-logo-word-size: 33px;
+  --vyra-auth-story-max: 390px;
+  --vyra-auth-story-max-md: 320px;
+  --vyra-auth-benefit-max: 185px;
+  --vyra-auth-benefit-icon: 28px;
+  --vyra-auth-headline-gap: 112px;
+  --vyra-auth-benefits-gap: 56px;
+  --vyra-auth-rule-w: 130px;
+  --vyra-auth-input-pad: 52px;
+  --vyra-auth-action-gap: 84px;
+  --vyra-auth-gutter: 60px;
+  --vyra-auth-hero-left: 335px;
+  --vyra-auth-hero-w: 491px;
+
   /* ── §7.1 Spacing scale — the only source of margin/padding/gap ── */
   --vyra-space-0: 0px;
   --vyra-space-1: 2px;

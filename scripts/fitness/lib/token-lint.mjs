@@ -25,6 +25,8 @@ export const TOKEN_SOURCE_PATHS = [
   'packages/ui/src/tokens/contrast.ts',
   // §5.4 data-visualisation palette (P19.01) — a fixed, ordered colour set.
   'packages/ui/src/tokens/viz.ts',
+  // §31.1 pre-auth palette — fixed dark, outside the themed semantic layer.
+  'packages/ui/src/tokens/auth.ts',
   // The string layer is where user-visible text is *supposed* to live.
   'packages/ui/src/i18n/strings.ts',
   'packages/ui/styles/tokens.css',

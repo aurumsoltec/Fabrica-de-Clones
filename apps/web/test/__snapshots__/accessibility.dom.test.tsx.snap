@@ -193,8 +193,16 @@ exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Control 
 exports[`P24.03 AC-3 — a name/role/value snapshot exists per screen > Login (Portal/Studio/Control shared) 1`] = `
 [
   {
-    "name": "E-mail*",
+    "name": "VYRA",
+    "role": "img",
+  },
+  {
+    "name": "E-mail",
     "role": "textbox",
+  },
+  {
+    "name": "Mostrar senha",
+    "role": "button",
   },
   {
     "name": "Entrar",

@@ -45,6 +45,7 @@ import {
   BalanceMeter, ErrorClassBreakdown, GateConditionNotice, ConnectionRow,
   AuditDiffViewer, CorrelationIdChip, ActorChip, AuditActionCell, PolicyPanel,
   BellGlyph,
+  VyraLockup,
 } from '../src/index';
 import {
   CONTRAST_MINIMUMS, CONTRAST_PAIRS, HIGH_CONTRAST_OVERRIDES, semanticContrast,
@@ -91,6 +92,7 @@ const PRIMITIVES: Array<[string, React.ReactElement]> = [
   ['Timestamp', <Timestamp key="14" value="2026-02-24T14:28:00.000Z" />],
   ['Icon', <Icon key="15" glyph={Check} label="Feito" />],
   ['BellGlyph', <BellGlyph key="15b" />],
+  ['VyraLockup', <VyraLockup key="15c" />],
   ['EmptyState', <EmptyState key="16" kind="restricted" title="Conteúdo restrito" body="x" />],
   ['ErrorState', <ErrorState key="17" scope="page" code="not_found" />],
   ['Skeleton', <Skeleton key="18" loading>x</Skeleton>],

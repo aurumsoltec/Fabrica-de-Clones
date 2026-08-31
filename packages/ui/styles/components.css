@@ -773,6 +773,13 @@ body {
 }
 .vyra-live-region, .vyra-live-polite, .vyra-live-assertive {
   position: absolute;
+  /* Pinned, not left at its static position: without this the region sits
+     wherever the flow put it — after the last section — and its 1px height
+     extends the document past the viewport, which on a screen sized to
+     exactly 100vh (§31.1's login) is a permanent 1px scrollbar. Clipped
+     either way, so pinning changes nothing a screen reader sees. */
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1093,4 +1100,577 @@ body {
   box-shadow: var(--vyra-shadow-3);
   transform: scale(1.01);
   transition: transform var(--vyra-dur-instant) var(--vyra-ease-move);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   §31.1 Pre-auth composition — the login screen
+   ════════════════════════════════════════════════════════════════════════
+
+   Geometry is measured, not judged. Every number below comes from the approved
+   reference (1672x941), expressed for the 1648x960 golden viewport, and the
+   values that are not on the §7.1 spacing scale live in `tokens/auth.ts` so
+   this file never re-guesses one. Anchors, reference -> implementation:
+
+     story lockup      x 60   y 62      panel card     x 897 y 75  656x795
+     headline cap top  y 213  44/52px   card padding   93 / 96 / 57
+     subheadline       y 336  16/29px   card lockup    y 152  mark 38
+     benefits          y 445  pitch 99  accent rule    y 222
+     product artwork   x 340  y 110     title cap top  y 257  38px
+     particle wave     x 0    y 726     email input    y 422  h 50
+                                        password input y 522  h 52
+                                        CTA            y 651  h 54  w 472
+                                        security rule  y 741
+
+   Fixed dark by construction, not by a theme guard: every rule reads only
+   `--vyra-auth-*`, declared once at `:root` with no entry in the §4.6 light
+   remap, so `[data-theme="light"]` has nothing to override here.
+
+   `.vyra-auth-screen` above is untouched: mfa/challenge and mfa/enroll still
+   use it, and this is an addition beside it rather than a redefinition. */
+
+.vyra-auth-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: stretch;
+  color: var(--vyra-auth-text);
+  font-family: var(--vyra-font-sans);
+  overflow-x: hidden;
+  /* The reference ground is not flat: a pool of light gathers behind the card,
+     a faint green bloom sits behind the artwork, and the left half is lifted a
+     step above the right. Three layers, none of them neon. */
+  /* Sampling the reference across the page shows the ground is not a linear
+     wash: it is darkest at the top and along the bottom edge (mean 8), lifts
+     to a pool on the left at mid-height (14), and gathers a second, cooler
+     pool behind the card (16). Three radial pools over one flat floor
+     reproduce that; a diagonal linear gradient — the earlier pass — could not,
+     and left the bottom-left far too bright for the particle field to read. */
+  background:
+    radial-gradient(52% 50% at 74% 46%, var(--vyra-auth-halo) 0%, transparent 70%),
+    radial-gradient(40% 42% at 36% 30%, var(--vyra-auth-glow-faint) 0%, transparent 72%),
+    radial-gradient(48% 50% at 4% 44%, var(--vyra-auth-bg-left) 0%, transparent 74%),
+    radial-gradient(60% 46% at 100% 30%, var(--vyra-auth-bg-right) 0%, transparent 76%),
+    var(--vyra-auth-bg);
+}
+
+/* ── The brand story (left) ──────────────────────────────────────────── */
+
+.vyra-auth-story {
+  position: relative;
+  display: none;
+  min-height: 0;
+  overflow: hidden;
+  /* No `isolation` here on purpose: it would put this column in its own
+     blending group, and the wave's `mix-blend-mode: screen` would then have a
+     transparent backdrop to blend against — i.e. do nothing. */
+  /* The gutter lives here, not on the measure: `max-width` is a border-box
+     width, so a padding on the content box silently shortens the measure and
+     wraps the headline a word early. */
+  padding: var(--vyra-space-11) 0 0 var(--vyra-auth-gutter);
+}
+
+.vyra-auth-story-content {
+  position: relative;
+  z-index: 2;
+  max-width: var(--vyra-auth-story-max);
+}
+
+/* The lockup: a flat monochrome mark beside a wordmark (§11.5 — the mark is
+   never gradient-filled; only the pre-auth screens pair it with a wordmark). */
+.vyra-auth-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vyra-space-4);
+  color: var(--vyra-auth-accent-text);
+}
+.vyra-auth-lockup-mark {
+  height: var(--vyra-auth-logo-mark-h);
+  width: auto;
+  flex: none;
+  filter: drop-shadow(0 0 12px var(--vyra-auth-glow));
+}
+.vyra-auth-lockup-word {
+  color: var(--vyra-auth-text);
+  font-weight: 700;
+  font-size: var(--vyra-auth-logo-word-size);
+  letter-spacing: 0.005em;
+  line-height: 1;
+}
+
+.vyra-auth-headline {
+  margin: 0;
+  margin-block-start: var(--vyra-auth-headline-gap);
+  font-size: var(--vyra-auth-headline-size);
+  line-height: var(--vyra-auth-headline-line);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--vyra-auth-text);
+}
+.vyra-auth-headline-accent { color: var(--vyra-auth-accent-text); }
+
+.vyra-auth-sub {
+  margin: 0;
+  margin-block-start: var(--vyra-space-6);
+  font-size: var(--vyra-type-body-lg-size);
+  line-height: 1.8;
+  color: var(--vyra-auth-text-muted);
+}
+
+.vyra-auth-benefits {
+  list-style: none;
+  margin: 0;
+  margin-block-start: var(--vyra-auth-benefits-gap);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vyra-space-8);
+}
+.vyra-auth-benefit {
+  display: grid;
+  grid-template-columns: var(--vyra-auth-benefit-icon) 1fr;
+  gap: var(--vyra-space-7);
+  align-items: start;
+}
+/* A bare glyph. The reference draws no tile behind it — scanning the artwork
+   across and down the icon finds the glyph strokes and nothing else — so the
+   bordered, accent-tinted chip an earlier pass invented is removed rather
+   than tuned. */
+.vyra-auth-benefit-icon {
+  width: var(--vyra-auth-benefit-icon);
+  height: var(--vyra-auth-benefit-icon);
+  display: grid;
+  place-items: center;
+  /* The reference sets each glyph slightly below its title's optical centre,
+     and gives it the same soft bloom the mark carries. */
+  margin-block-start: var(--vyra-space-3);
+  color: var(--vyra-auth-accent-text);
+  filter: drop-shadow(0 0 12px var(--vyra-auth-glow));
+}
+.vyra-auth-benefit-title {
+  margin: 0;
+  font-size: var(--vyra-type-body-lg-size);
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--vyra-auth-text);
+}
+.vyra-auth-benefit-body {
+  margin: 0;
+  margin-block-start: var(--vyra-space-2);
+  max-width: var(--vyra-auth-benefit-max);
+  font-size: var(--vyra-type-body-md-size);
+  line-height: 1.5;
+  color: var(--vyra-auth-text-soft);
+}
+
+/* ── The decorative artwork ──────────────────────────────────────────── */
+
+/* `black` in the mask gradients below is an alpha carrier, not a colour: a
+   mask reads only the alpha channel, so the keyword never paints anything and
+   there is no token that would mean more here than "fully opaque". */
+
+/* Both are crops of the approved reference, placed at the fractions they
+   occupy there. They carry the reference's own ground, and the page paints the
+   same ground underneath, so only the edges need feathering to melt in. The
+   artwork is inert: no interaction, no animation, no accessible presence. */
+.vyra-auth-hero,
+.vyra-auth-wave {
+  position: absolute;
+  z-index: 1;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+.vyra-auth-hero {
+  left: max(40.67%, var(--vyra-auth-hero-left));
+  top: 11.69%;
+  /* `max`, not `min`: below the golden width the crop must keep its full size
+     so the ~21% of ground along its left edge stays wide enough to sit behind
+     the subheadline. Shrinking it slides the artwork itself under the copy. */
+  width: max(59.57%, var(--vyra-auth-hero-w));
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, black 4%, black 100%),
+                      linear-gradient(180deg, transparent 0, black 5%, black 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0, black 4%, black 100%),
+              linear-gradient(180deg, transparent 0, black 5%, black 94%, transparent 100%);
+  mask-composite: intersect;
+}
+.vyra-auth-wave {
+  left: 0;
+  top: 77.15%;
+  width: 105.26%;
+  /* The asset carries a real alpha channel, derived from its own luminance
+     above the ground it was cut from, so the mesh composites as an overlay and
+     its rectangle simply does not exist. A blend mode was tried first and is
+     the wrong tool: `screen` still adds the ground's own value, which showed
+     as a lighter box once the field was amplified. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, black 14%, black 100%);
+  mask-image: linear-gradient(180deg, transparent 0, black 14%, black 100%);
+}
+
+/* ── The login card (right) ──────────────────────────────────────────── */
+
+.vyra-auth-panel-col {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--vyra-space-8) var(--vyra-space-6);
+}
+
+.vyra-auth-panel {
+  position: relative;
+  width: 100%;
+  max-width: var(--vyra-auth-panel-max);
+  border: 1px solid var(--vyra-auth-panel-border);
+  border-radius: var(--vyra-auth-panel-radius);
+  background: linear-gradient(180deg,
+    var(--vyra-auth-surface) 0%,
+    var(--vyra-auth-surface-deep) 100%);
+  padding:
+    var(--vyra-auth-panel-pad-top)
+    var(--vyra-auth-panel-pad-x)
+    var(--vyra-auth-panel-pad-bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  isolation: isolate;
+}
+
+/* The green rim down both edges of the card, brightest at mid-height. */
+.vyra-auth-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--vyra-auth-panel-radius);
+  background:
+    linear-gradient(90deg, var(--vyra-auth-glow) 0%, transparent 2.4%),
+    linear-gradient(270deg, var(--vyra-auth-glow) 0%, transparent 2.4%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, black 26%, black 74%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, black 26%, black 74%, transparent 100%);
+  pointer-events: none;
+}
+
+/* The lit edge itself. Sampling across the reference's border finds a single
+   bright green pixel column at the card's own edge (#5E8950 at mid-height)
+   inside the softer bloom above — so the edge is *lit*, not merely glowing
+   near, and one gradient cannot express both. */
+.vyra-auth-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  border-inline: 1px solid var(--vyra-auth-accent-text);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, black 32%, black 68%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, black 32%, black 68%, transparent 100%);
+  pointer-events: none;
+}
+
+.vyra-auth-panel .vyra-auth-lockup-mark { height: var(--vyra-auth-panel-logo-mark-h); }
+.vyra-auth-panel .vyra-auth-lockup-word { font-size: var(--vyra-auth-panel-logo-word-size); }
+
+/* The lit filament under the card's lockup: a bright short core that fades to
+   nothing at both ends, not a ruled line. */
+.vyra-auth-panel-rule {
+  position: relative;
+  width: var(--vyra-space-11);
+  height: 1px;
+  margin-block-start: var(--vyra-space-8);
+  /* `closest-side` puts the lit core in the middle ~35px and lets it fall off,
+     which is what the reference shows — a light source, not a divider. */
+  background: radial-gradient(closest-side, var(--vyra-auth-accent-text), transparent);
+}
+.vyra-auth-panel-rule::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--vyra-space-13);
+  height: var(--vyra-space-4);
+  background: radial-gradient(closest-side, var(--vyra-auth-glow-strong), transparent);
+  pointer-events: none;
+}
+
+.vyra-auth-title {
+  margin: 0;
+  margin-block-start: var(--vyra-space-9);
+  font-size: var(--vyra-auth-title-size);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: var(--vyra-auth-text);
+}
+.vyra-auth-panel-sub {
+  margin: 0;
+  margin-block-start: var(--vyra-space-4);
+  max-width: 360px;
+  text-align: center;
+  font-size: var(--vyra-type-body-lg-size);
+  line-height: 1.7;
+  color: var(--vyra-auth-text-muted);
+}
+
+/* ── The form ────────────────────────────────────────────────────────── */
+
+.vyra-auth-form {
+  width: 100%;
+  margin-block-start: var(--vyra-space-7);
+  display: flex;
+  flex-direction: column;
+}
+.vyra-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vyra-space-4);
+}
+.vyra-auth-field + .vyra-auth-field { margin-block-start: var(--vyra-space-6); }
+.vyra-auth-label {
+  font-size: var(--vyra-type-body-md-size);
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--vyra-auth-text);
+}
+.vyra-auth-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.vyra-auth-control-icon {
+  position: absolute;
+  left: var(--vyra-space-6);
+  display: grid;
+  place-items: center;
+  color: var(--vyra-auth-text-subtle);
+  pointer-events: none;
+}
+.vyra-auth-input {
+  width: 100%;
+  height: var(--vyra-auth-input-h);
+  border: 1px solid var(--vyra-auth-input-border);
+  border-radius: var(--vyra-radius-xl);
+  background: var(--vyra-auth-input-bg);
+  color: var(--vyra-auth-text);
+  font-family: inherit;
+  font-size: var(--vyra-type-body-lg-size);
+  padding-inline: var(--vyra-auth-input-pad) var(--vyra-space-6);
+  transition: opacity var(--vyra-dur-fast) var(--vyra-ease-move);
+}
+.vyra-auth-input::placeholder { color: var(--vyra-auth-text-subtle); }
+.vyra-auth-input:hover { border-color: var(--vyra-auth-border-strong); }
+.vyra-auth-input:focus-visible {
+  outline: 2px solid var(--vyra-auth-focus);
+  outline-offset: 2px;
+  border-color: var(--vyra-auth-accent);
+}
+.vyra-auth-input[data-reveal='true'] { padding-inline-end: var(--vyra-auth-input-pad); }
+
+.vyra-auth-reveal {
+  position: absolute;
+  right: var(--vyra-space-5);
+  display: grid;
+  place-items: center;
+  width: var(--vyra-space-8);
+  height: var(--vyra-space-8);
+  border: 0;
+  border-radius: var(--vyra-radius-lg);
+  background: transparent;
+  color: var(--vyra-auth-text-subtle);
+  cursor: pointer;
+}
+.vyra-auth-reveal:hover { color: var(--vyra-auth-text); }
+.vyra-auth-reveal:focus-visible {
+  outline: 2px solid var(--vyra-auth-focus);
+  outline-offset: 2px;
+}
+
+/* The reference reserves this band for a "remember me" row. Neither that nor
+   password recovery has a backing flow in `apps/api`, and a control that
+   cannot do what it says is worse than an absent one — but the *space* is part
+   of the composition, so the CTA still lands where the reference puts it. */
+.vyra-auth-cta {
+  width: 100%;
+  height: var(--vyra-auth-cta-h);
+  margin-block-start: var(--vyra-auth-action-gap);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border: 0;
+  border-radius: var(--vyra-radius-xl);
+  background: linear-gradient(100deg,
+    var(--vyra-auth-accent-from) 0%,
+    var(--vyra-auth-accent-to) 100%);
+  color: var(--vyra-auth-on-accent);
+  font-family: inherit;
+  font-size: var(--vyra-type-body-lg-size);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 32px var(--vyra-auth-glow);
+  transition: opacity var(--vyra-dur-fast) var(--vyra-ease-move);
+}
+.vyra-auth-cta:hover { background: var(--vyra-auth-accent-hover); }
+.vyra-auth-cta:active { background: var(--vyra-auth-accent-pressed); }
+.vyra-auth-cta:focus-visible {
+  outline: 2px solid var(--vyra-auth-focus);
+  outline-offset: 2px;
+}
+.vyra-auth-cta[aria-busy='true'] { opacity: 0.72; cursor: progress; }
+.vyra-auth-cta-arrow {
+  position: absolute;
+  right: var(--vyra-space-6);
+  display: grid;
+  place-items: center;
+}
+
+/* The API's stable error code, rendered in the card's own palette rather than
+   through `Banner` — `Banner` reads the themed tokens, which a light theme
+   would repaint inside a card that is fixed dark. Same source, same copy, same
+   `role="alert"`; only the surface differs. */
+.vyra-auth-error {
+  width: 100%;
+  margin-block-start: var(--vyra-space-6);
+  display: flex;
+  gap: var(--vyra-space-4);
+  border: 1px solid var(--vyra-auth-danger-border);
+  border-radius: var(--vyra-radius-xl);
+  background: var(--vyra-auth-danger-surface);
+  padding: var(--vyra-space-5);
+  font-size: var(--vyra-type-body-sm-size);
+  line-height: 1.55;
+  color: var(--vyra-auth-text);
+}
+
+/* ── The security footnote ───────────────────────────────────────────── */
+
+.vyra-auth-security {
+  width: 100%;
+  margin-block-start: var(--vyra-space-8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.vyra-auth-security-rule {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--vyra-space-5);
+  color: var(--vyra-auth-text-subtle);
+}
+.vyra-auth-security-rule::before,
+.vyra-auth-security-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--vyra-auth-border);
+}
+.vyra-auth-security-title {
+  margin: 0;
+  margin-block-start: var(--vyra-space-6);
+  font-size: var(--vyra-type-heading-sm-size);
+  font-weight: 400;
+  color: var(--vyra-auth-text-muted);
+}
+.vyra-auth-security-body {
+  margin: 0;
+  margin-block-start: var(--vyra-space-4);
+  font-size: var(--vyra-type-body-md-size);
+  color: var(--vyra-auth-text-soft);
+}
+.vyra-auth-security-emphasis { color: var(--vyra-auth-accent-text); }
+
+/* ── §8.1 responsive ─────────────────────────────────────────────────── */
+
+/* From lg the approved two-column composition applies; below it the story —
+   §31.1's decorative half — is the first thing to go, never the form. */
+@media (min-width: 1024px) {
+  .vyra-auth-root { grid-template-columns: 1fr 1fr; }
+  .vyra-auth-story { display: block; }
+  .vyra-auth-panel-col {
+    justify-items: start;
+    padding-inline: var(--vyra-auth-gutter) var(--vyra-space-8);
+  }
+}
+
+/* Half of 1024 cannot hold the golden measure *and* legible artwork, so the
+   measure narrows and the artwork is floored against it — reduced, as §15
+   asks, rather than cropped into the headline. */
+@media (min-width: 1024px) and (max-width: 1365px) {
+  .vyra-auth-story-content {
+    max-width: var(--vyra-auth-story-max-md);
+    padding-inline-start: var(--vyra-space-9);
+    padding-block-start: var(--vyra-space-9);
+  }
+  .vyra-auth-headline {
+    margin-block-start: var(--vyra-space-13);
+    font-size: var(--vyra-auth-title-size);
+    line-height: 1.2;
+  }
+  .vyra-auth-benefits { margin-block-start: var(--vyra-space-10); }
+  .vyra-auth-hero { left: max(40.67%, var(--vyra-auth-story-max-md)); top: 14%; width: 62%; }
+  .vyra-auth-panel-col { padding-inline: var(--vyra-space-9) var(--vyra-space-7); }
+  /* The golden 90px inset leaves the title too little measure at this width,
+     and a two-line title is what pushes the card past a 768px viewport. */
+  .vyra-auth-panel { padding-inline: var(--vyra-space-11); }
+}
+
+/* §31.1's card is sized for a 960px-tall viewport. On a shorter desktop
+   (1280x800, 1024x768) that composition overflows, and a login screen that
+   scrolls to reach its own submit button is a defect, not a trade-off. The
+   card keeps every element and tightens its rhythm instead. */
+@media (min-width: 1024px) and (max-height: 880px) {
+  .vyra-auth-panel-col { padding-block: var(--vyra-space-5); }
+  .vyra-auth-panel { padding-block: var(--vyra-space-10) var(--vyra-space-9); }
+  .vyra-auth-title { margin-block-start: var(--vyra-space-6); }
+  .vyra-auth-form { margin-block-start: var(--vyra-space-7); }
+  .vyra-auth-cta { margin-block-start: var(--vyra-space-11); }
+  .vyra-auth-security { margin-block-start: var(--vyra-space-7); }
+
+  /* The story column is the taller of the two at these heights — it, not the
+     card, is what pushes the document past the viewport — so its rhythm
+     tightens by the same reasoning. */
+  .vyra-auth-story { padding-block-start: var(--vyra-space-7); }
+  .vyra-auth-headline { margin-block-start: var(--vyra-space-10); }
+  .vyra-auth-benefits { margin-block-start: var(--vyra-space-8); gap: var(--vyra-space-7); }
+}
+
+/* Below md the card loses its frame and the form fills the screen. */
+@media (max-width: 767px) {
+  .vyra-auth-panel {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: var(--vyra-space-8) 0;
+  }
+  /* Both the bloom and the lit edge belong to the card's frame; below md
+     there is no frame, so neither has anything to light. */
+  .vyra-auth-panel::before,
+  .vyra-auth-panel::after { content: none; }
+  .vyra-auth-panel-col { padding: var(--vyra-space-6) var(--vyra-space-6) var(--vyra-space-9); }
+  .vyra-auth-title { font-size: var(--vyra-type-heading-xl-size); }
+  .vyra-auth-form { margin-block-start: var(--vyra-space-8); }
+  .vyra-auth-cta { margin-block-start: var(--vyra-space-8); }
+  .vyra-auth-security { margin-block-start: var(--vyra-space-8); }
+}
+
+/* §22.4 / WCAG 2.2 SC 2.5.8 — the reveal toggle is the one control here small
+   enough to matter on a coarse pointer. 44px is `TOUCH_TARGET_COARSE_MIN_PX`
+   (tokens/scales.ts), the fixed minimum the spec names, not a chosen number. */
+@media (pointer: coarse) {
+  .vyra-auth-reveal {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Shorter still (1024x768). One more step of the same compression: the card
+   keeps every element, and only its rhythm gives way. */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .vyra-auth-panel { padding-block: var(--vyra-space-9) var(--vyra-space-8); }
+  .vyra-auth-cta { margin-block-start: var(--vyra-space-10); }
+  .vyra-auth-security { margin-block-start: var(--vyra-space-6); }
+  .vyra-auth-panel-sub { margin-block-start: var(--vyra-space-3); }
 }

@@ -186,7 +186,7 @@ describe('P24.02 AC-1 — every registered screen: every focusable element is re
 });
 
 describe('P15.21 AC-2 — keyboard operability', () => {
-  it('login: every field and the submit button are reachable in DOM order', async () => {
+  it('login: every field, the reveal toggle and submit are reachable in DOM order', async () => {
     const user = userEvent.setup();
     render(<LoginPage />);
     await user.tab();
@@ -195,8 +195,28 @@ describe('P15.21 AC-2 — keyboard operability', () => {
     // password inputs have no accessible "textbox" role; queried structurally.
     const password = document.querySelector('input[type="password"]');
     expect(password).toHaveFocus();
+    // §31.1's password reveal sits between the field and submit, which is
+    // where it is visually — it is inside the control's trailing edge.
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Mostrar senha' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Entrar' })).toHaveFocus();
+  });
+
+  it('login: the reveal toggle unmasks the password and reports its own state', async () => {
+    const user = userEvent.setup();
+    render(<LoginPage />);
+    const field = document.querySelector('input[name="password"]')!;
+    expect(field).toHaveAttribute('type', 'password');
+
+    const toggle = screen.getByRole('button', { name: 'Mostrar senha' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(toggle);
+
+    expect(field).toHaveAttribute('type', 'text');
+    // The button renames itself, so its accessible name always describes what
+    // pressing it will do next rather than what it did.
+    expect(screen.getByRole('button', { name: 'Ocultar senha' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('MFA challenge: the code field and submit are reachable in DOM order', async () => {

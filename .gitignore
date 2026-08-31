@@ -25,6 +25,9 @@ logs/
 
 # Local AI/tooling state
 .claude/settings.local.json
+# Browser-tooling output (Playwright/Chrome MCP console logs and screenshots).
+# Local review artefacts, regenerated per session — never project state.
+.playwright-mcp/
 
 # Neocortex local runtime state (not project state)
 .neocortex/continuity/

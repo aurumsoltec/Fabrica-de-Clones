@@ -1,3 +1,4 @@
+import { AUTH_CHROME_PX, AUTH_TOKENS } from './auth';
 import { PRIMITIVE_TOKENS } from './primitives';
 import {
   LIGHT_THEME_OVERRIDES,
@@ -99,6 +100,18 @@ export function renderTokenCss(): string {
   lines.push('  /* ── §5.4 Data-visualisation palette — ordered, fixed assignment ─ */');
   for (const [name, value] of Object.entries(VIZ_TOKENS)) {
     lines.push(`  ${cssVarName(name)}: ${value};`);
+  }
+
+  lines.push('');
+  lines.push('  /* ── §31.1 Pre-auth palette — fixed dark, never theme-remapped ─── */');
+  for (const [name, value] of Object.entries(AUTH_TOKENS)) {
+    lines.push(`  ${cssVarName(name)}: ${value};`);
+  }
+
+  lines.push('');
+  lines.push('  /* ── §31.1 Pre-auth chrome dimensions — furniture, not spacing ─── */');
+  for (const [name, px] of Object.entries(AUTH_CHROME_PX)) {
+    lines.push(`  ${cssVarName(name)}: ${px}px;`);
   }
 
   lines.push('');

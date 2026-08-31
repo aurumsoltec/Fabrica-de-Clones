@@ -99,5 +99,14 @@ export const config = {
   // Every navigable path except Next's own internals and static assets —
   // API route handlers under /api/* declare their own routeGuard and are
   // deliberately excluded (FF-17 AC-3 covers them separately).
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  //
+  // `vyra/` is the static asset directory under `public/`. It is excluded for
+  // the same reason `favicon.ico` already is: a file in `public/` is served
+  // from the site root, so without an exclusion it is matched here and a
+  // logged-out visitor is redirected to `/login` instead of receiving it —
+  // which breaks the decorative artwork on `/login` itself, the one screen a
+  // logged-out visitor is *meant* to see. This grants no access to anything
+  // protected: the directory holds only static images, and every guarded
+  // route still resolves through the checks above.
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|vyra/).*)'],
 };
